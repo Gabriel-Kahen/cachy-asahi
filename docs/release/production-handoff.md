@@ -67,6 +67,30 @@ the [signing policy](recovery.md) for custody and incidents.
    intact and the predecessor is compatible. After a withdrawal-only
    selection, advance through a reviewed compatible replacement.
 
+## Recovering from an enrollment lock
+
+Enrollment preserves an existing database lock. Use this procedure before
+retrying an enrollment or trust-transition command that reported an existing lock.
+
+1. Locate enrollment's lock at `var/lib/pacman/db.lck` under the selected
+   root. Check the effective database path of pacman, its front ends, and
+   automated jobs. A `DBPath` or `--dbpath` override can put pacman's lock
+   elsewhere. Include containers and chroots that share the target database.
+   [pacman manual](https://man.archlinux.org/man/core/pacman/pacman.8.en#OPTIONS)
+2. Pause new jobs that can write to the same database, managed configuration,
+   or keyring. Check running package managers, enrollment and trust-transition
+   commands, and `pacman-key` processes. Record the lock's path, device, and
+   inode. Use process listings and, where available, `fuser` with sufficient
+   privileges. Treat lock age, the recorded PID, and an empty `fuser` result as
+   clues. Check each namespace that can write to the affected files.
+   [fuser restrictions](https://man.archlinux.org/man/core/psmisc/fuser.1.en#RESTRICTIONS)
+3. Preserve the lock if activity, ownership, or identity is uncertain, or if
+   the entry changes during diagnosis. For a confirmed stale lock, follow the
+   target's manual recovery procedure while new jobs remain paused. If a
+   package transaction was interrupted, review its effective pacman log and
+   package database before resuming. Inspect the managed include and trust
+   state, then preview the intended operation without `--apply` before retrying.
+
 ## Readiness on December 2, 2026
 
 Overlay Preview 1 publishes five unsigned archives for existing installations,
