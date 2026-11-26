@@ -1786,7 +1786,7 @@
     },
     "scripts/ci/development/controller.py": {
       "mode": 420,
-      "sha256": "c8a84e1f50374f756c1e9ab379e0b5ef1e8b00b5246406cea53251a683229567"
+      "sha256": "d6b90ff9bcf795f37fb6ab871b66aae3546d494563ef950ad9697ef02898a90a"
     },
     "scripts/ci/development/initial_artifacts.py": {
       "mode": 420,
@@ -1814,7 +1814,7 @@
     },
     "scripts/ci/development/test_controller.py": {
       "mode": 420,
-      "sha256": "62c477138bc2ddd8d359d1fd01eaee22e2ebf5cf1ae636a9499b7c78e6a92175"
+      "sha256": "1fa9e527ea50a3986f688428fbbb2353a2688e3c0bb81868aeab61a7c52176c9"
     },
     "scripts/ci/development/test_initial_artifacts.py": {
       "mode": 420,
