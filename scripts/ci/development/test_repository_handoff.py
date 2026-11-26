@@ -1569,13 +1569,13 @@ class OptionalDiagnosticPublicationCorrection(unittest.TestCase):
     def test_compound_interrupt_replacement_fault_old_red_new_green(self):
         from contextlib import ExitStack,nullcontext
         corrected_raw=PATH.read_text()
-        self.assertEqual(hashlib.sha256(corrected_raw.encode()).hexdigest(),'8bd7d948751449f28a530b5686478ae9dc127fb41b836f09f6d83b112dc10452')
+        self.assertEqual(hashlib.sha256(corrected_raw.encode()).hexdigest(),'460977aa52231e0389e5044056647544330bce052990f64f4ea4c1316fab8185')
         # Counterfactual of this pinned Source: reverse only the optional publication branch.
         new_branch="                try:publish_status(self.output/'status',self.result,replace=True)\n                except BaseException:\n                    pass  # Optional re-publication cannot replace the first failure.\n"
         old_branch="                publish_status(self.output/'status',self.result,replace=True)\n"
         self.assertEqual(corrected_raw.count(new_branch),1)
         old_raw=corrected_raw.replace(new_branch,old_branch,1).encode()
-        self.assertEqual(hashlib.sha256(old_raw).hexdigest(),'779d5e8ef27ec7915c9207d443e00ff8b9e2c30f8c8919717631fae244834954')
+        self.assertEqual(hashlib.sha256(old_raw).hexdigest(),'e0cceab5b3ba8a679e08b793970b7ae9bcf4bf408310eab3c52eda48ff703c05')
         old=types.ModuleType('frozen_optional_diagnostic_old');old.__file__=str(PATH)
         exec(compile(old_raw,str(PATH),'exec'),old.__dict__)
         for late_type in (OSError,KeyboardInterrupt,SystemExit):
