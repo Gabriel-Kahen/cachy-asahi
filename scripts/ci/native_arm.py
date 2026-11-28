@@ -31,7 +31,10 @@ def sha(path):
 
 
 def save(path, data):
-    path.write_text(json.dumps(data, indent=2, sort_keys=True) + '\n')
+    """Write JSON and return the exact serialized bytes."""
+    raw = (json.dumps(data, indent=2, sort_keys=True) + '\n').encode('utf-8')
+    path.write_bytes(raw)
+    return raw
 
 
 def run(command, log=None, timeout=1800):
@@ -425,11 +428,12 @@ def build(inputs, cache, out, reviews):
                                  'status': 'image-provisioned'})
     for path, hashes in reviews.items():
         reviewed = out / (Path(path).name + '-review.json')
-        save(reviewed, hashes)
+        reviewed_sha256 = hashlib.sha256(save(reviewed, hashes)).hexdigest()
         for attempt in (1, 2):
             run([sys.executable, str(ROOT / 'scripts/build/build.py'), str(ROOT / path), '--image', image,
                  '--mode', 'native', '--source-date-epoch', str(inputs['source_date_epoch']),
                  '--expected-packages', str(out / 'packages.lock'), '--reviewed-inputs', str(reviewed),
+                 '--reviewed-inputs-sha256', reviewed_sha256,
                  '--timeout', '300', '--output', str(out / (Path(path).name + f'-{attempt}'))],
                 out / (Path(path).name + f'-{attempt}-driver.log'), 360)
         run([sys.executable, str(ROOT / 'scripts/build/compare.py'), str(out / (Path(path).name + '-1')),
