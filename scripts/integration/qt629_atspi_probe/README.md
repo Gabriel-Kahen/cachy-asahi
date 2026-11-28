@@ -1,0 +1,50 @@
+# Qt629 accessibility bridge diagnostic
+
+This standalone probe exercises the installed Qt 6.12.0 Wayland AT-SPI
+bridge with a Qt Widgets dialog. Use an already-running, isolated
+AArch64 16 KiB Asahi629 guest, the exact boot nonce, and an owned Wayland
+compositor with an active keyboard seat. The probe launches three ordinary-user
+children for its private D-Bus, AT-SPI registry and widget. It creates no guest
+or compositor and uses no logged-in host session.
+
+From the guest as UID/GID 65534 with no supplementary groups, no capabilities
+and no new privileges, compile the fixtures into a fresh writable executable
+directory. The installed toolchain, `Qt6Widgets`, `atspi-2` and `gobject-2.0`
+must resolve through the guest's pkgconf.
+
+```sh
+probe=/absolute/path/to/qt629_atspi_probe
+umask 077
+fixture=$(mktemp -d /tmp/qt629-atspi-fixture.XXXXXXXX)
+c++ -std=c++17 -fPIC -O0 -Wall -Wextra -Werror "$probe/widget.cpp" \
+  -o "$fixture/widget" $(pkg-config --cflags --libs Qt6Widgets)
+cc -std=c11 -O2 -Wall -Wextra -Werror "$probe/observe.c" \
+  -o "$fixture/observe" $(pkg-config --cflags --libs atspi-2 gobject-2.0)
+
+python3 -I -B "$probe/run.py" --guest-nonce "$guest_nonce" \
+  --wayland-socket "$owned_wayland_socket" --compositor-pid "$owned_compositor_pid" \
+  --widget "$fixture/widget" --observer "$fixture/observe"
+```
+
+Supply the absolute socket and exact ordinary-user compositor PID. The
+diagnostic verifies the peer before using it. The bus is a fresh local
+Unix socket in a private directory with no service activation directories.
+Both Qt and libatspi explicitly use that address. This setup deliberately
+selects the accessibility bridge. It does not test desktop activation of the
+system accessibility bus.
+
+The independent observer first checks the widget's exact D-Bus owner and
+PID, the named dialog, the two named push buttons, and their focus states.
+Once it sees the initial button focused, the controller sends one byte to
+the fixture. The fixture calls Qt's `setFocus` on the second button. The
+observer checks that focus moved between the same two accessible object
+paths and only then can the fixture finish. The observer performs only
+AT-SPI reads. A successful report, `PASS_ATSPI_BRIDGE_ONLY`, also requires
+the private processes and runtime directory to retire. A compositor that
+cannot give this dialog normal keyboard focus will time out.
+
+This covers the named fixture's bridge under the selected provider. Portal
+D-Bus routing, the Hyprland screen-sharing picker, compositor input delivery
+and hardware are outside the diagnostic. The historical Qt629 parity
+receipt stays separate. Run the inert evidence controls with
+`python3 -I -B "$probe/test_probe.py"`.

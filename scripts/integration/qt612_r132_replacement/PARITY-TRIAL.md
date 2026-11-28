@@ -214,3 +214,19 @@ Record fresh comparison and ALPM transcript pins. Replacement adds project
 
 The broader installed runtime checks in step 6 and validation on both
 physical M2 Air sizes remain open.
+
+## Additional desktop diagnostics
+
+The [AT-SPI bridge diagnostic](../qt629_atspi_probe/README.md) verifies a
+Qt dialog and a focus transition through a private accessibility bus. It
+requires an owned compositor with an active keyboard seat. The real
+Hyprland ScreenCast request and picker remain a separate acceptance check.
+
+The [XWayland diagnostic](../qt629_xwayland_probe/README.md) has a verified
+seven-file Weston fixture and a Qt client that requires an actual current
+EGL context in forced mode and GLX in automatic mode. The guest must still
+exercise both modes and bind the client frames to compositor presentations.
+
+The [CUPS print client](../qt629_cups_probe/README.md) paints through a
+named private native queue. Its job acceptance depends on the scheduler
+fixture and an independent job and spool observation.

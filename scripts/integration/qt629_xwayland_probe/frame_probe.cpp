@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: MIT
+// Exercise one Qt XCB OpenGL client frame on a selected, owned XWayland display.
+
+#include <QGuiApplication>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QOpenGLContext>
+#include <QOpenGLFunctions>
+#include <QOpenGLWindow>
+#include <QRegularExpression>
+#include <QSurfaceFormat>
+#include <QTimer>
+#include <QtGui/qguiapplication_platform.h>
+#include <QtGui/qopenglcontext_platform.h>
+
+#include <EGL/egl.h>
+#include <GL/glx.h>
+#include <cstdio>
+#include <cstdlib>
+#include <unistd.h>
+
+namespace {
+
+constexpr auto QtVersion = "6.12.0";
+constexpr uid_t OrdinaryUser = 65534;
+constexpr int FrameBudgetMs = 10000;
+constexpr int PresentationWindowMs = 350;
+constexpr int Red = 37, Green = 93, Blue = 151;
+
+int fail(const char *reason)
+{
+    std::fprintf(stderr, "QT629_XWAYLAND_FRAME_FAILURE %s\n", reason);
+    return 1;
+}
+
+const char *currentBackend(QOpenGLContext *context, Display *x11)
+{
+    const auto egl = context->nativeInterface<QNativeInterface::QEGLContext>();
+    const auto glx = context->nativeInterface<QNativeInterface::QGLXContext>();
+    const EGLContext eglCurrent = eglGetCurrentContext();
+    const GLXContext glxCurrent = glXGetCurrentContext();
+    if (egl && !glx && eglCurrent != EGL_NO_CONTEXT && eglCurrent == egl->nativeContext()
+        && eglGetCurrentDisplay() != EGL_NO_DISPLAY && eglGetCurrentDisplay() == egl->display()
+        && eglGetCurrentSurface(EGL_DRAW) != EGL_NO_SURFACE && !glxCurrent) {
+        return "EGL";
+    }
+    if (glx && !egl && glxCurrent && glxCurrent == glx->nativeContext()
+        && glXGetCurrentDisplay() == x11 && glXGetCurrentDrawable() && eglCurrent == EGL_NO_CONTEXT) {
+        return "GLX";
+    }
+    return nullptr;
+}
+
+class FrameWindow : public QOpenGLWindow
+{
+public:
+    explicit FrameWindow(Display *display, bool forceEgl) : x11(display), forcedEgl(forceEgl)
+    {
+        QSurfaceFormat format;
+        format.setRenderableType(QSurfaceFormat::OpenGL);
+        format.setVersion(2, 0);
+        format.setRedBufferSize(8);
+        format.setGreenBufferSize(8);
+        format.setBlueBufferSize(8);
+        setFormat(format);
+    }
+
+    const char *failure = nullptr;
+    const char *backend = nullptr;
+    QByteArray renderer;
+    GLubyte pixel[4] = {};
+    bool painted = false;
+
+protected:
+    void paintGL() override
+    {
+        if (painted || failure)
+            return;
+        auto *gl = context();
+        if (!gl || QOpenGLContext::currentContext() != gl || gl->surface() != this) {
+            failure = "window_context_not_current";
+            return;
+        }
+        backend = currentBackend(gl, x11);
+        if (!backend || QByteArray(backend) != (forcedEgl ? "EGL" : "GLX")) {
+            failure = "native_current_backend_mismatch";
+            return;
+        }
+        auto *functions = gl->functions();
+        const auto *graphics = functions->glGetString(GL_RENDERER);
+        if (graphics)
+            renderer = reinterpret_cast<const char *>(graphics);
+        if (!(renderer == "softpipe" || renderer.startsWith("llvmpipe ("))) {
+            failure = "mesa_software_renderer_missing";
+            return;
+        }
+        functions->glDisable(GL_DITHER);
+        functions->glDisable(GL_SCISSOR_TEST);
+        functions->glClearColor(Red / 255.f, Green / 255.f, Blue / 255.f, 1.f);
+        functions->glClear(GL_COLOR_BUFFER_BIT);
+        functions->glReadPixels(1, 1, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+        if (functions->glGetError() != GL_NO_ERROR
+            || pixel[0] != Red || pixel[1] != Green || pixel[2] != Blue) {
+            failure = "frame_pixel_mismatch";
+            return;
+        }
+        painted = true;
+    }
+
+private:
+    Display *x11;
+    bool forcedEgl;
+};
+
+} // namespace
+
+int main(int argc, char **argv)
+{
+    if (QByteArray(QT_VERSION_STR) != QtVersion || QByteArray(qVersion()) != QtVersion)
+        return fail("qt_6_12_0_required");
+    if (getuid() != OrdinaryUser || geteuid() != OrdinaryUser || getgid() != OrdinaryUser
+        || getegid() != OrdinaryUser || getgroups(0, nullptr) != 0) {
+        return fail("ordinary_guest_identity_required");
+    }
+    if (argc != 4)
+        return fail("usage_frame_probe_egl_or_auto_display_nonce");
+    const QByteArray mode(argv[1]), display(argv[2]), nonce(argv[3]);
+    const bool forcedEgl = mode == "egl";
+    const bool integrationMatches = forcedEgl ? qgetenv("QT_XCB_GL_INTEGRATION") == "xcb_egl"
+                                             : !qEnvironmentVariableIsSet("QT_XCB_GL_INTEGRATION");
+    if ((!forcedEgl && mode != "auto")
+        || !QRegularExpression(QStringLiteral("\\A:[0-9]{1,5}\\z")).match(QString::fromLatin1(display)).hasMatch()
+        || !QRegularExpression(QStringLiteral("\\A[0-9a-f]{32}\\z")).match(QString::fromLatin1(nonce)).hasMatch()
+        || display != qgetenv("DISPLAY") || qgetenv("QT_QPA_PLATFORM") != "xcb"
+        || qgetenv("LIBGL_ALWAYS_SOFTWARE") != "1" || !integrationMatches) {
+        return fail("selected_display_or_environment_mismatch");
+    }
+
+    QGuiApplication app(argc, argv);
+    const auto xcb = app.nativeInterface<QNativeInterface::QX11Application>();
+    if (app.platformName() != QStringLiteral("xcb") || !xcb || !xcb->connection() || !xcb->display()
+        || display != XDisplayString(xcb->display())) {
+        return fail("qt_xcb_display_mismatch");
+    }
+    int glxMajor = 0, glxMinor = 0;
+    if (!forcedEgl && !glXQueryVersion(xcb->display(), &glxMajor, &glxMinor))
+        return fail("glx_not_advertised_on_auto_display");
+
+    FrameWindow window(xcb->display(), forcedEgl);
+    window.resize(96, 96);
+    window.setTitle(QStringLiteral("Asahi629 XWayland %1 %2").arg(QString::fromLatin1(nonce), QString::fromLatin1(mode)));
+    WId swappedWindow = 0;
+    QTimer deadline;
+    deadline.setSingleShot(true);
+    QObject::connect(&deadline, &QTimer::timeout, &app, [&] { app.exit(1); });
+    QObject::connect(&window, &QOpenGLWindow::frameSwapped, &app, [&] {
+        if (swappedWindow)
+            return;
+        if (!window.painted || window.failure || !window.isExposed()) {
+            app.exit(1);
+            return;
+        }
+        swappedWindow = window.winId();
+        if (!swappedWindow) {
+            app.exit(1);
+            return;
+        }
+        deadline.stop();
+        // Keep the submitted window alive briefly for the external compositor witness.
+        QTimer::singleShot(PresentationWindowMs, &app, &QCoreApplication::quit);
+    });
+    deadline.start(FrameBudgetMs);
+    QTimer::singleShot(0, &window, [&window] { window.show(); });
+    if (app.exec() != 0 || !swappedWindow)
+        return fail(window.failure ? window.failure : "verified_frame_swap_missing");
+
+    const QJsonObject result{
+        {"kind", "QT629_XWAYLAND_CLIENT_FRAME_V1"},
+        {"status", "PASS_CLIENT_FRAME"},
+        {"nonce", QString::fromLatin1(nonce)},
+        {"qt", QtVersion},
+        {"uid", int(getuid())},
+        {"gid", int(getgid())},
+        {"mode", QString::fromLatin1(mode)},
+        {"display", QString::fromLatin1(display)},
+        {"xcb_window", QString::number(swappedWindow)},
+        {"backend", window.backend},
+        {"renderer", QString::fromLatin1(window.renderer)},
+        {"glx_server_version", !forcedEgl ? QStringLiteral("%1.%2").arg(glxMajor).arg(glxMinor) : QString()},
+        {"pixel", QJsonObject{{"red", window.pixel[0]}, {"green", window.pixel[1]}, {"blue", window.pixel[2]}}},
+        {"frame_swapped", true},
+    };
+    const auto body = QJsonDocument(result).toJson(QJsonDocument::Compact);
+    return std::puts(body.constData()) < 0 ? EXIT_FAILURE : EXIT_SUCCESS;
+}
