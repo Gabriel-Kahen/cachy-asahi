@@ -335,3 +335,35 @@ retirement scans were empty.
 | Restored 629-package lock | `f335e8430a1d6f8463e95e16524cf78fc224c24fb31cf8717723370490bae9fa` |
 | Three protected-path snapshots | `b80e21324a84d747471f685887fba782d7c2effb5db3dcdcfff79b6988930ed2` |
 | Outer HOLD receipt | `5ba27edeb4eeb3e219fd8b05e1ea2b198da42b6e2b41fee2dcdf703c9803af93` |
+
+### Observed restored ALPM database
+
+A separately authorized capture replay preserved the actual local ALPM
+database after the original forward and rollback. Independent readback
+matched all 629 package directories, 1,926 metadata files totaling
+11,711,848 bytes, and all 362 protected paths. The guest retained the
+expected GTK baseline HOLD with zero scoped provider transactions. QEMU
+powered off normally and both retirement scans were empty.
+
+| Retained evidence | SHA-256 |
+| --- | --- |
+| Capture manifest | `a2e09dbcc10e108793f7ea6a5e334bff27136e9af08015ecbace06c46b39d94c` |
+| Stopped capture receipt | `68b657e522a185c3ec164d46ce127a8589621a1f0807d6ec36b3aafdb32d5d26` |
+| Independent readback | `1ae2de2bde2611f7d20955fb36d06942f6b500a5195480a7cbc29ea426be1f0c` |
+
+The signed GLib `2.90.1-1` candidate supplies all 1,535 distinct required
+GLib symbols found across the eight retained GTK ELFs. Its projected
+compatible baseline keeps 629 packages and changes only GLib.
+Signature-required libalpm preparation passed for the candidate on a
+private copy of the observed database. The signed inverse passed on a
+separately projected candidate database. Both preparations left their
+private databases unchanged and issued no commits.
+
+The current protected package catalog selects GLib `2.88.3-1`. A
+coordinated review of that protected selection and an installed
+compatibility rehearsal remain open.
+
+| Retained evidence | SHA-256 |
+| --- | --- |
+| Unissued 629-package compatibility projection | `84317786d3417dac6a44acdf34aec62225dfde2c271ff1b2a3dd4a0ac12bd3be` |
+| Mechanical signature-required ALPM preparation | `6574fdb2a016b62b8d2a93edbab88a300471a703bb58f483216c238f470c0fb4` |
