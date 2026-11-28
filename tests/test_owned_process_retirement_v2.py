@@ -22,7 +22,8 @@ from unittest.mock import patch
 P=Path(__file__).resolve().parent
 ROOT=P.parent
 V2=ROOT/'scripts/virtual/owned_process_retirement_v2.py'
-ORIGINAL=ROOT/'scripts/virtual/owned_process.py'
+# Compare the versioned implementation with its exact historical baseline.
+ORIGINAL=ROOT/'scripts/integration/arm16k_systemd_tcg_guest/frozen/owned_process.py'
 ORIGINAL_SHA='83444522f4dfede67f6965ea75de8411b9e34510c04d40571fe439c223294e8f'
 RECEIPTS=[]
 def load(name,path):
@@ -285,6 +286,8 @@ while True:time.sleep(1)
 # The ninth retains public API/behavior and checks the additive pre-reap DATA.
 RSS=load('retained_rss_controls',ROOT/'tests/test_owned_process_memory.py');RSS.R=R;RSS.STAT=R._stat
 class RetainedRSSControls(FixtureAudit,RSS.OwnedMemory):
+    membership_churn_retires = True
+
     def test_default_helpers_and_result_contract_stay_compatible(self):
         self.assertEqual(inspect.signature(R.supervise),inspect.signature(OLD.supervise))
         child=self.launch('os._exit(0)')

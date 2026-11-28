@@ -103,7 +103,69 @@ class Audit:
         return self.stack.__exit__(*args)
 
 
+class SampleTurnover(unittest.TestCase):
+    def test_read_races_require_evidence_of_normal_turnover(self):
+        rows = {pid: dict(pid=pid, state='S', group=11, session=11, start_ticks=pid)
+                for pid in (11, 12)}
+        cases = (
+            ('descendant status disappeared', 12, FileNotFoundError, None, False, True),
+            ('descendant stat disappeared', 12, None, ProcessLookupError, False, True),
+            ('live descendant became zombie', 12, None, (12, b'Z', 11, 11, 12), True, True),
+            ('leader status disappeared', 11, FileNotFoundError, None, False, False),
+            ('descendant access denied', 12, PermissionError, None, False, False),
+            ('stable live descendant missing RSS', 12, None, None, True, False),
+            ('descendant identity changed', 12, None, (12, b'S', 11, 11, 99), False, False),
+        )
+        for name, target, open_error, replacement, missing_rss, churn in cases:
+            with self.subTest(name=name):
+                def open_status(path, _flags):
+                    pid = int(path.split('/')[2])
+                    if pid == target and open_error:
+                        raise open_error('modeled proc race')
+                    return pid
+
+                def read_status(pid, _limit):
+                    rss = b'' if pid == target and missing_rss else b'VmRSS: 10 kB\n'
+                    return f'Tgid: {pid}\n'.encode() + rss
+
+                def stat_member(pid):
+                    if pid == target and replacement:
+                        if replacement is ProcessLookupError:
+                            raise ProcessLookupError('modeled proc race')
+                        return replacement
+                    return pid, b'S', 11, 11, pid
+
+                with (patch.object(R, '_rss_members', return_value=rows),
+                      patch.object(R.os, 'open', open_status), patch.object(R.os, 'read', read_status),
+                      patch.object(R.os, 'close'), patch.object(R, '_stat', stat_member)):
+                    sample = R._rss_sample(11, 11, time.monotonic() + 1, lambda: None, 10)
+                self.assertEqual(sample['status'], 'incomplete')
+                self.assertIsNone(sample['rss_sum_kib'])
+                self.assertEqual(sample.get('kind') == 'membership_churn', churn, sample)
+
+    def test_wait_loss_on_recheck_stops_numeric_operations(self):
+        def observe(pid, *_args):
+            gap = R._rss_failure(pid, 'RSS group membership changed during sample')
+            return dict(gap, kind='membership_churn')
+
+        with (patch.object(R, '_rss_sample', observe),
+              patch.object(R, '_stat', return_value=(11, b'S', 11, 11, 11)) as stat,
+              patch.object(R.os, 'waitid', side_effect=[None, None, None, ChildProcessError()]),
+              patch.object(R.os, 'waitpid') as reap, patch.object(R.os, 'killpg') as kill):
+            result = R.supervise(11, cap=.5, retirement=.25, rss_interval=.06)
+
+        self.assertEqual(stat.call_count, 2)
+        reap.assert_not_called()
+        kill.assert_not_called()
+        self.assertEqual(result['ownership'], 'UNKNOWN')
+        self.assertIn('ECHILD', result['error'])
+        self.assertEqual([row['kind'] for row in result['rss']['samples']],
+                         ['membership_churn', 'observation_error'])
+
+
 class OwnedMemory(unittest.TestCase):
+    membership_churn_retires = False
+
     def setUp(self):
         R.prepare()
         self.children = []
@@ -309,46 +371,69 @@ os.waitpid(pid,0)
         self.assertIsNone(result['rss']['process_group_sampled_rss_kib'])
         self.assertTrue(any(row['status'] == 'incomplete' for row in result['rss']['samples']))
 
-    def test_real_membership_change_invalidates_observation_and_retires(self):
+    def test_real_child_turnover_invalidates_rss_coverage(self):
         command, send = os.pipe()
         ack, acknowledge = os.pipe()
         try:
-            child = self.launch(f'''os.read({command},1)
-pid=os.fork()
+            child = self.launch(f'''pid=os.fork()
 if pid==0:
- time.sleep(3); os._exit(0)
-def stop(sig,frame):
- os.waitpid(pid,0); os._exit(0)
-signal.signal(signal.SIGTERM,stop)
+ os.read({command},1); os._exit(0)
 os.write({acknowledge},b'R')
-while True: time.sleep(1)
+os.waitpid(pid,0)
+os.write({acknowledge},b'X')
+os.read({command},1)
+os.write(1,b'finished')
 ''', (command, acknowledge))
             os.close(command)
             command = None
             os.close(acknowledge)
             acknowledge = None
+            self.assertTrue(select.select([ack], [], [], 2)[0])
+            self.assertEqual(os.read(ack, 1), b'R')
             members = R._rss_members
-            changed = False
+            sample = R._rss_sample
+            scans = 0
 
             def change(*args, **kwargs):
-                nonlocal changed
-                rows = members(*args, **kwargs)
-                if not changed:
-                    changed = True
-                    os.write(send, b'F')
+                nonlocal scans
+                scans += 1
+                if scans == 4:  # Between the two censuses of the second sample.
+                    os.write(send, b'X')
                     self.assertTrue(select.select([ack], [], [], 2)[0])
-                    self.assertEqual(os.read(ack, 1), b'R')
-                return rows
+                    self.assertEqual(os.read(ack, 1), b'X')
+                return members(*args, **kwargs)
 
-            with Audit(child.pid) as audit, patch.object(R, '_rss_members', change):
-                result = R.supervise(child, cap=1.3, retirement=.5, rss_interval=.03)
+            def observe(*args, **kwargs):
+                row = sample(*args, **kwargs)
+                if scans == 6:
+                    os.write(send, b'D')
+                return row
+
+            with (Audit(child.pid) as audit, patch.object(R, '_rss_members', change),
+                  patch.object(R, '_rss_sample', observe)):
+                result = R.supervise(child, cap=1.3, retirement=.5, rss_interval=.06)
             self.record(result, audit)
             self.assertTrue(result['reaped'], result)
             self.assertFalse(result['passed'])
-            self.assertIn('membership changed', result['rss']['error'])
-            self.assertIsNone(result['rss']['process_group_sampled_rss_kib'])
-            self.assertIn('SIGTERM', audit.events)
-            self.legacy_summary_equal(result['rss'])
+            rss = result['rss']
+            self.assertEqual(rss['status'], 'partial')
+            self.assertIn('membership changed', rss['error'])
+            self.assertIsNone(rss['process_group_sampled_rss_kib'])
+            self.assertIsNone(rss['leader_sampled_rss_kib'])
+            self.assertGreater(rss['process_group_observed_rss_kib'], 0)
+            if self.membership_churn_retires:
+                self.assertIn('SIGTERM', audit.events)
+            else:
+                self.assertEqual(audit.events, ['raw_reap'])
+                self.assertEqual(result['exit'], 0)
+                self.assertFalse(result['timeout'], result)
+                self.assertTrue(result['output_complete'], result)
+                self.assertEqual(result['group_census'], 'RESERVED_LEADER_ONLY')
+                self.assertEqual(result['output'], b'finished')
+                self.assertEqual([row['status'] for row in rss['samples'][:3]],
+                                 ['complete', 'incomplete', 'complete'])
+                self.assertEqual(rss['samples'][1]['kind'], 'membership_churn')
+            self.legacy_summary_equal(rss)
         finally:
             for fd in (command, send, ack, acknowledge):
                 if fd is not None:
