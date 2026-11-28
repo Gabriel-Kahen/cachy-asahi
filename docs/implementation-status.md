@@ -75,22 +75,24 @@ Post-restoration runtime remains **NOT RUN**.
 **November 28, 2026.** The sealed Qtbase 6.12.0-4 parity profile completed
 its offline build and smoke test in emulated AArch64 with 16 KiB pages.
 Independent stopped-disk readback verified the 14,333,964-byte archive,
-its package metadata and ABI checks. QEMU and the outer container exited
-normally. The subsequent offline ABI comparison and TEST signing passed.
-Mixed-version guest installation and restoration, and physical M2
+its package metadata and ABI checks. The TEST-signed provider then
+replaced the vendor 6.12.0-3 package and restored it on Asahi629. Every
+checkpoint retained 629 package rows and all 362 protected paths. The five
+ordinary-user runtime probes passed at all three checkpoints, and QEMU
+and the container retired cleanly. Broader desktop runtime and physical M2
 qualification remain open.
-[6.12.0-4 parity trial](../scripts/integration/qt612_r132_replacement/PARITY-TRIAL.md)
+[6.12.0-4 parity trial](../scripts/integration/qt612_r132_replacement/PARITY-TRIAL.md#verified-installed-lifecycle-on-november-28)
 
-Draft PR #625 at `598a3dd77184f74935f71cb07c48c4411b6c44e4` recorded 309
+Draft PR #625 at `df000cd54c527c92736b7f90fa6cc306b6ec5d23` recorded 309
 successful jobs and one skipped cache-seed job. Stacked draft PR #626 at
-`95711a241e1830b07c4940fa1de3d5cadde3bef1` recorded 82 successful jobs
+`27642367314cce80f1c8bfdf686b2c362d3de374` recorded 80 successful jobs
 and one skipped cache-seed job. Its dedicated registration job verified
 265 Git source rows and passed 11 cleanup models and 37 receiver controls.
 Trusted launch, peer Data issuance, native ABI, guest and installed
 qualification for that preflight remain open.
 [PR #625](https://github.com/Gabriel-Kahen/cachy-asahi/pull/625)
 · [PR #626](https://github.com/Gabriel-Kahen/cachy-asahi/pull/626)
-· [Hosted source registration](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46123698986/job/140913515557)
+· [Hosted source registration](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46149954725/job/140994219537)
 
 Track current engineering follow-ups in
 [GitHub Issues](https://github.com/Gabriel-Kahen/cachy-asahi/issues).

@@ -68,7 +68,7 @@ addition in each direction. Declining the conflict stopped preparation.
 The database digests matched before and after. A separate public-only
 keyring verified the detached signature on the exact 6.12.0-4 archive.
 The disposable TEST primary fingerprint is
-`61FE4B9843C51FDDEDB89A2E4CAB5C8976333D18`. Launch authority remains unissued.
+`61FE4B9843C51FDDEDB89A2E4CAB5C8976333D18`.
 
 | Retained evidence | SHA-256 |
 | --- | --- |
@@ -77,6 +77,31 @@ The disposable TEST primary fingerprint is
 | TEST public certificate | `42607d128f0cafa969bba2df7b5e4184d162113b1c1775e9a4e114d6576b0bd3` |
 | Detached TEST signature | `f4d7ed6483b97e87617714ef1b7ceb8850dad792b8a154f6b497437d2ad9b93f` |
 | Unissued parity profile | `b6ad58e3ab8877ec95832d1ac60797366a9995cca950db9885fd2632ac7f7ace` |
+
+## Verified installed lifecycle on November 28
+
+The one-use trial at `61b0b5da807a3c7897f34cc97a8360406cfd5171` installed
+the TEST-signed project Qtbase 6.12.0-4 in an offline emulated AArch64
+guest with 16 KiB pages. It restored the vendor-signed `qt6-base 6.12.0-3`
+archive and the original install reason. The three inventories each had
+629 rows. All 628 other package rows and all 362 protected boot and mount
+entries matched at every checkpoint. The restored inventory matched the
+baseline byte for byte.
+
+At each checkpoint, an ordinary user passed QtCore/QtGui offscreen,
+Qt Quick offscreen, the Vulkan loader, Vulkan QRhi with Lavapipe, and
+Wayland. The headless Weston/Pixman run recorded one raster and one QRhi
+presentation at each checkpoint, for six total. QEMU and its outer
+container exited normally. Independent readback verified the stopped
+receipt and observed the scope, container and QEMU absent twice.
+
+| Evidence retained for nonce `ea338d2c94af4ebf54b0a9107481f4ba` | Bytes | SHA-256 |
+| --- | ---: | --- |
+| One-use launch authority | 1,352 | `c7f6177c759c9c2eb839d032e6501e47dae64b77ab59fd6ec4280821df0422ca` |
+| Owned terminal | 3,298 | `17ef3e5e4513f13da8fd0db7da60448d216be56b0383631e1864f8ad659e016f` |
+| Stopped observation | 1,155 | `c867e2fe2bd915b9b2b839686e88ac9482e4f3863d2b3cfaeb255b219fa968c2` |
+| Scoped trial receipt | 8,111 | `c9c41f5f0878ba0384300667c3b808e61c76381b57fcae4940a3b5b4ed726c26` |
+| Independent readback | 4,292 | `eb1d983ed9bc151a80b8035057e3c9abc564ff4e932fd0462291c70a5293e768` |
 
 ## Reviewed profile inputs
 
@@ -187,5 +212,5 @@ Record fresh comparison and ALPM transcript pins. Replacement adds project
    a private CUPS queue that receives a print job, a rendered XWayland
    frame with forced EGL, and automatic XCB selection with GLX available.
 
-The mixed-version Asahi629 installation and restoration, installed
-provider parity, and validation on both physical M2 Air sizes remain open.
+The broader installed runtime checks in step 6 and validation on both
+physical M2 Air sizes remain open.

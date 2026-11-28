@@ -33,16 +33,19 @@ Weston/Pixman and Lavapipe. Post-restoration runtime remains **NOT RUN**.
 Qtbase 6.12.0-4 passed one offline serial build in emulated AArch64 with
 16 KiB pages. The build passed the offscreen and local Wayland server
 API smoke test. The guest retired cleanly, and independent stopped-disk
-readback verified the archive. Offline ABI checks and TEST signing passed.
-The mixed-version Asahi629 lifecycle and installed provider parity remain
-open.
+readback verified the archive. The TEST-signed 6.12.0-4 provider replaced
+and restored vendor 6.12.0-3 on Asahi629. Ordinary-user offscreen,
+Weston/Pixman and Lavapipe checks passed at all three checkpoints. The
+inventory restored byte for byte and all 362 protected entries matched.
+Portal and AT-SPI behavior, CUPS printing, XWayland EGL and GLX, and
+physical M2 qualification remain open.
 [Qtbase validation](validation/qtbase612-emulated-arm16k-configure-20261118.md)
 · [QtCore link](validation/qtbase612-emulated-arm16k-qtcore-link-20261118.md)
 · [QtGui link](validation/qtbase612-emulated-arm16k-qtgui-link-20261122.md)
 · [Full Qtbase build](../scripts/integration/qt612_full_16k_preflight/README.md)
 · [Installed Qtbase lifecycle](../scripts/integration/qt612_installed_16k_preflight/README.md#corrected-installed-trial-november-26-2026)
 · [Scoped 6.12.0-3 provider swap](../scripts/integration/qt612_r132_replacement/README.md#corrected-scoped-guest-trial-november-27)
-· [6.12.0-4 build evidence and parity trial](../scripts/integration/qt612_r132_replacement/PARITY-TRIAL.md#verified-build-on-november-28)
+· [6.12.0-4 build evidence and installed trial](../scripts/integration/qt612_r132_replacement/PARITY-TRIAL.md#verified-installed-lifecycle-on-november-28)
 
 An earlier direct boot of the stock Asahi kernel with an auxiliary
 initramfs reached the installed systemd's `basic.target` in emulation.
