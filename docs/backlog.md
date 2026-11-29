@@ -86,12 +86,12 @@ only the Fish package and exercised staging, comparison and withdrawal.
   Weston/Pixman and Lavapipe runtime at all three checkpoints. The exact
   inventory and all 362 protected entries restored. Portal, accessibility,
   printing and XWayland remain separate runtime checks.
-  The separate emulated AArch64 16 KiB diagnostics replay verified AT-SPI
-  focus and retirement under the vendor, replacement and restored
-  providers. XWayland held on the standard pre-existing X11 directory and
-  CUPS held on its executable identity check. The corrections passed a
-  private native control for all three diagnostics. Their exact ARM16K
-  rerun remains open.
+  Independent stopped readback from the emulated AArch64 16 KiB replay
+  verified AT-SPI focus and actual CUPS printing under the vendor,
+  replacement and restored providers. XWayland reached process discovery
+  at all three checkpoints and held because R132 omits the procfs
+  task-children file. The corrected process witness passed EGL and GLX
+  in a private native control. The exact guest rerun remains open.
   [Full-build record](../scripts/integration/qt612_full_16k_preflight/README.md)
   · [Package evidence](../scripts/integration/qt612_full_16k_preflight/PACKAGING.md)
   · [Installed lifecycle](../scripts/integration/qt612_installed_16k_preflight/README.md#corrected-installed-trial-november-26-2026)

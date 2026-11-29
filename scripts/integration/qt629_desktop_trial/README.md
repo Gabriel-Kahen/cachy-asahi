@@ -42,3 +42,25 @@ all three matching checkpoint records in order for a desktop PASS.
 A HOLD reports the partial or missing checks without changing the separate
 provider lifecycle receipt. The serial review is separate from physical M2
 or hardware acceleration evidence.
+
+## November 28 installed checkpoints
+
+Replay `e95e28a23890374c868a696dbc50928b` ran the vendor Qt 6.12.0-3,
+TEST-signed 6.12.0-4 and restored vendor provider in emulated AArch64 with
+16 KiB pages. At all three checkpoints AT-SPI verified the focus change and
+process retirement. CUPS accepted and completed job 1 at each checkpoint.
+The independent UART reader verified the retained PDFs at 8,132, 8,226 and
+8,306 bytes in checkpoint order. The stopped provider reader verified the
+restored package lock and the unchanged 362 protected files.
+
+R132 exposes `/proc/<pid>/stat` and has `CONFIG_PROC_CHILDREN` disabled.
+All three XWayland checks held on the older task-children lookup after the
+socket check passed. The successor uses a bounded procfs census and verifies
+the child's parent PID and start time again before accepting it. The private
+native conductor passed EGL, GLX, CUPS and AT-SPI with the new lookup.
+
+| Retained evidence | SHA-256 |
+| --- | --- |
+| Stopped provider receipt | `7f28843e344bd7b6c815070856aaa7836a9c84d6fb1c0c037f66f9618639e2fa` |
+| Independent desktop readback | `c56152f918f8f6045f9cfb5063a26e5deba9c66ef25f4bcf68978370233adf7a` |
+| UART | `2dd7ad80830d8af59bd09d918ed0bc8ed0f8d0cb72bf05e9c39558b17ab33a61` |
