@@ -237,6 +237,21 @@ the previous phase source map. The source-only regression reproduced the
 refusal before correction. All 19 authority checks passed with the
 matching pin, and independent review verified the unchanged phase gate.
 
+With the corrected authority pin, run `46229898695` reported
+`collect-public-files` from the retired adapter. Input acceptance and
+cleanup passed. The exported status SHA-256 is
+`a2e206851036f3a497dd9fb102ffefdadb20df000fc75f814b95724d2372d3a1`.
+The adapter reached this phase after constructing the TEST repository
+and running all client cases. The public publication receipt was withheld.
+
+A replay of the published package relations counted 526 version
+comparisons over the two release scans, using 43 distinct argument
+pairs. Two log files per call would exceed the 512-file limit before
+counting any package or signature. The comparison receipt SHA-256 is
+`24b397d15a6d3972ce5ba729b7d401bfc95485675046237c146ad55c7bd3c9af`.
+The replay has all 341 dependency lists and the 248 transaction conflict
+lists. The other 93 conflict lists were absent from the published input.
+
 [Hosted retry](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46214303547)
 · [Receiver correction](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46216519152)
 · [Canonical path trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46217915236)
@@ -247,3 +262,4 @@ matching pin, and independent review verified the unchanged phase gate.
 · [Hosted restage refusal](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46226309831)
 · [Hosted adapter-outcome refusal](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46227964064)
 · [Hosted source-map refusal](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46229613234)
+· [Hosted evidence-collection refusal](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46229898695)
