@@ -293,6 +293,20 @@ publication check accepted all 108 log files in the modeled restage.
 The replay receipt SHA-256 is
 `d1d23255bb95b64e363751852012cde6a42dadb5ec9d99f5382b582071854959`.
 
+Hosted run `46234429934` at Source
+`447e3a7c2df2743beb34deabede034162b557d12` and Data
+`7dc82032c85be45b6ae893baa7a7e7f40f4cebbb` exited zero. Input
+acceptance, signed TEST restage, outer evidence publication and cleanup
+all passed. Independent readback verified the 521,742-byte archive,
+all 227 public file records, the 97 command log pairs, all 12 detached
+TEST signatures and all seven client cases. The actual run issued 44
+distinct version-comparison commands. The archive SHA-256 is
+`5c4e470de8f6c0c2aa0e145fc0d51f591c224c98934ef3b26f0f050fde287376`.
+The independent closure receipt SHA-256 is
+`2da4da669dd674abfb684885d853cf94a29935a0eec335cf908386599ec5e735`.
+This qualifies the development-only hosted composition. Accelerated
+graphics, physical M2 behavior and release promotion remain open.
+
 [Hosted retry](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46214303547)
 · [Receiver correction](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46216519152)
 · [Canonical path trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46217915236)
@@ -306,3 +320,4 @@ The replay receipt SHA-256 is
 · [Hosted evidence-collection refusal](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46229898695)
 · [Hosted restage and outer-publication hold](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46231188323)
 · [Hosted binary-output hold](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46232800748)
+· [Hosted end-to-end TEST workflow](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46234429934)

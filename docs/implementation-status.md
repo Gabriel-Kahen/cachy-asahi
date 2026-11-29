@@ -103,6 +103,13 @@ forward CLI. The installed inverse remains open after the corrected
 successors stopped on host pressure. Physical M2 recovery remains open.
 [Asahi629 updater evidence](../scripts/update/ASAHI629_PREFLIGHT.md)
 
+**November 29, 2026.** The maintained hosted desktop composition passed
+native integration, repository input acceptance, signed TEST restage,
+evidence publication and cleanup. Independent readback verified 227
+file records, 12 detached TEST signatures and seven client cases.
+[Hosted run](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46234429934)
+· [Handoff evidence](workstreams/virtual-desktop-completion-v2-admission.md)
+
 Draft PR #625 at `df000cd54c527c92736b7f90fa6cc306b6ec5d23` recorded 309
 successful jobs and one skipped cache-seed job. Stacked draft PR #626 at
 `27642367314cce80f1c8bfdf686b2c362d3de374` recorded 80 successful jobs

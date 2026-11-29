@@ -113,14 +113,15 @@ only the Fish package and exercised staging, comparison and withdrawal.
   ran the generic QEMU desktop and decoded the TEST SVG. The session and seatd
   exited zero, UART reached EOF, and visual review passed for both original
   frames. Signed repository transactions and ARM C01 passed in the same run.
-  Later diagnostics passed ALPM baseline collection and found leaked virtual
-  callback state in the repository handoff. The draft corrects that state
-  lifetime and checks the captured ownership projection at receiver entry.
-  End-to-end hosted handoff verification remains open.
+  Hosted successor `46234429934` passed input acceptance, signed TEST
+  restage, the seven client cases, evidence publication and cleanup.
+  Independent readback verified the 227-file map and all 12 TEST signatures.
+  Accelerated graphics and physical M2 testing remain open.
   [Successor admission](workstreams/virtual-desktop-completion-v2-admission.md)
   · [Installed lifecycle run](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/45728195500)
   · [Repository and tooling retry](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/45731218357)
   · [Callback-state diagnostic](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/45765388674)
+  · [Passing hosted successor](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46234429934)
 - Stable overlay promotion requires approval of the supported Asahi
   composition, production signing custody and repository hosting, and
   installation and recovery records
