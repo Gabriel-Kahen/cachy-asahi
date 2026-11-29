@@ -135,6 +135,11 @@ diagnostic launch has its own separately sealed selection.
 
 ## Unissued replacement GBM and seat capsule
 
+The replacement checkpoint already owns a private Weston runtime. The
+portal handoff binds that directory and socket before starting its separate
+private seatd and verifies both again after cleanup. The shared AT-SPI
+helper is part of this ScreenCast source selection.
+
 [prepare_checkpoint.py](prepare_checkpoint.py) renders the reviewed Qt
 launcher and guest checkpoint into a separate source overlay. It checks
 both original source hashes and the exact QEMU device-help bytes first.

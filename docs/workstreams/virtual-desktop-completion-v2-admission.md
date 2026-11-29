@@ -181,8 +181,20 @@ at the authority file-count guard. Its exported input maps establish 830
 distinct terminal files. The previous guard expected 794. The correction
 requires the candidate to match the exact broker-staged file map and count.
 An equal-count path substitution is refused.
-Accelerated graphics and M2 evidence remain open.
+
+Run `46221032021` reached the owned repository acceptance worker, which
+exited with status 1 and retired cleanly. The original integration again
+returned zero. An independent replay used the published repository evidence
+to reconstruct the 128-member phase request and verify all 15 signed
+objects with real GnuPG. A separate replay against the published snapshots
+reproduced the refusal earlier in the acceptance gate. It expected the
+retained `usr/bin/cachy-asahi-screenshot` payload to be `0644`. The native
+packaging and installed evidence both require `0755`. The corrected gate
+requires that exact mode and still refuses `0644` for this path. The
+restage and accelerated graphics and M2 evidence remain open.
+
 [Hosted retry](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46214303547)
 · [Receiver correction](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46216519152)
 · [Canonical path trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46217915236)
 · [Authority file-map trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46219360840)
+· [Acceptance-worker diagnosis](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46221032021)
