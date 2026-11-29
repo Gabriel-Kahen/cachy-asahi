@@ -91,9 +91,12 @@ python3 -I -B run.py --guest-nonce "$guest_nonce" --weston-root "$weston_fixture
 
 The supervisor verifies Weston's socket, its lazily started XWayland child,
 and two per-mode traces. The process census uses parent PID and start time
-from proc stat on the R132 kernel. The witness joins the exact Qt title and XID to the
-XWayland frame serial, the Weston surface, and its committed buffer and
-completed callback. Separate traces handle XID reuse. The fixture pins
+from proc stat on the R132 kernel. The witness joins the exact Qt title
+and XID to the XWayland frame serial, the Weston surface, and its committed
+buffer and completed callback. The supervised client keeps its window open
+until the acknowledgment for that witness or a fixed deadline. A refused
+witness retains its bounded trace and client report for offline replay.
+Separate traces handle XID reuse. The fixture pins
 Mesa software GL and disables XWM decorations because the fixture omits
 the theme assets. It verifies child and socket retirement.
 
@@ -106,4 +109,5 @@ physical acceleration remain open.
 python3 -I -B test_witness.py
 python3 -I -B test_namespace.py
 python3 -I -B test_process.py
+python3 -I -B test_wait.py
 ```

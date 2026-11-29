@@ -8,6 +8,7 @@
 #include <QOpenGLFunctions>
 #include <QOpenGLWindow>
 #include <QRegularExpression>
+#include <QSocketNotifier>
 #include <QSurfaceFormat>
 #include <QTimer>
 #include <QtGui/qguiapplication_platform.h>
@@ -25,6 +26,7 @@ constexpr auto QtVersion = "6.12.0";
 constexpr uid_t OrdinaryUser = 65534;
 constexpr int FrameBudgetMs = 10000;
 constexpr int PresentationWindowMs = 350;
+constexpr int WitnessBudgetMs = 6000;
 constexpr int Red = 37, Green = 93, Blue = 151;
 
 int fail(const char *reason)
@@ -126,13 +128,15 @@ int main(int argc, char **argv)
         return fail("usage_frame_probe_egl_or_auto_display_nonce");
     const QByteArray mode(argv[1]), display(argv[2]), nonce(argv[3]);
     const bool forcedEgl = mode == "egl";
+    const bool waitForWitness = qgetenv("QT629_WAIT_FOR_WITNESS") == "1";
     const bool integrationMatches = forcedEgl ? qgetenv("QT_XCB_GL_INTEGRATION") == "xcb_egl"
                                              : !qEnvironmentVariableIsSet("QT_XCB_GL_INTEGRATION");
     if ((!forcedEgl && mode != "auto")
         || !QRegularExpression(QStringLiteral("\\A:[0-9]{1,5}\\z")).match(QString::fromLatin1(display)).hasMatch()
         || !QRegularExpression(QStringLiteral("\\A[0-9a-f]{32}\\z")).match(QString::fromLatin1(nonce)).hasMatch()
         || display != qgetenv("DISPLAY") || qgetenv("QT_QPA_PLATFORM") != "xcb"
-        || qgetenv("LIBGL_ALWAYS_SOFTWARE") != "1" || !integrationMatches) {
+        || qgetenv("LIBGL_ALWAYS_SOFTWARE") != "1" || !integrationMatches
+        || (!waitForWitness && qEnvironmentVariableIsSet("QT629_WAIT_FOR_WITNESS"))) {
         return fail("selected_display_or_environment_mismatch");
     }
 
@@ -150,9 +154,35 @@ int main(int argc, char **argv)
     window.resize(96, 96);
     window.setTitle(QStringLiteral("%1 %2").arg(QString::fromLatin1(mode), QString::fromLatin1(nonce)));
     WId swappedWindow = 0;
+    const auto reportFrame = [&] {
+        const QJsonObject result{
+            {"kind", "QT629_XWAYLAND_CLIENT_FRAME_V1"},
+            {"status", "PASS_CLIENT_FRAME"},
+            {"nonce", QString::fromLatin1(nonce)},
+            {"qt", QtVersion},
+            {"uid", int(getuid())},
+            {"gid", int(getgid())},
+            {"mode", QString::fromLatin1(mode)},
+            {"display", QString::fromLatin1(display)},
+            {"xcb_window", QString::number(swappedWindow)},
+            {"backend", window.backend},
+            {"renderer", QString::fromLatin1(window.renderer)},
+            {"glx_server_version", !forcedEgl ? QStringLiteral("%1.%2").arg(glxMajor).arg(glxMinor) : QString()},
+            {"pixel", QJsonObject{{"red", window.pixel[0]}, {"green", window.pixel[1]}, {"blue", window.pixel[2]}}},
+            {"frame_swapped", true},
+        };
+        const auto body = QJsonDocument(result).toJson(QJsonDocument::Compact);
+        return std::puts(body.constData()) >= 0 && std::fflush(stdout) == 0;
+    };
     QTimer deadline;
     deadline.setSingleShot(true);
     QObject::connect(&deadline, &QTimer::timeout, &app, [&] { app.exit(1); });
+    QSocketNotifier control(QSocketNotifier::Read);
+    QObject::connect(&control, &QSocketNotifier::activated, &app, [&] {
+        char byte = 0;
+        control.setEnabled(false);
+        app.exit(read(STDIN_FILENO, &byte, 1) == 1 && byte == 'A' ? 0 : 1);
+    });
     QObject::connect(&window, &QOpenGLWindow::frameSwapped, &app, [&] {
         if (swappedWindow)
             return;
@@ -166,30 +196,22 @@ int main(int argc, char **argv)
             return;
         }
         deadline.stop();
-        // Keep the submitted window alive briefly for the external compositor witness.
-        QTimer::singleShot(PresentationWindowMs, &app, &QCoreApplication::quit);
+        if (waitForWitness) {
+            if (!reportFrame()) {
+                app.exit(1);
+                return;
+            }
+            control.setSocket(STDIN_FILENO);
+            control.setEnabled(true);
+            deadline.start(WitnessBudgetMs);
+        } else {
+            QTimer::singleShot(PresentationWindowMs, &app, &QCoreApplication::quit);
+        }
     });
     deadline.start(FrameBudgetMs);
     QTimer::singleShot(0, &window, [&window] { window.show(); });
     if (app.exec() != 0 || !swappedWindow)
         return fail(window.failure ? window.failure : "verified_frame_swap_missing");
 
-    const QJsonObject result{
-        {"kind", "QT629_XWAYLAND_CLIENT_FRAME_V1"},
-        {"status", "PASS_CLIENT_FRAME"},
-        {"nonce", QString::fromLatin1(nonce)},
-        {"qt", QtVersion},
-        {"uid", int(getuid())},
-        {"gid", int(getgid())},
-        {"mode", QString::fromLatin1(mode)},
-        {"display", QString::fromLatin1(display)},
-        {"xcb_window", QString::number(swappedWindow)},
-        {"backend", window.backend},
-        {"renderer", QString::fromLatin1(window.renderer)},
-        {"glx_server_version", !forcedEgl ? QStringLiteral("%1.%2").arg(glxMajor).arg(glxMinor) : QString()},
-        {"pixel", QJsonObject{{"red", window.pixel[0]}, {"green", window.pixel[1]}, {"blue", window.pixel[2]}}},
-        {"frame_swapped", true},
-    };
-    const auto body = QJsonDocument(result).toJson(QJsonDocument::Compact);
-    return std::puts(body.constData()) < 0 ? EXIT_FAILURE : EXIT_SUCCESS;
+    return (waitForWitness || reportFrame()) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

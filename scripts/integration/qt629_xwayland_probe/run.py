@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 from runpy import run_path
+import select
 import signal
 import socket
 import stat
@@ -29,6 +30,9 @@ USER = 65534
 PROC_TASK_CAP = 1024
 HOLD_TRACE_CAP = 128 << 10
 HOLD_REPORT_CAP = 96 << 10
+FRAME_TIMEOUT = 12
+WITNESS_TIMEOUT = 4
+RETIRE_TIMEOUT = 2
 
 
 def directory_identity(path):
@@ -190,21 +194,71 @@ def retain_witness_hold(output, body, client, mode, display, weston_pid, error):
             stream.write(payload)
 
 
+def read_client_frame(pipe):
+    output = bytearray()
+    deadline = time.monotonic() + FRAME_TIMEOUT
+    while b"\n" not in output:
+        remaining = deadline - time.monotonic()
+        need(remaining > 0 and select.select([pipe], [], [], remaining)[0], "Qt client frame deadline expired")
+        body = os.read(pipe.fileno(), 4097 - len(output))
+        output.extend(body)
+        need(body and len(output) <= 4096, "Expected one bounded Qt client frame")
+    need(output.count(b"\n") == 1 and output.endswith(b"\n"), "Expected one complete Qt client frame")
+    return json.loads(output, object_pairs_hook=ACCESS["unique"])
+
+
+def await_witness(trace, start, report, nonce, mode, display, process, client, output):
+    deadline = time.monotonic() + WITNESS_TIMEOUT
+    while True:
+        body = read_trace(trace)[start:]
+        live = client.poll() is None and process.poll() is None
+        try:
+            proof = SCOPE["witness"](body, report, nonce, mode, display, process.pid)
+        except ValueError as error:
+            if not live or time.monotonic() >= deadline:
+                retain_witness_hold(output, body, report, mode, display, process.pid, error)
+                raise ValueError(f"Qt XWayland {mode} compositor witness: {error}") from error
+        else:
+            need(live and client.poll() is None and process.poll() is None and time.monotonic() <= deadline,
+                 "Qt or Weston retired before a timely compositor witness")
+            return proof, body
+        time.sleep(0.05)
+
+
 def one_mode(probe, nonce, mode, display, process, trace, runtime, output):
     start = len(read_trace(trace))
-    cfg = software_env(runtime) | {"DISPLAY": display, "QT_QPA_PLATFORM": "xcb"}
+    cfg = software_env(runtime) | {"DISPLAY": display, "QT_QPA_PLATFORM": "xcb", "QT629_WAIT_FOR_WITNESS": "1"}
     if mode == "egl":
         cfg["QT_XCB_GL_INTEGRATION"] = "xcb_egl"
-    result = ACCESS["command"]([str(probe), mode, display, nonce], cfg, seconds=15)
-    need(result.returncode == 0, "Qt XWayland " + mode + " failed: " + result.stderr[:256].decode(errors="replace"))
-    client = json.loads(result.stdout, object_pairs_hook=ACCESS["unique"])
-    body = read_trace(trace)[start:]
-    try:
-        proof = SCOPE["witness"](body, client, nonce, mode, display, process.pid)
-    except ValueError as error:
-        retain_witness_hold(output, body, client, mode, display, process.pid, error)
-        raise ValueError(f"Qt XWayland {mode} compositor witness: {error}") from error
-    return client, proof, body
+    argv = ["/usr/bin/prlimit", "--fsize=8192:8192", "--core=0:0", "--", str(probe), mode, display, nonce]
+    with tempfile.TemporaryFile() as log, subprocess.Popen(
+            argv, env=cfg, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, start_new_session=True) as client:
+        try:
+            try:
+                report = read_client_frame(client.stdout)
+            except ValueError as error:
+                detail = os.pread(log.fileno(), 256, 0).decode(errors="replace")
+                raise ValueError(f"Qt XWayland {mode} client frame: {error}: {detail}") from error
+            proof, body = await_witness(trace, start, report, nonce, mode, display, process, client, output)
+            client.stdin.write(b"A")
+            client.stdin.flush()
+            need(client.wait(timeout=3) == 0, "Qt XWayland client did not acknowledge compositor proof")
+        finally:
+            ACCESS["retire"](client, "Qt XWayland " + mode)
+        need(not client.stdout.read(1), "Qt XWayland client emitted more than one frame")
+    return report, proof, body
+
+
+def display_retired(process, sockets):
+    deadline = time.monotonic() + RETIRE_TIMEOUT
+    observations = 0
+    while time.monotonic() < deadline:
+        absent = BASE["group_absent"](process.pid) and all(BASE["path_absent"](path) for path in sockets)
+        observations = observations + 1 if absent else 0
+        if observations == 2:
+            return True
+        time.sleep(0.05)
+    return False
 
 
 def run(args):
@@ -229,8 +283,10 @@ def run(args):
             command, env = compositor_command(root, wayland.name, runtime)
             process = subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL, stdout=trace, stderr=trace,
                                        start_new_session=True)
+            sockets = (wayland, Path(str(wayland) + ".lock"))
             try:
                 display, path, lock, identity, wl_peer, child = x11_endpoint(process, trace, wayland)
+                sockets += (path, lock)
                 reports = {}
                 for mode in ("egl", "auto"):
                     client, compositor, raw = one_mode(probe, args.guest_nonce, mode, display, process, trace, runtime, output)
@@ -242,10 +298,9 @@ def run(args):
                 retirement = BASE["retire"](process)
                 trace.flush()
                 (output / "weston.log").write_bytes(read_trace(trace))
-            need(retirement == dict(signals=["SIGTERM"], forced=False, exit=0, reaped=True, group_absent=True)
-                 and BASE["group_absent"](process.pid) and all(BASE["path_absent"](leaf) for leaf in (
-                     wayland, Path(str(wayland) + ".lock"), path, lock)),
-                 "Weston or XWayland session did not retire normally")
+                retirement["group_absent"] = display_retired(process, sockets)
+                need(retirement == dict(signals=["SIGTERM"], forced=False, exit=0, reaped=True, group_absent=True),
+                     "Weston or XWayland session did not retire normally")
 
     need(ACCESS["executable"](probe) == probe_pin, "Qt XWayland probe executable changed")
     return dict(kind="QT629_XWAYLAND_DIAGNOSTIC_V1", status="PASS_XWAYLAND_SOFTWARE",
