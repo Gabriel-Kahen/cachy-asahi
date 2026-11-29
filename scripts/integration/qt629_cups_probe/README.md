@@ -10,25 +10,30 @@ c++ -std=c++17 -fPIC -Wall -Wextra -Werror print_probe.cpp -o print-probe \
     $(pkg-config --cflags --libs Qt6Widgets Qt6PrintSupport)
 ```
 
-The fixture supervisor must establish the `qt629-private` queue and bind
-its owned server to the root-owned `/run/qt629-cups/cups.sock`. The parent
-directory is root-owned and writable only by its owner. The supervisor
-supplies a fresh private runtime and home directory for the user. Run the
-client under a bounded timeout with a minimal environment and the selected
-nonce and checkpoint:
+Build the independent observer against the guest libcups.
 
 ```sh
-env -i HOME="$fixture_home" XDG_RUNTIME_DIR="$fixture_runtime" \
-    LC_ALL=C CUPS_SERVER=/run/qt629-cups/cups.sock \
-    /usr/bin/timeout --kill-after=2s 15s ./print-probe "qt629-$nonce-$checkpoint"
+cc -std=c11 -O2 -Wall -Wextra -Werror observe.c -o observe \
+    $(cups-config --cflags --libs)
 ```
 
-`QT629_PRINT_PAINTED` confirms the client completed native painting. The
-independent queue observer must also verify a new CUPS job with the exact
-title, queue, ordinary user and checkpoint, and record the bounded spool
-payload before retiring the daemon. The guest receipt needs both pieces
-of evidence. The existing signed [Asahi629 lifecycle](../qt612_r132_replacement/PARITY-TRIAL.md#verified-installed-lifecycle-on-november-28)
-verified rendering. The private queue job remains open.
+Run the supervisor as root in the selected offline guest with the signed
+CUPS fixture available. Use root-owned compiled client and observer paths.
+
+```sh
+python3 -I -B run.py --guest-nonce "$guest_nonce" --checkpoint vendor \
+    --client "$build_dir/print-probe" --observer "$build_dir/observe"
+```
+
+The private Unix scheduler accepts jobs on a paused `file:/dev/null`
+queue. The independent observer checks the exact queue, submitter, title,
+ID and job state. The supervisor validates the PDF spool and retires the
+daemon. Repeat on fresh fixtures at replacement and restoration.
+
+A November 28 isolated x86_64 control submitted a real job using Qt 6.11.2
+and CUPS 2.4.20-2. It verified pending job 1 as `nobody`, an 8,315-byte PDF
+spool, and normal scheduler retirement. Exact Asahi629 provider coverage
+remains open.
 
 ## November 28 fixture preflight
 

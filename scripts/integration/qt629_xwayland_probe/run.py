@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Run both Qt XCB routes against one owned headless Weston/XWayland fixture."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+from runpy import run_path
+import socket
+import stat
+import subprocess
+import tempfile
+import time
+
+
+HERE = Path(__file__).resolve().parent
+ACCESS = run_path(str(HERE.parent / "qt629_atspi_probe/run.py"))
+SCOPE = run_path(str(HERE / "witness.py"))
+BASE, need = SCOPE["BASE"], SCOPE["need"]
+X11 = Path("/tmp/.X11-unix")
+USER = 65534
+
+
+def ordinary_socket(path):
+    info = path.lstat()
+    need(stat.S_ISSOCK(info.st_mode) and info.st_uid == USER and info.st_nlink == 1,
+         f"Unexpected private XWayland socket: {path}")
+    return info.st_dev, info.st_ino
+
+
+def read_trace(file):
+    size = os.fstat(file.fileno()).st_size
+    need(size < BASE["LOG_CAP"], "Weston log reached its byte limit")
+    body = os.pread(file.fileno(), size, 0)
+    need(len(body) == size, "Weston log changed during capture")
+    return body[:body.rfind(b"\n") + 1]
+
+
+def xwayland_process(process, display):
+    children = Path(f"/proc/{process.pid}/task/{process.pid}/children").read_text().split()
+    if not children:
+        return None
+    need(len(children) == 1 and re.fullmatch(r"[1-9][0-9]*", children[0]), "Unexpected Weston process children")
+    pid = int(children[0])
+    folder = Path(f"/proc/{pid}")
+    command = (folder / "cmdline").read_bytes().rstrip(b"\0").split(b"\0")
+    if not command or command[0] != b"/usr/bin/Xwayland":
+        return None  # The owned child can still be before exec.
+    need((folder / "exe").resolve() == Path("/usr/bin/Xwayland").resolve(strict=True)
+         and len(command) == 12 and command[1:3] == [display.encode(), b"-rootless"]
+         and command[3:10:2] in ([b"-listenfd", b"-listenfd", b"-displayfd", b"-wm"],
+                                 [b"-listen", b"-listen", b"-displayfd", b"-wm"])
+         and all(re.fullmatch(rb"[1-9][0-9]*", fd) for fd in command[4:11:2])
+         and command[-1] == b"-terminate", "Weston launched an unexpected XWayland child")
+    port = 6000 + int(display[1:])
+    for table in (Path("/proc/net/tcp"), Path("/proc/net/tcp6")):
+        if table.exists():
+            listeners = {row.split()[1] for row in table.read_text().splitlines()[1:] if row.split()[3] == "0A"}
+            need(not any(int(address.rsplit(":", 1)[1], 16) == port for address in listeners),
+                 "Selected XWayland display acquired an unexpected TCP listener")
+    fields = (folder / "stat").read_bytes().rsplit(b")", 1)[1].split()
+    expected_ids = ("Uid:\t65534\t65534\t65534\t65534", "Gid:\t65534\t65534\t65534\t65534")
+    ids = (folder / "status").read_text().splitlines()
+    need(int(fields[1]) == process.pid and all(value in ids for value in expected_ids),
+         "XWayland child identity changed")
+    return dict(pid=pid, start_ticks=int(fields[19]))
+
+
+def x11_endpoint(process, trace, wayland):
+    display = None
+    deadline = time.monotonic() + 12
+    while time.monotonic() < deadline and process.poll() is None:
+        lines = re.findall(rb"(?m)^\[[^\n]+\] xserver listening on display (:[0-9]{1,5})$", read_trace(trace))
+        need(len(lines) <= 1, "Unexpected XWayland display rebind")
+        if lines and wayland.exists():
+            display = lines[0].decode()
+            break
+        time.sleep(0.05)
+    need(display is not None, "Owned Weston did not publish its XWayland display")
+    wl_peer = ACCESS["peer"](wayland, process.pid)
+    number = display[1:]
+    path, lock = X11 / ("X" + number), Path(f"/tmp/.X{number}-lock")
+    identity = ordinary_socket(path)
+    need(stat.S_ISREG(lock.lstat().st_mode) and lock.lstat().st_uid == USER
+         and lock.read_text().strip() == str(process.pid), "X11 display lock differs from the owned Weston PID")
+    # The first client triggers Weston's XWayland child.
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+        connection.settimeout(1.0)
+        connection.connect(str(path))
+    while time.monotonic() < deadline and process.poll() is None:
+        if (child := xwayland_process(process, display)) is not None:
+            return display, path, lock, identity, wl_peer, child
+        time.sleep(0.05)
+    raise ValueError("Owned XWayland child did not start")
+
+
+def compositor_command(root, socket_name, runtime):
+    lib = root / "usr/lib"
+    modules = {"headless-backend.so": lib / "libweston-15/headless-backend.so",
+               "kiosk-shell.so": lib / "weston/kiosk-shell.so", "xwayland.so": lib / "libweston-15/xwayland.so",
+               "gl-renderer.so": lib / "libweston-15/gl-renderer.so"}
+    env = software_env(runtime) | {
+        "LD_LIBRARY_PATH": f"{lib}:{lib}/weston",
+        "WESTON_MODULE_MAP": ";".join(f"{name}={path}" for name, path in modules.items()),
+    }
+    command = ["/usr/bin/prlimit", f"--fsize={BASE['LOG_CAP']}:{BASE['LOG_CAP']}", "--core=0:0", "--",
+               str(root / "usr/bin/weston"), "-B", "headless", "--renderer=gl", "--shell=kiosk",
+               f"--socket={socket_name}", "--width=256", "--height=256", "--idle-time=0", "--no-config",
+               "--xwayland", "--no-xwm-decorations", "--logger-scopes=log,proto,xwm-wm-x11"]
+    return command, env
+
+
+def software_env(runtime):
+    return ACCESS["ENV"] | {"HOME": str(runtime), "TMPDIR": str(runtime), "XDG_RUNTIME_DIR": str(runtime),
+                             "LIBGL_ALWAYS_SOFTWARE": "1", "GALLIUM_DRIVER": "llvmpipe", "LP_NUM_THREADS": "2",
+                             "MESA_SHADER_CACHE_DISABLE": "true",
+                             "__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/50_mesa.json",
+                             "__GLX_VENDOR_LIBRARY_NAME": "mesa"}
+
+
+def one_mode(probe, nonce, mode, display, process, trace, runtime):
+    start = len(read_trace(trace))
+    cfg = software_env(runtime) | {"DISPLAY": display, "QT_QPA_PLATFORM": "xcb"}
+    if mode == "egl":
+        cfg["QT_XCB_GL_INTEGRATION"] = "xcb_egl"
+    result = ACCESS["command"]([str(probe), mode, display, nonce], cfg, seconds=15)
+    need(result.returncode == 0, "Qt XWayland " + mode + " failed: " + result.stderr[:256].decode(errors="replace"))
+    client = json.loads(result.stdout, object_pairs_hook=ACCESS["unique"])
+    body = read_trace(trace)[start:]
+    proof = SCOPE["witness"](body, client, nonce, mode, display, process.pid)
+    return client, proof, body
+
+
+def run(args):
+    ACCESS["guest"](args.guest_nonce)
+    fixture = run_path(str(HERE / "weston_fixture.py"))["FIXTURE"]
+    root, probe, output = args.weston_root, args.probe, args.output
+    need(root.is_absolute() and root.resolve(strict=True) == root and root.stat().st_uid == 0
+         and root.stat().st_mode & 0o022 == 0, "Expected a root-owned staged Weston fixture")
+    for member, expected in fixture["FILES"].items():
+        fixture["A"]["verify"](root / member, expected)
+    for member, target in fixture["LINKS"].items():
+        need(os.readlink(root / member) == target, "Weston SONAME link differs")
+    probe_pin = ACCESS["executable"](probe)
+    need(output.is_absolute() and output.parent.resolve(strict=True) == output.parent,
+         "Expected a fresh canonical XWayland evidence directory")
+    output.mkdir(mode=0o700)
+
+    need(not X11.exists() and not any(Path("/tmp").glob(".X[0-9]*-lock")),
+         "XWayland needs an unused guest X11 namespace")
+    X11.mkdir(mode=0o700)
+    x11_id = BASE["identity"](X11)
+    x11_paths = None
+    try:
+        with tempfile.TemporaryDirectory(dir="/tmp", prefix="qt629-x11-") as folder, tempfile.TemporaryFile() as trace:
+            runtime = Path(folder)
+            wayland = runtime / "wayland-qt629"
+            command, env = compositor_command(root, wayland.name, runtime)
+            process = subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL, stdout=trace, stderr=trace,
+                                       start_new_session=True)
+            try:
+                display, path, lock, identity, wl_peer, child = x11_endpoint(process, trace, wayland)
+                x11_paths = path, lock
+                reports = {}
+                for mode in ("egl", "auto"):
+                    client, compositor, raw = one_mode(probe, args.guest_nonce, mode, display, process, trace, runtime)
+                    need(ordinary_socket(path) == identity and xwayland_process(process, display) == child
+                         and ACCESS["peer"](wayland, process.pid) == wl_peer, "XWayland changed during the client probes")
+                    (output / f"weston-{mode}.log").write_bytes(raw)
+                    reports[mode] = dict(client=client, compositor=compositor, trace=BASE["pin"](raw))
+            finally:
+                retirement = BASE["retire"](process)
+                trace.flush()
+                (output / "weston.log").write_bytes(read_trace(trace))
+            need(retirement == dict(signals=["SIGTERM"], forced=False, exit=0, reaped=True, group_absent=True)
+                 and BASE["group_absent"](process.pid) and all(not leaf.exists() for leaf in (
+                     wayland, Path(str(wayland) + ".lock"), *x11_paths)),
+                 "Weston or XWayland session did not retire normally")
+    finally:
+        need(BASE["identity"](X11) == x11_id and not any(X11.iterdir()),
+             "Owned X11 socket directory was replaced or still has sockets")
+        X11.rmdir()
+
+    need(ACCESS["executable"](probe) == probe_pin, "Qt XWayland probe executable changed")
+    return dict(kind="QT629_XWAYLAND_DIAGNOSTIC_V1", status="PASS_XWAYLAND_SOFTWARE",
+                nonce=args.guest_nonce, weston=wl_peer, xwayland=child, reports=reports,
+                probe=probe_pin, retirement=retirement)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--guest-nonce", required=True)
+    for name in ("weston-root", "probe", "output"):
+        parser.add_argument("--" + name, type=Path, required=True)
+    try:
+        print(json.dumps(run(parser.parse_args()), sort_keys=True))
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        parser.exit(1, f"Qt XWayland diagnostic refused: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

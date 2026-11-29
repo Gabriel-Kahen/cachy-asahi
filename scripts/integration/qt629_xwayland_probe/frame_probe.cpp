@@ -148,7 +148,7 @@ int main(int argc, char **argv)
 
     FrameWindow window(xcb->display(), forcedEgl);
     window.resize(96, 96);
-    window.setTitle(QStringLiteral("Asahi629 XWayland %1 %2").arg(QString::fromLatin1(nonce), QString::fromLatin1(mode)));
+    window.setTitle(QStringLiteral("%1 %2").arg(QString::fromLatin1(mode), QString::fromLatin1(nonce)));
     WId swappedWindow = 0;
     QTimer deadline;
     deadline.setSingleShot(true);

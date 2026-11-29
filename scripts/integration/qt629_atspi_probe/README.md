@@ -48,3 +48,22 @@ D-Bus routing, the Hyprland screen-sharing picker, compositor input delivery
 and hardware are outside the diagnostic. The historical Qt629 parity
 receipt stays separate. Run the inert evidence controls with
 `python3 -I -B "$probe/test_probe.py"`.
+
+## Headless keyboard seat
+
+Build `weston_keyboard.c` against the headers and matching
+`libweston-15.so.0` from the reviewed Weston 15.0.1-3 archive.
+
+```sh
+cc -std=c11 -fPIC -shared -Wall -Wextra -Werror -Wl,--no-undefined \
+  -I"$weston_sdk/usr/include/libweston-15" -I"$weston_sdk/usr/include" \
+  "$probe/weston_keyboard.c" -o "$fixture/qt629-keyboard.so" \
+  -L"$weston_fixture/usr/lib" -l:libweston-15.so.0 \
+  $(pkg-config --cflags --libs wayland-server pixman-1 xkbcommon libdrm)
+```
+
+Add `--modules="$fixture/qt629-keyboard.so"` to the owned headless
+Weston with the kiosk shell and Pixman. The module supplies one virtual
+keyboard seat for ordinary Qt focus. The November 28 isolated x86_64
+control passed the dialog and focus transition under Weston 15.0.1 and
+Qt 6.11.2. Exact Asahi629 AArch64 16 KiB provider coverage remains open.

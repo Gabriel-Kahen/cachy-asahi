@@ -125,9 +125,9 @@ def transition(before, after):
          "The accessible application, dialog or controls changed between observations")
 
 
-def command(argv, env):
+def command(argv, env, *, seconds=5):
     stdout, stderr = bytearray(), bytearray()
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + seconds
     with owned(argv, env, {}, "probe helper", output=subprocess.PIPE) as process, selectors.DefaultSelector() as ready:
         ready.register(process.stdout, selectors.EVENT_READ, stdout)
         ready.register(process.stderr, selectors.EVENT_READ, stderr)

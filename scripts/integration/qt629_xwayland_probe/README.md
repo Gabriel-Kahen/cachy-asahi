@@ -75,29 +75,29 @@ The client keeps the submitted window alive briefly so the supervisor can
 observe it. A separate compositor witness must join the recorded window
 to its owned XWayland surface and presentation.
 
-## Future guest profile
+## Owned compositor run
 
-- Require a distinct, explicitly selected profile and bind the expanded
-  fixture receipt, sources, nonce, package inputs, and result schema. Run
-  the ordinary-user checks at vendor, replacement, and restoration
-  checkpoints on the disposable AArch64 16 KiB target. Check the exact
-  installed package inventory and the same protected paths at each
-  checkpoint.
-- Extend the existing [Weston supervisor](../qt612_r132_replacement/weston_run.py)
-  with both pinned modules and a software GL route. Check their loader
-  prerequisites against the target. The static dependencies resolve to
-  the existing 629 inventory and Weston fixture. Verify software EGL and
-  GLX availability in the guest.
-- Launch Weston with `--xwayland` and bind the generated X11 display to
-  its owned socket, lock and actual XWayland child. XWayland can launch
-  when the first client connects. Join the child identity and readiness
-  proof before running the probe. Disable TCP listeners. Read the
-  generated display and preserve unrelated sockets and locks.
-- Run both ordinary-user client modes and verify the forced EGL and
-  automatic GLX receipts. Join each frame to its XWayland surface and
-  owned Weston connection.
-- Retire the X11 clients, XWayland child and Weston, and verify that the
-  owned sockets and fixture are absent. The existing Weston witness
-  watches native XDG/SHM clients. The new profile needs a witness for the
-  XWayland surface. This fixture adds no installed packages and records no
-  XWayland runtime result.
+Use the selected offline AArch64 16 KiB guest as UID/GID 65534 without
+supplementary groups. Compile the client, stage the exact Weston archive
+members as root, and use a fresh evidence directory and X11 namespace.
+
+```sh
+python3 -I -B run.py --guest-nonce "$guest_nonce" --weston-root "$weston_fixture" \
+    --probe "$build_dir/frame-probe" --output "$evidence"
+```
+
+The supervisor verifies Weston's socket, its lazily started XWayland child,
+and two per-mode traces. The witness joins the exact Qt title and XID to the
+XWayland frame serial, the Weston surface, and its committed buffer and
+completed callback. Separate traces handle XID reuse. The fixture pins
+Mesa software GL and disables XWM decorations because the fixture omits
+the theme assets. It verifies child and socket retirement.
+
+The November 28 isolated x86_64 run passed forced EGL and automatic GLX
+1.4 under Weston 15.0.1, Qt 6.11.2 and llvmpipe. Both real client frames
+and Weston callbacks were verified. Exact Asahi629 provider coverage and
+physical acceleration remain open.
+
+```sh
+python3 -I -B test_witness.py
+```
