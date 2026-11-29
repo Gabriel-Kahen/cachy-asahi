@@ -203,6 +203,25 @@ class Controls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate archive member"):
             m.archive_metadata((self.f.root / "duplicate.tar").read_bytes())
 
+    def test_archive_members_preserve_order_and_reject_normalized_aliases(self):
+        names = ["usr/share/z", ".PKGINFO", "./usr/share/a"]
+        pkginfo = b"pkgname = local-lib\npkgver = 2-1\narch = aarch64\n"
+
+        def archive(paths):
+            raw = io.BytesIO()
+            with tarfile.open(fileobj=raw, mode="w") as stream:
+                for name in paths:
+                    member = tarfile.TarInfo(name)
+                    payload = pkginfo if name == ".PKGINFO" else b""
+                    member.size = len(payload)
+                    stream.addfile(member, io.BytesIO(payload))
+            return raw.getvalue()
+
+        result = m.archive_metadata(archive(names))
+        self.assertEqual(result["retained_members"], ["usr/share/z", ".PKGINFO", "usr/share/a"])
+        with self.assertRaisesRegex(ValueError, "duplicate archive member"):
+            m.archive_metadata(archive([*names, "usr//share/z"]))
+
     def test_stale_project_names_cannot_promote_selected_external_binary(self):
         for field, value in (("version", "1-1"), ("sha256", "0"*64)):
             manifest = json.loads((self.f.root / "manifest.json").read_bytes())

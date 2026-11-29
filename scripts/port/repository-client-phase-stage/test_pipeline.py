@@ -20,13 +20,23 @@ from test_fixture import PhaseFixture, digest, encoded, modules, real_template
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parent
+LEGACY_INPUTS_SOURCE = '70f08aaad0b03f343f533fa220a3d6cf6b35ae66:scripts/ci/inputs.lock.json'
 
 
 class RealPhasePipeline(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        _, cls.collector, _, _, _, phase_gate = modules()
+        cls.inputs_lock = (ROOT / 'scripts/ci/inputs.lock.json').read_bytes()
+        if digest(cls.inputs_lock) != phase_gate.INPUTS_SHA:
+            try:
+                cls.inputs_lock = subprocess.run(['git', 'show', LEGACY_INPUTS_SOURCE], cwd=ROOT,
+                                                 check=True, capture_output=True, timeout=10).stdout
+            except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                raise unittest.SkipTest(f'exact legacy input lock unavailable from {LEGACY_INPUTS_SOURCE}') from None
+        if digest(cls.inputs_lock) != phase_gate.INPUTS_SHA:
+            raise AssertionError('modeled input lock differs from the frozen phase gate')
         cls.key_temp = tempfile.TemporaryDirectory(prefix='phase-pipeline-real-TEST-keys-')
-        cls.collector = modules()[1]
         cls.template = real_template(Path(cls.key_temp.name), cls.collector)
 
     @classmethod
@@ -41,6 +51,8 @@ class RealPhasePipeline(unittest.TestCase):
         self.inputs = self.root / 'inputs'; self.inputs.mkdir()
         self.fixture = PhaseFixture(self.inputs, template=self.template)
         self.addCleanup(self.fixture.close)
+        self.fixture.put(self.fixture.refs['current_inputs'], self.inputs_lock)
+        self.fixture.refresh()
         self.raw = encoded(self.fixture.authority); self.pin = digest(self.raw)
         self.authority_path = self.root / 'authority.json'; self.authority_path.write_bytes(self.raw)
         self.metadata = encoded(self.fixture.metadata())

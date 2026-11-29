@@ -55,6 +55,47 @@ SOURCES = frozenset({
 })
 
 
+DESKTOP = "scripts/integration/qt629_desktop_trial/guest.py"
+DESKTOP_FIXTURE = "scripts/integration/qt629_xwayland_probe/weston_fixture.py"
+DESKTOP_SOURCES = frozenset({
+    DESKTOP, DESKTOP_FIXTURE,
+    *("scripts/integration/qt629_xwayland_probe/" + name for name in ("frame_probe.cpp", "run.py", "witness.py")),
+    *("scripts/integration/qt629_atspi_probe/" + name for name in ("run.py", "widget.cpp", "observe.c", "weston_keyboard.c")),
+})
+
+
+CUPS_FIXTURE = "scripts/integration/qt629_cups_probe/fixture.py"
+CUPS_SOURCES = frozenset({
+    CUPS_FIXTURE,
+    *("scripts/integration/qt629_cups_probe/" + name for name in ("run.py", "print_probe.cpp", "observe.c")),
+})
+
+
+def source_names(*, desktop_diagnostics=False, cups_diagnostics=False):
+    if cups_diagnostics and not desktop_diagnostics:
+        raise ValueError("CUPS requires the selected desktop diagnostic scope")
+    return SOURCES | (DESKTOP_SOURCES if desktop_diagnostics else set()) | (CUPS_SOURCES if cups_diagnostics else set())
+
+
+def diagnostic_scope(pins):
+    selected = DESKTOP_SOURCES & pins.keys()
+    if selected and selected != DESKTOP_SOURCES:
+        raise ValueError("Incomplete Qt desktop diagnostic source selection")
+    return bool(selected)
+
+
+def cups_scope(pins):
+    selected = CUPS_SOURCES & pins.keys()
+    if selected and (selected != CUPS_SOURCES or not diagnostic_scope(pins)):
+        raise ValueError("Incomplete Qt CUPS diagnostic source selection")
+    return bool(selected)
+
+
+def cups_pins(fixture):
+    return {leaf: pin for package, (archive, signature) in fixture.SCOPE.items()
+            for leaf, pin in ((package, archive), (package + ".sig", signature))}
+
+
 def boot_nonce(T, cmdline, expected):
     words = [word for word in cmdline.split() if word.partition("=")[0] == NONCE_ARG]
     T.need(type(expected) is str and re.fullmatch(r"[0-9a-f]{32}", expected)
@@ -93,14 +134,15 @@ def environment(T, O, G, selected):
 
 def modules(T, G, selected, observed):
     pins = selected["code"]
-    T.need(SOURCES <= pins.keys(), "Complete boot-pinned Qt checkpoint source selection required")
-    for leaf in sorted(SOURCES):
+    sources = source_names(desktop_diagnostics=diagnostic_scope(pins), cups_diagnostics=cups_scope(pins))
+    T.need(sources <= pins.keys(), "Complete boot-pinned Qt checkpoint source selection required")
+    for leaf in sorted(sources):
         T.read(CODE / leaf, pins[leaf], cap=128 << 10, collect=False, observed=observed)
     return tuple(G.pinned_module(CODE / (LANE + leaf), pins[LANE + leaf])
                  for leaf in ("transaction.py", "runtime_probes.py", "weston_fixture.py", "weston_run.py"))
 
 
-def media(T, O, tx, fixture, weston, selected, observed):
+def media(T, O, tx, fixture, weston, selected, observed, *, cups=None):
     addon = selected["qt_replacement"]
     p = tx.P
     profile = p["plan_profile"](addon)
@@ -117,6 +159,8 @@ def media(T, O, tx, fixture, weston, selected, observed):
     }
     if wayland is not None:
         files.update({fixture.ARCHIVE: fixture.PINS["archive"], fixture.ARCHIVE + ".sig": fixture.PINS["signature"]})
+    if cups is not None:
+        files.update(cups_pins(cups))
     folder = O.IN / "qt-replacement"
     T.need(T.ordinary(folder).is_dir() and folder.stat().st_dev == O.IN.stat().st_dev
            and {path.name for path in folder.iterdir()} == files.keys(), "Exact Qt read-only media members required")
@@ -253,8 +297,21 @@ def run_checkpoint(T, O, G, selected):
     nonce = environment(T, O, G, selected)
     observed = {}
     tx, runtime, fixture, weston = modules(T, G, selected, observed)
-    folder, review, socket = media(T, O, tx, fixture, weston, selected, observed)
+    cups = (G.pinned_module(CODE / CUPS_FIXTURE, selected["code"][CUPS_FIXTURE])
+            if cups_scope(selected["code"]) else None)
+    inputs = {"cups": cups} if cups is not None else {}
+    folder, review, socket = media(T, O, tx, fixture, weston, selected, observed, **inputs)
     profile = tx.P["plan_profile"](selected["qt_replacement"])
+    diagnostics = None
+    if diagnostic_scope(selected["code"]):
+        T.need(profile is not None and socket is not None, "Desktop diagnostics need the selected parity profile and Weston")
+        diagnostics = G.pinned_module(CODE / DESKTOP, selected["code"][DESKTOP])
+        expanded = G.pinned_module(CODE / DESKTOP_FIXTURE, selected["code"][DESKTOP_FIXTURE])
+
+    def desktop(phase):
+        if diagnostics is not None:
+            diagnostics.execute(T, selected, CODE, expanded, folder, nonce, phase, cups=cups)
+
     retained = T.decode(T.read(folder / "result.json", tx.P["PINS"]["rollback_result"], cap=64 << 10,
                                observed=observed))
     tx.checked_nonce(nonce, retained["nonce"])
@@ -270,6 +327,10 @@ def run_checkpoint(T, O, G, selected):
     vendor_report = O.WORK / runtime.VENDOR_REPORT
 
     def transact(compositor):
+        def replacement_probe():
+            runtime.run(nonce=nonce, wayland_socket=socket, weston=compositor)
+            desktop("replacement")
+
         def restored_probe():
             failure = None
             try:
@@ -279,11 +340,13 @@ def run_checkpoint(T, O, G, selected):
             report = probe_evidence(T, runtime, evidence_dir / runtime.RESTORED_REPORT, socket, nonce=nonce,
                                     passed=failure is None, restored=True,
                                     expected_status=failure.status if failure is not None else None)
+            if failure is None:
+                desktop("restoration")
             return report, failure
 
         parity = {"profile": profile, "restored_probe": restored_probe} if profile is not None else {}
         return tx.run(project_review=review,
-                      probe=lambda: runtime.run(nonce=nonce, wayland_socket=socket, weston=compositor),
+                      probe=replacement_probe,
                       platform=platform, nonce=nonce, **parity)
 
     mask = os.umask(0o077)
@@ -303,6 +366,7 @@ def run_checkpoint(T, O, G, selected):
                     T.need(compositor.socket == socket, "Owned Weston must serve the selected socket")
                     runtime.run(nonce=nonce, wayland_socket=socket, weston=compositor, phase="vendor")
                     probe_evidence(T, runtime, vendor_report, socket, nonce=nonce, passed=True)
+                    desktop("vendor")
                     result = transact(compositor)
             finally:
                 try:

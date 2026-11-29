@@ -159,6 +159,18 @@ class StageTests(unittest.TestCase):
             self.assertEqual(plan["qt_media"]["qt-replacement/" + name], pin)
             self.assertEqual(C.pin((tree / "inputs/qt-replacement" / name).read_bytes()), pin)
 
+    def test_desktop_sources_are_opt_in_complete_and_parity_only(self):
+        entry = S["GUEST_ENTRY"]
+        extension = {name: C.pin((ROOT / name).read_bytes()) for name in entry["DESKTOP_SOURCES"]}
+        with self.assertRaisesRegex(ValueError, "Incomplete Qt desktop diagnostic source selection"):
+            self.stage(qt_source_pins=self.addon | dict(list(extension.items())[:1]))
+        with self.assertRaisesRegex(ValueError, "Desktop diagnostics require"):
+            self.stage(qt_source_pins=self.addon | extension)
+        self.assertFalse((self.root / "stage").exists())
+        original = self.stage()
+        observed = C.json_body((Path(original["path"]) / "code/plan.json").read_bytes())["code"]
+        self.assertFalse(entry["diagnostic_scope"](observed))
+
     def test_refuses_changed_pid1_and_missing_source_seam(self):
         self.init.write_bytes(INIT.replace(b"umask 077", b"umask 022"))
         with self.assertRaisesRegex(ValueError, "Exact original file pin"):
@@ -283,7 +295,12 @@ class CheckpointTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "terminal journal"):
             S["checkpoint_observations"](asahi | {"result.json": C.wire(owner | {"trust_retired_at_ns": 99})},
                                          qt, held=False)
-        self.assertEqual(S["checkpoint_observations"](asahi, {}, held=True), (checkpoint, 101))
+        with self.assertRaisesRegex(ValueError, "requires its terminal journal"):
+            S["checkpoint_observations"](asahi, {}, held=True)
+        partial = dict(nonce=nonce, transaction=None, runtime_probe=None)
+        partial_owner = owner | {"qt_checkpoint": partial}
+        self.assertEqual(S["checkpoint_observations"](asahi | {"result.json": C.wire(partial_owner)}, {}, held=True),
+                         (partial, 101))
 
     def test_held_parity_export_checks_the_completed_restored_report_pin(self):
         profile = {"inert": True}
@@ -310,8 +327,9 @@ class CheckpointTests(unittest.TestCase):
         for selected, raw in ((None, report), (pin, None), (pin, report + b"rebound")):
             with self.subTest(pin=selected, report=raw), self.assertRaisesRegex(ValueError, "Restored runtime evidence pin"):
                 observe(selected, raw)
-        with self.assertRaisesRegex(ValueError, "Restored runtime evidence pin"):
-            observe(pin, report, include_journal=False)
+        for selected, raw in ((pin, report), (None, None)):
+            with self.subTest(pin=selected), self.assertRaisesRegex(ValueError, "requires its terminal journal"):
+                observe(selected, raw, include_journal=False)
 
 
 class TestAdmissionSignature(unittest.TestCase):

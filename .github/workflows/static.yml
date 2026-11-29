@@ -454,13 +454,24 @@ jobs:
                       test_readback.py test_controller.py test_launch.py test_receipt.py; do
             python3 -I -B -Werror::ResourceWarning "$lane/$test"
           done
+          python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_atspi_probe/test_probe.py
+          python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_cups_probe/test_custody.py
+          python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_xwayland_probe/test_weston_fixture.py
+          python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_xwayland_probe/test_namespace.py
+          python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_xwayland_probe/test_process.py
+          python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_xwayland_probe/test_wait.py
+          python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_xwayland_probe/test_witness.py
+          python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_desktop_trial/test_readback.py
+          python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_portal_probe/test_session.py
+          python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_portal_probe/test_handoff.py
+          python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_portal_probe/test_preflight.py
       - name: Check offline Asahi629 JBIG and TIFF integration
         if: ${{ !cancelled() && (matrix.shard == 'all' || matrix.shard == 'foundation') && steps.static_checkout.outcome == 'success' && steps.static_prerequisites.outcome == 'success' }}
         run: |
           lane=scripts/integration/jbig_tiff_asahi629
           for test in test_inputs.py test_jpeg_recipe.py test_runtime.py test_lane.py \
                       test_reflink.py test_alpm_capture.py test_host_telemetry.py test_clone_rehash.py \
-                      test_refresh_preflight.py; do
+                      test_refresh_preflight.py test_glib_compat.py; do
             python3 -I -B -Werror::ResourceWarning "$lane/$test"
           done
       - name: Check explicit lock and ordered suspend without a desktop session
@@ -852,6 +863,9 @@ jobs:
           python3 -B -Werror::ResourceWarning scripts/platform/test_recovery_preflight.py
           python3 -I -B -Werror::ResourceWarning scripts/update/test_platform_policy.py
           python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_preflight.py
+          python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_recovery_rehearsal.py
+          python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_guest_policy.py
+          python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_guest_runner.py
       - name: Verify live native updater workflow bootstrap pins
         if: ${{ matrix.shard == 'all' || matrix.shard == 'foundation' }}
         run: python3 -I -B -Werror::ResourceWarning scripts/port/updater-native-stage/test_stage.py WorkflowBootstrapTests -v

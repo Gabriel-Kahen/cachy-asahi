@@ -77,9 +77,16 @@ def retained_controller(run):
     return legacy, authority, pin
 
 
-def source_selection(source):
-    paths = H["GUEST_ENTRY"]["SOURCES"]
+def source_selection(source, *, desktop_diagnostics=False, cups_diagnostics=False):
+    paths = H["GUEST_ENTRY"]["source_names"](desktop_diagnostics=desktop_diagnostics, cups_diagnostics=cups_diagnostics)
     return {name: C.read(source / name, SOURCE_CAP, collect=False)[1] for name in sorted(paths)}
+
+
+def require_stopped_reader(source):
+    # The actor and owner both use this reader after QEMU has exited.
+    relative = C.FROZEN.relative_to(HERE.parents[2])
+    size, digest = C.FROZEN_PIN
+    C.read(source / relative, size, C.file_pin(size, digest), collect=False)
 
 
 def selected_originals(handoff, digest, r132, *, profile=None):
@@ -184,8 +191,9 @@ def preview_stage(run, worker_paths, base, qt_source, qt_pins, originals, displa
 
 def prepare(*, run, preview, handoff, handoff_sha, qt_source, r132, output,
             test_review=None, test_paths=None, wayland_socket=None, reviewed_source_pins=None,
-            weston_receipt=None, weston_receipt_sha=None, profile=None):
+            weston_receipt=None, weston_receipt_sha=None, profile=None, desktop_diagnostics=False, desktop_cups_media=None):
     """Create a fresh private packet and return its unissued preparation pin."""
+    require_stopped_reader(qt_source)
     legacy, retained, authority_pin = retained_controller(run)
     profile_arg = {} if profile is None else {"profile": P["checked_profile"](profile)}
     originals, handoff_pin, predecessor = selected_originals(handoff, handoff_sha, r132, **profile_arg)
@@ -197,7 +205,14 @@ def prepare(*, run, preview, handoff, handoff_sha, qt_source, r132, output,
     now = int(time.time())
     preview_test = media["keys"]["preview-test"]
     preview_current = preview_test["not_before"] <= now and now + legacy["O"].TRUST_ALLOWANCE < preview_test["not_after"]
-    qt_pins = source_selection(qt_source)
+    need(not desktop_diagnostics or profile is not None, "Desktop diagnostics require the selected Qt parity profile")
+    cups = None
+    if desktop_cups_media is not None:
+        need(desktop_diagnostics, "CUPS requires the selected desktop diagnostic scope")
+        fixture = H["cups_fixture"](qt_source)
+        fixture.verify_archives(desktop_cups_media, Path(originals["alarm_public_key"]["path"]))
+        cups = {name: desktop_cups_media / name for name in H["cups_pins"](qt_source)}
+    qt_pins = source_selection(qt_source, desktop_diagnostics=desktop_diagnostics, cups_diagnostics=cups is not None)
     display = display_intake(qt_source, weston_receipt, weston_receipt_sha)
     nonce = secrets.token_hex(16)
     need(nonce != predecessor, "Fresh Qt trial nonce required")
@@ -223,7 +238,7 @@ def prepare(*, run, preview, handoff, handoff_sha, qt_source, r132, output,
             staged = H["stage"](retained_source=run / "source", retained_init=run / "output/asahi629/init.readback",
                                 qt_source=qt_source, qt_source_pins=reviewed_source_pins, baseline_plan=base,
                                 project_review=test_review, media_paths=paths, wayland_socket=wayland_socket, output=root,
-                                weston=display["media"], **profile_arg)
+                                weston=display["media"], **({"cups": cups} if cups is not None else {}), **profile_arg)
         else:
             staged = preview_stage(run, worker_paths, base, qt_source, qt_pins, originals, display, root)
         source = {name: C.read(HERE / name, SOURCE_CAP, collect=False)[1]
@@ -256,15 +271,22 @@ def pack_inputs(legacy, preview, base_plan, root, stage_root, staged, *, display
     raw, _ = C.read(stage_root / "code/plan.json", H["MAX_PLAN"], staged["plan"])
     plan = C.json_body(raw, canonical=True)
     profile = P["plan_profile"](plan["qt_replacement"])
+    desktop = H["GUEST_ENTRY"]["diagnostic_scope"](plan["code"])
+    print_trial = H["GUEST_ENTRY"]["cups_scope"](plan["code"])
+    qt_sources = H["GUEST_ENTRY"]["source_names"](desktop_diagnostics=desktop, cups_diagnostics=print_trial)
+    cups = H["cups_pins"](HERE.parents[2]) if print_trial else {}
+    need(all(plan["qt_media"].get("qt-replacement/" + name) == pin for name, pin in cups.items()),
+         "CUPS diagnostic media differs from the reviewed selection")
+    need(not desktop or profile is not None, "Desktop diagnostics require the selected Qt parity profile")
     need(plan.keys() == base_plan.keys() | {"qt_media", "qt_replacement"}
          and all(plan[name] == value for name, value in base_plan.items() if name != "code"),
          "Qt boot plan differs from the base input scope")
     overlay = {"code/" + name: pin for name, pin in plan["code"].items()} | {
         "inputs/" + name: pin for name, pin in plan["qt_media"].items()} | {"code/plan.json": staged["plan"]}
     need(overlay == staged["files"] and plan["code"]["asahi-guest.py"] == staged["worker"]
-         and plan["code"].keys() == base_plan["code"].keys() | H["GUEST_ENTRY"]["SOURCES"] | H["WESTON_SOURCES"]
+         and plan["code"].keys() == base_plan["code"].keys() | qt_sources
          and plan["qt_media"].keys() == {"qt-replacement/" + name for name in fixed_media(profile).keys() |
-                                        test_media(profile) | WESTON_MEDIA}
+                                        test_media(profile) | WESTON_MEDIA | cups.keys()}
          and not os.path.lexists(root), "Staged guest pins, file allowlist or fresh packed tree differ")
     need(display["fixture"] == DISPLAY and display["package_inventory"] == 629
          and display["intake_receipt"] is not None and display["source"] is not None
@@ -352,6 +374,9 @@ def main():
     parser.add_argument("--test-certificate", type=Path)
     parser.add_argument("--reviewed-source-pins", type=Path)
     parser.add_argument("--reviewed-source-pins-sha256")
+    parser.add_argument("--desktop-cups-media", type=Path, help="Select the signed private CUPS fixture")
+    parser.add_argument("--desktop-diagnostics", action="store_true",
+                        help="Include scoped XWayland and AT-SPI at the parity checkpoints")
     args = vars(parser.parse_args())
     try:
         args["r132"] = {name: args.pop(name) for name in ("r132_kernel", "r132_config", "r132_transport")}

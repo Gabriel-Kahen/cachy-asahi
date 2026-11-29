@@ -29,6 +29,7 @@ CAP = 512 << 10
 KIND = "ASAHI629_JBIG_TIFF_STAGE_UNISSUED_V1"
 ENTRY = SimpleNamespace(**run_path(str(HERE / "guest_entry.py")))
 I = SimpleNamespace(**run_path(str(HERE / "inputs.py")))
+GLIB = SimpleNamespace(**run_path(str(HERE / "glib_compat.py")))
 SCOPE = ENTRY.SCOPE
 PLAN = "plan.json"
 STAGE = "stage.UNISSUED.json"
@@ -72,11 +73,14 @@ def extend(T, worker, operands, extras):
     worker = replace_once(T, worker, output, b'    result["jbig_tiff_checkpoint"] = jbig_tiff\n' + output)
     operands = replace_once(T, operands, b"def rehash(T, root, value, observed=None):",
                             b"def rehash(T, root, value, observed=None, *, extra=None):")
+    caps = {name: ref["bytes"] for name, ref in sorted(extras.items())}
     extra = f'''
     if extra is not None:
-        T.need(type(extra) is dict and set(extra) == set({tuple(sorted(extras))!r})
+        sizes = {caps!r}
+        T.need(type(extra) is dict and extra.keys() == sizes.keys()
                and not files.keys() & extra.keys()
-               and all(valid_pin(T, ref, 2 << 20) for ref in extra.values()),
+               and all(valid_pin(T, ref, sizes[name]) and ref["bytes"] == sizes[name]
+                       for name, ref in extra.items()),
                "Exact scoped JBIG/TIFF media files required")
         files |= extra
 '''.encode("ascii")
@@ -98,21 +102,51 @@ def host_sources(T):
             for name in ("stage.py", "runner.py", "readback.py", "alpm_capture.py")}
 
 
-def derive(L, base, review):
+def derive(L, base, review, profile=None):
     T = L.T
     T.need(base.keys() == {"kind", "nonce", "code", "manifest", "media"} and base["kind"] == L.G.BOOT
            and base["code"] == BASE_CODE, "Unexpected unextended Asahi629 base plan")
     T.need(T.pin(T.encoded(base["media"])) == base["manifest"], "Original transport manifest differs")
     ENTRY.review_shape(T, review, I.PROJECT)
+    T.need(profile in (None, GLIB.PROFILE), "Unknown GTK/GLib compatibility profile")
     pins = ENTRY.media_pins(I, review)
+    sources = source_files()
+    selected = {"test_review": review}
+    if profile:
+        pins |= GLIB.MEDIA
+        sources["glib_compat.py"] = HERE / "glib_compat.py"
+        selected["glib_compat"] = profile
     paths, _ = L.selection()
     code = {name: T.read(path, BASE_CODE[name], cap=128 << 10) for name, path in paths.items()}
     code["asahi-guest.py"], code["operands.py"] = extend(T, code["asahi-guest.py"], code["operands.py"], pins)
-    for leaf, path in source_files().items():
+    for leaf, path in sources.items():
         expected = I.ROUNDTRIP_SOURCE if leaf == "tiff-jbig-roundtrip.c" else None
         code[SCOPE + leaf] = T.read(path, expected, cap=128 << 10)
     return base | {"code": {leaf: T.pin(raw) for leaf, raw in code.items()},
-                   "jbig_tiff": {"test_review": review}, "jbig_tiff_media": pins}, code
+                   "jbig_tiff": selected, "jbig_tiff_media": pins}, code
+
+
+def derive_selected(L, base, plan):
+    selected = plan["jbig_tiff"]
+    return derive(L, base, selected["test_review"], selected.get("glib_compat"))
+
+
+def verify_glib(L, folder, preview, manifest, *, runtime_directory=None):
+    T = L.T
+    alarm = I.alarm_key(preview, manifest, None)
+    with tempfile.TemporaryDirectory(prefix="glib-compat-verify-", dir=runtime_directory) as path:
+        home = Path(path)
+        (home / "alarm.gpg").write_bytes(alarm)
+        for version, (archive, signature) in GLIB.ARCHIVES.items():
+            leaf = GLIB.filename(version)
+            package, sig = folder / leaf, folder / (leaf + ".sig")
+            with I.opened(package, archive) as data, I.opened(sig, signature) as detached:
+                fds = (detached.fileno(), data.fileno())
+                status = I.run(["/usr/bin/gpgv", "--homedir", str(home), "--keyring", str(home / "alarm.gpg"),
+                                "--status-fd", "1", "--", *(f"/proc/self/fd/{fd}" for fd in fds)], *fds)
+            L.G.signature(T, status, I.ALARM_FINGERPRINT)
+            T.read(package, archive, cap=archive["bytes"], collect=False)
+            T.read(sig, signature, cap=signature["bytes"], collect=False)
 
 
 def host_test(L, folder, review, *, runtime_directory=None):
@@ -153,7 +187,7 @@ def put(path, body):
 
 
 def prepare(L, *, preview, nonce, official_cache, project_jbig, project_tiff, test_inputs, test_review,
-            test_review_sha256, output, worker=None):
+            test_review_sha256, output, worker=None, glib_media=None):
     T = L.T
     I.require_qualified_tiff(project_tiff)
     media, pin = stage_paths(T, preview, nonce)
@@ -168,27 +202,33 @@ def prepare(L, *, preview, nonce, official_cache, project_jbig, project_tiff, te
            and review["fingerprint"] not in L.O.HISTORICAL_TEST | {key["fingerprint"] for key in media["keys"].values()},
            "Exact independently reviewed fresh and distinct library TEST trust required")
     base = dict(kind=L.G.BOOT, nonce=nonce, code=BASE_CODE, manifest=pin, media=media)
-    plan, code = derive(L, base, review)
+    plan, code = derive(L, base, review, GLIB.PROFILE if glib_media else None)
     file_paths = {ENTRY.CERTIFICATE: test_inputs / ENTRY.CERTIFICATE}
     candidates = dict(zip(I.PROJECT, (project_jbig, project_tiff), strict=True))
     for name, row in I.PROVIDERS.items():
         leaf = row["filename"]
         file_paths[leaf] = official_cache / leaf if name in I.OFFICIAL else candidates[name]
         file_paths[leaf + ".sig"] = (official_cache if name in I.OFFICIAL else test_inputs) / (leaf + ".sig")
-    body = {name: T.read(file_paths[name.removeprefix(SCOPE)], ref, cap=2 << 20)
-            for name, ref in plan["jbig_tiff_media"].items()}
+    if glib_media:
+        for name in GLIB.MEDIA:
+            leaf = name.removeprefix(SCOPE)
+            file_paths[leaf] = glib_media / leaf
+    inputs = (REPO, preview, official_cache, test_inputs) + ((glib_media,) if glib_media else ())
     T.need(T.ordinary(output.parent) == output.parent
-           and all(not output.is_relative_to(path) for path in (REPO, preview, official_cache, test_inputs)),
+           and all(not output.is_relative_to(path) for path in inputs),
            "Output staging must be disjoint from source and immutable inputs")
     output.mkdir(mode=0o700)
     try:
         for leaf, data in code.items():
             put(output / "code" / leaf, data)
-        for leaf, data in body.items():
-            put(output / "inputs" / leaf, data)
+        for leaf, ref in plan["jbig_tiff_media"].items():
+            put(output / "inputs" / leaf, T.read(file_paths[leaf.removeprefix(SCOPE)], ref, cap=ref["bytes"]))
         signature_phase = worker.phase("library-test-signatures") if worker else nullcontext()
         with signature_phase:
             host_test(L, output / "inputs/jbig-tiff", review, runtime_directory=worker.runtime if worker else None)
+            if glib_media:
+                verify_glib(L, output / "inputs/jbig-tiff", preview, media,
+                            runtime_directory=worker.runtime if worker else None)
         packed = T.encoded(plan)
         put(output / PLAN, packed)
         record = dict(kind=KIND, nonce=nonce, authority=None, execution="NOT RUN", plan=T.pin(packed),
@@ -209,6 +249,7 @@ def main():
     for name in ("nonce", "test-review-sha256"):
         parser.add_argument("--" + name, required=True)
     parser.add_argument("--worker-phase-log", type=Path, help="Record phases inside an admitted bounded systemd worker")
+    parser.add_argument("--glib-media", type=Path, help="Select the pinned ALARM GLib upgrade and downgrade archives")
     args = vars(parser.parse_args())
     phase_log = args.pop("worker_phase_log")
     try:

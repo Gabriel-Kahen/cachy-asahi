@@ -25,10 +25,12 @@ import re
 from runpy import run_path
 import shlex
 import sys
+from types import SimpleNamespace
 
 
 P = run_path(str(Path(__file__).with_name("prepare.py")))
 W = run_path(str(Path(__file__).with_name("weston_run.py")))
+G = run_path(str(Path(__file__).with_name("guest_entry.py")))
 C, A, need = P["C"], P["A"], P["need"]
 OFFICIAL, PROJECT, VERSION = (P[name] for name in ("OFFICIAL", "PROJECT", "VERSION"))
 KIND = "QT612_ASAHI629_REPLACEMENT_RECEIPT_V1"
@@ -485,6 +487,7 @@ def parity_provenance(bundle, receipt, profile, phases, raw, times, transaction)
          "Stopped disk, chronology or retirement differs from the published parity receipt")
     plan = fields(bodies["guest_plan"], "kind nonce code manifest media qt_media qt_replacement", "staged guest plan")
     need(plan["kind"] == "ASAHI629_EXACT_GUEST_PLAN_V1" and plan["nonce"] == nonce
+         and type(plan["code"]) is dict
          and plan["manifest"] == C.pin(C.wire(plan["media"]))
          and P["plan_profile"](plan["qt_replacement"]) == profile
          and plan["qt_replacement"]["wayland_socket"] == W["SOCKET"],
@@ -500,6 +503,9 @@ def parity_provenance(bundle, receipt, profile, phases, raw, times, transaction)
         "rollback.lock": pins["rollback_lock"], "result.json": pins["rollback_result"],
         W["F"]["ARCHIVE"]: W["F"]["PINS"]["archive"], W["F"]["ARCHIVE"] + ".sig": W["F"]["PINS"]["signature"],
     }
+    if G["cups_scope"](plan["code"]):
+        fixture = Path(__file__).resolve().parents[3] / G["CUPS_FIXTURE"]
+        expected.update(G["cups_pins"](SimpleNamespace(**run_path(str(fixture)))))
     need(plan["qt_media"] == {prefix + name: pin for name, pin in expected.items()},
          "Staged guest plan media differs from the reviewed parity inputs")
     owner = bodies["asahi_owner"]

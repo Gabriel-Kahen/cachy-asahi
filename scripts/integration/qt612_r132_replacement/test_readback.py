@@ -356,6 +356,41 @@ class ReadbackTests(unittest.TestCase):
         self.assertEqual(checked["guest_plan"], plan_pin)
         self.assertEqual(checked["stopped_disk"], disk)
 
+        # Rebind all provenance to the optional CUPS inputs and exercise the public reader.
+        def select_plan(selected):
+            selected_body = C.wire(selected)
+            selected_pin = C.pin(selected_body)
+            selected_owner = C.wire(owner | {"plan": selected_pin})
+            (self.bundle / R["PARITY_EVIDENCE"]["guest_plan"][0]).write_bytes(selected_body)
+            (self.bundle / R["PARITY_EVIDENCE"]["asahi_owner"][0]).write_bytes(selected_owner)
+            receipt.update(guest_plan=selected_pin, asahi_owner=C.pin(selected_owner))
+            return selected_pin
+
+        sources = R["G"]["DESKTOP_SOURCES"] | R["G"]["CUPS_SOURCES"]
+        cups_fixture = Path(__file__).resolve().parents[3] / R["G"]["CUPS_FIXTURE"]
+        cups_media = {}
+        for name, (archive, signature) in run_path(str(cups_fixture))["SCOPE"].items():
+            cups_media["qt-replacement/" + name] = archive
+            cups_media["qt-replacement/" + name + ".sig"] = signature
+        cups_plan = plan | {"code": {name: C.pin(name.encode()) for name in sources},
+                            "qt_media": plan["qt_media"] | cups_media}
+        selected = select_plan(cups_plan)
+        self.assertEqual(check()["guest_plan"], selected)
+        leaf = next(iter(cups_media))
+        for changes, message in (
+            ({"qt_media": {key: pin for key, pin in cups_plan["qt_media"].items() if key != leaf}},
+             "Staged guest plan media differs"),
+            ({"qt_media": cups_plan["qt_media"] | {leaf: C.pin(b"foreign archive")}},
+             "Staged guest plan media differs"),
+            ({"code": {}}, "Staged guest plan media differs"),
+            ({"code": {R["G"]["CUPS_FIXTURE"]: C.pin(b"fixture")}}, "Incomplete Qt CUPS"),
+        ):
+            with self.subTest(cups_plan_changes=changes.keys()):
+                select_plan(cups_plan | changes)
+                with self.assertRaisesRegex(ValueError, message):
+                    check()
+        select_plan(plan)
+
         restored_name = R["RESTORED_REPORT"]
         removed_pin = receipt["evidence"].pop(restored_name)
         with self.assertRaisesRegex(ValueError, "Unexpected evidence fields"):

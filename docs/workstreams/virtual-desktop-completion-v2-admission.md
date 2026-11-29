@@ -149,3 +149,175 @@ limit to those lists. Other values retain the structural limit.
 
 Hosted re-verification of the later source changes, graphics acceleration,
 physical M2 behavior and performance acceptance remain open.
+
+### November 28 hosted receiver retry
+
+Source `61d7831754ccd74e1f605a91719173a9884593d9` and Data
+`efa21731176380d71806873dca080304b063e0a0` passed exact packet and
+independent source review before dispatch. The hosted run completed original
+integration and entered the repository callback. The generic AArch64 guest
+produced both 1024 × 768 software frames. Independent readback verified the
+logged bundle and frame digests, decoded each frame losslessly and confirmed
+the expected Wofi prompt and entries in both. The virtual tooling, verification,
+preparation and runtime containers and their private image retired.
+
+The repository handoff reported `public-receiver-failed` after the original
+integration returned zero. Cleanup passed, and input acceptance and restage
+remain open. The receiver diagnostic classified the exception as `OTHER`.
+An offline replay accepted the 112 exact public files and producer result
+using a contract reconstructed from the exported source, image, nonce and
+original-input metadata. A separate replay using the captured integration
+Controller reproduced a `NameError` in class authentication. It evaluated
+the unrelated module assignment `ROOT = native.ROOT` while resolving class
+defaults. The corrected source authenticated the captured Controller without
+loading that assignment and passed 19 authority controls and 167 handoff
+controls. The next hosted run cleared the receiver and reached the
+cryptographic handoff. A trailing slash in the public subtree argument
+failed the broker's canonical path check before it read the request inputs.
+The corrected caller passes `public`. An independent replay verified the
+refusal and the valid 15-object request, and 23 focused controls passed.
+The corresponding hosted run cleared the cryptographic handoff and stopped
+at the authority file-count guard. Its exported input maps establish 830
+distinct terminal files. The previous guard expected 794. The correction
+requires the candidate to match the exact broker-staged file map and count.
+An equal-count path substitution is refused.
+
+Run `46221032021` reached the owned repository acceptance worker, which
+exited with status 1 and retired cleanly. The original integration again
+returned zero. An independent replay used the published repository evidence
+to reconstruct the 128-member phase request and verify all 15 signed
+objects with real GnuPG. A separate replay against the published snapshots
+reproduced the refusal earlier in the acceptance gate. It expected the
+retained `usr/bin/cachy-asahi-screenshot` payload to be `0644`. The native
+packaging and installed evidence both require `0755`. The corrected gate
+requires that exact mode and still refuses `0644` for this path.
+
+The corrected hosted run `46222983987` verified repository input
+acceptance. Its digest-checked status recorded initial exit 0,
+`input_acceptance=PASS`, `restage-failed` and cleanup PASS.
+The recorded Ubuntu Noble ARM runner image did not list the restage
+tools. A separate replay of Noble's exact `repo-add` 6.0.2 reproduced an
+unsupported `--include-sigs` invocation. The phase adapter now calls the
+existing release helper within the same bounded executor. With the exact
+Noble shell tool, the corrected command produced a signed database and
+retained the package's exact embedded signature. The provisioning step on
+the dedicated disposable runner verified its tools before the composed
+check. The test restage, accelerated graphics and physical M2 evidence
+remain open.
+
+The next hosted run confirmed signed Ubuntu tool provisioning and
+reported `VALUE_ERROR` during restage. The follow-up run `46226309831`
+located that failure inside the retired `phase-restage` worker and
+recorded the exact `role-descendant-bound` refusal. Cleanup passed.
+The 128-entry cumulative census had charged finished helper processes
+against the same bound as live processes. A separate offline control
+also verified that the publication reader accepts exact `0644` public
+files after the writer correction under a restrictive umask.
+
+Hosted run `46227964064` passed the revised process census and retired
+the `phase-restage` worker cleanly. The adapter outcome failed the
+handoff's success predicate. The independently extracted status records
+initial exit 0, repository input acceptance PASS and cleanup PASS, with
+restage unaccepted. Its SHA-256 is
+`92fc701b7574f9c66e8861f7f8ed37f25e698dcf7d30ceae6051668579ebda00`.
+The run exported no phase receipt or case attribution.
+
+An independent replay of the four published baseline archives matched
+both native build outputs and verified all four provenance records. On
+Noble's `repo-add` 6.0.2, it used a disposable TEST signer and verified
+both database signatures, all four normalized aliases and the embedded
+package signatures. The 12 direct overlay relations resolved against the
+341 locked base versions. Full installed base ownership and conflict
+metadata was unavailable in those published bundles.
+
+The diagnostic successor reports one allowlisted adapter phase or client
+case from the naturally retired worker. An initial hosted trial
+`46229613234` stopped at bootstrap because the authority still pinned
+the previous phase source map. The source-only regression reproduced the
+refusal before correction. All 19 authority checks passed with the
+matching pin, and independent review verified the unchanged phase gate.
+
+With the corrected authority pin, run `46229898695` reported
+`collect-public-files` from the retired adapter. Input acceptance and
+cleanup passed. The exported status SHA-256 is
+`a2e206851036f3a497dd9fb102ffefdadb20df000fc75f814b95724d2372d3a1`.
+The adapter reached this phase after constructing the TEST repository
+and running all client cases. The public publication receipt was withheld.
+
+A replay of the published package relations counted 526 version
+comparisons over the two release scans, using 43 distinct argument
+pairs. Two log files per call would exceed the 512-file limit before
+counting any package or signature. The comparison receipt SHA-256 is
+`24b397d15a6d3972ce5ba729b7d401bfc95485675046237c146ad55c7bd3c9af`.
+The replay has all 341 dependency lists and the 248 transaction conflict
+lists. The other 93 conflict lists were absent from the published input.
+
+The successor reuses an identical ordered version pair within the same
+TEST adapter invocation. A hit checks the pinned comparator and frozen
+release sources before reuse. The local replay preserved all 526
+comparison results with 43 real tool commands and 86 logs. The known
+file projection dropped from 1,191 to 225. Its independent comparison
+receipt SHA-256 is
+`f977afcf9fa12b96352a8c22a9f079944d1b9f26fba142f0ef3ab85793100e29`.
+The adapter suite passed 29 checks and the authority suite passed 19.
+
+Hosted run `46231188323` passed original integration, repository input
+acceptance, signed TEST restage and cleanup. Its digest-checked status
+SHA-256 is
+`bd97e8624a6bedeb5c957e871b69a197e4608f472aee5ac4e9bf903ce1cd9a60`.
+The overall workflow still held at outer evidence publication with a
+`Refused` error. The approved phase archive was absent from the log.
+
+A source-only replay reproduced a publication refusal from the exact
+phase gate and adapter. The dependency loader deliberately keeps their
+module objects private. The exporter used a verifier that expected each
+function's module to occupy its general import name. The corrected
+exporter authenticates the loaded phase graph with the existing namespace
+verifier. A replay accepted the exact private modules without registering
+them and refused a same-code function transplanted into foreign globals.
+
+Run `46232800748` again passed signed TEST restage and cleanup. Its
+independent status SHA-256 is
+`374871e767f0cbcc0656ebe65e66422e0c0033c86229d5ce79d778c887747d79`.
+The outer failure advanced to `UnicodeDecodeError`. A real-GPG local
+replay with modeled accepted inputs found the binary public-key export
+in its stdout log. The corrected publisher allows only the exact
+selected signer export whose stdout matches `public-key.gpg` byte for
+byte. Other logs retain the strict UTF-8 and privacy checks.
+
+The local replay also reproduced terminal color escapes from the host
+`repo-add` and verified the signed command with `--nocolor`. The same
+option preserved the database and embedded package signature checks
+with checksum-pinned Noble `repo-add` 6.0.2. The corrected local
+publication check accepted all 108 log files in the modeled restage.
+The replay receipt SHA-256 is
+`d1d23255bb95b64e363751852012cde6a42dadb5ec9d99f5382b582071854959`.
+
+Hosted run `46234429934` at Source
+`447e3a7c2df2743beb34deabede034162b557d12` and Data
+`7dc82032c85be45b6ae893baa7a7e7f40f4cebbb` exited zero. Input
+acceptance, signed TEST restage, outer evidence publication and cleanup
+all passed. Independent readback verified the 521,742-byte archive,
+all 227 public file records, the 97 command log pairs, all 12 detached
+TEST signatures and all seven client cases. The actual run issued 44
+distinct version-comparison commands. The archive SHA-256 is
+`5c4e470de8f6c0c2aa0e145fc0d51f591c224c98934ef3b26f0f050fde287376`.
+The independent closure receipt SHA-256 is
+`2da4da669dd674abfb684885d853cf94a29935a0eec335cf908386599ec5e735`.
+This qualifies the development-only hosted composition. Accelerated
+graphics, physical M2 behavior and release promotion remain open.
+
+[Hosted retry](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46214303547)
+· [Receiver correction](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46216519152)
+· [Canonical path trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46217915236)
+· [Authority file-map trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46219360840)
+· [Acceptance-worker diagnosis](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46221032021)
+· [Hosted repository input acceptance](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46222983987)
+· [Runner tool provisioning and restage trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46224653472)
+· [Hosted restage refusal](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46226309831)
+· [Hosted adapter-outcome refusal](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46227964064)
+· [Hosted source-map refusal](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46229613234)
+· [Hosted evidence-collection refusal](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46229898695)
+· [Hosted restage and outer-publication hold](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46231188323)
+· [Hosted binary-output hold](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46232800748)
+· [Hosted end-to-end TEST workflow](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46234429934)

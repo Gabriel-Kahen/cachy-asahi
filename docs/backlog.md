@@ -31,10 +31,16 @@ only the Fish package and exercised staging, comparison and withdrawal.
   refusal cases after signed installation in a disposable container. Separate
   emulated AArch64 guests with 16 KiB pages passed a TEST-signed upgrade and a
   bad-signature refusal with zero commits. Independent readback and retirement
-  passed for both guests. The supported Asahi transaction, coordinated platform
-  update and boot recovery remain open.
+  passed for both guests. A signed database-only Asahi629 rehearsal added
+  the updater's four package records to a copy of the captured ALPM database and
+  verified the exact three-package update and inverse at 633 rows. Unsigned
+  payloads and mismatched signatures were refused. The configured Asahi629
+  updater passed the forward CLI in a disposable 16 KiB guest and the
+  inverse passed against copied signed payloads. Installed inverse CLI,
+  coordinated platform update and boot recovery remain open.
   [Build and installed Check evidence](validation/updater-native-45715088356.md)
   · [Emulated update and refusal](validation/updater-q3-emulated-arm16k-20261126.md)
+  · [Asahi629 ALPM rehearsal](../scripts/update/ASAHI629_PREFLIGHT.md#database-only-update-and-recovery-rehearsal)
 - The [R132 source custody record](../scripts/port/supported-composition/README.md#recover-signed-maintenance-recipes)
   identifies the exact final Perl 5.42.3-1 and Python 3.14.8-1 `PKGBUILD`
   files still needed to complete source custody for the proposed Asahi
@@ -53,8 +59,11 @@ only the Fish package and exercised staging, comparison and withdrawal.
   transport passed independent public verification of all 767 payload pins.
   The refreshed inputs also completed both base transactions and restored
   all 629 package rows and 362 protected paths on November 28. The scoped
-  JBIG/TIFF trial held before replacement on the installed GTK SDK/GIO
-  version requirement. Composition approval remains open.
+  JBIG/TIFF trial initially held on the installed GTK SDK/GIO version
+  requirement. A follow-up temporarily installed signed GLib 2.90.1-1,
+  exercised the JBIG/TIFF consumer swap and inverse at all three checkpoints,
+  and restored the original GLib, package lock and protected entries.
+  Composition approval remains open.
   [November 27 rehearsal](workstreams/supported-composition-maintenance.md#november-27-offline-installation-and-reversal)
   · [Renewed-input transaction evidence](workstreams/supported-composition-maintenance.md#november-28-renewed-input-transaction-evidence)
 - The Q3 Qtbase 6.12 build completed `all` in the replacement 8 GiB emulated
@@ -74,30 +83,45 @@ only the Fish package and exercised staging, comparison and withdrawal.
   official provider, including software rendering probes before and during
   replacement. The 6.12.0-4 parity candidate completed its offline build
   and smoke test in emulated AArch64 with 16 KiB pages on November 28.
-  Independent stopped-disk readback verified the archive. Offline ABI
-  checks and TEST signing passed. Installed replacement, restoration and
-  the added runtime checks remain open for 6.12.0-4.
+  Independent stopped-disk readback verified the archive. The signed
+  replacement and restoration passed, including ordinary-user offscreen,
+  Weston/Pixman and Lavapipe runtime at all three checkpoints. The exact
+  inventory and all 362 protected entries restored. Portal, accessibility,
+  printing and XWayland remain separate runtime checks.
+  Independent stopped readback from the emulated AArch64 16 KiB replay
+  verified AT-SPI focus and actual CUPS printing under the vendor,
+  replacement and restored providers. XWayland reached process discovery
+  at all three checkpoints and held because R132 omits the procfs
+  task-children file. The corrected witness passed EGL and GLX in a
+  private native control. The exact 16 KiB rerun matched the Qt window
+  to its Weston surface at all three checkpoints and held on the
+  compositor frame callback. CUPS and AT-SPI passed again. The separate
+  ScreenCast software DRM/GBM and seatd preflight passed. The first full
+  ScreenCast run held during Hyprland shutdown and restored vendor Qt.
   [Full-build record](../scripts/integration/qt612_full_16k_preflight/README.md)
   · [Package evidence](../scripts/integration/qt612_full_16k_preflight/PACKAGING.md)
   · [Installed lifecycle](../scripts/integration/qt612_installed_16k_preflight/README.md#corrected-installed-trial-november-26-2026)
   · [R132 replacement checks](../scripts/integration/qt612_installed_16k_preflight/README.md#official-provider-replacement-on-r132)
   · [Successor build and recovery](../scripts/integration/qt612_vulkan_md4c_successor/README.md#november-27-build-and-offline-package-recovery)
   · [6.12.0-3 scoped replacement](../scripts/integration/qt612_r132_replacement/README.md#corrected-scoped-guest-trial-november-27)
-  · [6.12.0-4 verified parity build](../scripts/integration/qt612_r132_replacement/PARITY-TRIAL.md#verified-build-on-november-28)
+  · [6.12.0-4 verified parity lifecycle](../scripts/integration/qt612_r132_replacement/PARITY-TRIAL.md#verified-installed-lifecycle-on-november-28)
+  · [Scoped desktop diagnostics](../scripts/integration/qt629_desktop_trial/README.md)
+  · [Full ScreenCast evidence](../scripts/integration/qt629_portal_probe/README.md#november-29-full-screencast-rehearsal)
 - The virtual desktop successor requires a terminal event after guest
   cleanup, bounded UART EOF, and outer-reader verification before accepting
   frames. The retained-input run `45731218357` authenticated all 45 tooling objects,
   ran the generic QEMU desktop and decoded the TEST SVG. The session and seatd
   exited zero, UART reached EOF, and visual review passed for both original
   frames. Signed repository transactions and ARM C01 passed in the same run.
-  Later diagnostics passed ALPM baseline collection and found leaked virtual
-  callback state in the repository handoff. The draft corrects that state
-  lifetime and checks the captured ownership projection at receiver entry.
-  End-to-end hosted handoff verification remains open.
+  Hosted successor `46234429934` passed input acceptance, signed TEST
+  restage, the seven client cases, evidence publication and cleanup.
+  Independent readback verified the 227-file map and all 12 TEST signatures.
+  Accelerated graphics and physical M2 testing remain open.
   [Successor admission](workstreams/virtual-desktop-completion-v2-admission.md)
   · [Installed lifecycle run](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/45728195500)
   · [Repository and tooling retry](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/45731218357)
   · [Callback-state diagnostic](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/45765388674)
+  · [Passing hosted successor](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46234429934)
 - Stable overlay promotion requires approval of the supported Asahi
   composition, production signing custody and repository hosting, and
   installation and recovery records

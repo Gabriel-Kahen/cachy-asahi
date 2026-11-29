@@ -323,7 +323,7 @@ inventory provides GIO 2.88.3. The retained GTK archive also requires
 `g_timeout_source_new_ns` through strong AArch64 relocations. The
 authenticated GLib 2.88.3 archive lacks both exports. A compatible
 GTK/GLib pair is required for full consumer qualification. Both scoped
-provider transactions remain unrun. QEMU powered off normally and both
+provider transactions were unrun in that guest. QEMU powered off normally and both
 retirement scans were empty.
 [JBIG/TIFF trial](../../scripts/integration/jbig_tiff_asahi629/README.md)
 · [GLib markup API](https://docs.gtk.org/glib/method.MarkupParseContext.get_attribute_position.html)
@@ -335,3 +335,80 @@ retirement scans were empty.
 | Restored 629-package lock | `f335e8430a1d6f8463e95e16524cf78fc224c24fb31cf8717723370490bae9fa` |
 | Three protected-path snapshots | `b80e21324a84d747471f685887fba782d7c2effb5db3dcdcfff79b6988930ed2` |
 | Outer HOLD receipt | `5ba27edeb4eeb3e219fd8b05e1ea2b198da42b6e2b41fee2dcdf703c9803af93` |
+
+### Observed restored ALPM database
+
+A separately authorized capture replay preserved the actual local ALPM
+database after the original forward and rollback. Independent readback
+matched all 629 package directories, 1,926 metadata files totaling
+11,711,848 bytes, and all 362 protected paths. The guest retained the
+expected GTK baseline HOLD with zero scoped provider transactions. QEMU
+powered off normally and both retirement scans were empty.
+
+| Retained evidence | SHA-256 |
+| --- | --- |
+| Capture manifest | `a2e09dbcc10e108793f7ea6a5e334bff27136e9af08015ecbace06c46b39d94c` |
+| Stopped capture receipt | `68b657e522a185c3ec164d46ce127a8589621a1f0807d6ec36b3aafdb32d5d26` |
+| Independent readback | `1ae2de2bde2611f7d20955fb36d06942f6b500a5195480a7cbc29ea426be1f0c` |
+
+The signed GLib `2.90.1-1` candidate supplies all 1,535 distinct required
+GLib symbols found across the eight retained GTK ELFs. Its projected
+compatible baseline keeps 629 packages and changes only GLib.
+Signature-required libalpm preparation passed for the candidate on a
+private copy of the observed database. The signed inverse passed on a
+separately projected candidate database. Both preparations left their
+private databases unchanged and issued no commits.
+
+The current protected package catalog selects GLib `2.88.3-1`. A later
+offline AArch64 16 KiB guest temporarily installed the signed vendor
+`2.90.1-1`, passed both signed JBIG/TIFF transactions and all three GTK
+consumer checkpoints, and restored the signed `2.88.3-1` archive. The exact
+629-package original lock and all 362 protected paths matched after
+downgrade. Independent stopped-ext4 readback verified the result. The
+permanent compatible composition remains open.
+[Installed GTK/GLib lifecycle](../../scripts/integration/jbig_tiff_asahi629/README.md#november-28-verified-lifecycle)
+
+| Retained evidence | SHA-256 |
+| --- | --- |
+| Unissued 629-package compatibility projection | `84317786d3417dac6a44acdf34aec62225dfde2c271ff1b2a3dd4a0ac12bd3be` |
+| Mechanical signature-required ALPM preparation | `6574fdb2a016b62b8d2a93edbab88a300471a703bb58f483216c238f470c0fb4` |
+
+### November 29 protected composition review
+
+Independent stopped-disk replay reproduced the temporary GLib and signed
+JBIG/TIFF result byte for byte. The candidate preserved the audited
+exports across all six GLib libraries and introduced no installed-file
+ownership collisions. The captured inventory has 91 declared reverse
+dependencies, including three that depend only on GLib SONAMEs. The
+pinned recipes, patches, and hooks were matched to the signed packages.
+
+The stock-compatible candidate changes the protected GLib row to
+`2.90.1-1` and retains the vendor JBIG and TIFF providers. Using the
+project providers would also change those two protected selections and
+requires resolving coverage for `tiffgt`. The separately retained
+decision packet binds the original, compatible, replacement and restored
+locks. The protected catalog remains unapproved for this change. Boot
+and recovery qualification of the selected successor remain open.
+
+| Retained review | SHA-256 |
+| --- | --- |
+| Composition and source audit | `69a063b7cf6c4f8f069bbe02e44a00fd1b2b2c6828c6c3a5f9f689f4084162b9` |
+| Protected composition decision input | `c9652c955c7d5325259f55683618da33a61d4322b378b97b0454c048aea89c62` |
+
+The [vendor candidate builder](../../scripts/integration/jbig_tiff_asahi629/vendor_glib_candidate.py)
+reproduces the candidate inventory, proposed protected inventory, and signed
+inverse from the retained inputs. The vendor providers reached the compatible
+lock both before the JBIG/TIFF swap and after their restoration. The verified
+candidate changes exactly one of the 201 protected package selections. Its
+receipt SHA-256 is
+`51772bf12f57e20a9c32dc270131444a669709893a8c70692e11d2d1d75604a9`.
+
+```sh
+python3 -I -B scripts/integration/jbig_tiff_asahi629/vendor_glib_candidate.py \
+  --evidence "$retained_evidence_root" --output "$fresh_review_directory"
+```
+
+The supported boot and recovery tests still need to retain the new GLib
+across a cold boot. The signed inverse restores the original GTK/GIO
+mismatch, so the recovery procedure must have a console path independent of
+GTK. Qualify that path on both physical M2 Air models before adoption.

@@ -128,7 +128,7 @@ class CheckpointTests(unittest.TestCase):
         )
         self.fixture = SimpleNamespace(ARCHIVE="weston.pkg", PINS=dict(archive=T.pin(b"weston"), signature=T.pin(b"sig")),
                                        stage=Mock(return_value={"verified": True}))
-        self.plan = dict(
+        self.plan = dict(code={},
             kind=G.BOOT, nonce=NONCE, qt_replacement=dict(project_review=REVIEW, wayland_socket=None),
             media=dict(keys=KEYS, files={KEYS["alarm"]["file"]: T.pin(BASE_ALARM)}),
         )

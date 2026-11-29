@@ -69,7 +69,12 @@ def answer(question, identity, allowed, records):
     question.contents.answer = int(accepted)
 
 
-def check_prepared(add, remove, records, incoming, outgoing):
+def check_prepared(add, remove, records, incoming, outgoing, *, same_name=False):
+    if same_name:
+        need(len(incoming) == 1 and incoming.keys() == outgoing.keys() and incoming != outgoing
+             and add == incoming and remove == {} and records == [],
+             "ALPM must prepare exactly the selected same-name upgrade or downgrade")
+        return
     expected = approved_pairs(incoming, outgoing)
     need(add == incoming and remove == outgoing and len(records) == 2
          and all(row["type"] == CONFLICT and row["accepted"] for row in records)
@@ -190,8 +195,9 @@ class Alpm:
         return error
 
     @contextmanager
-    def prepared(self, paths, incoming, outgoing, before):
-        allowed, records = approved_pairs(incoming, outgoing), []
+    def prepared(self, paths, incoming, outgoing, before, *, same_name=False):
+        allowed = set() if same_name else approved_pairs(incoming, outgoing)
+        records = []
 
         @Ask
         def callback(_context, question):
@@ -212,10 +218,11 @@ class Alpm:
                 details = List()
                 self.ok(self._trans_prepare(self.handle, ct.byref(details)), "prepare signed provider pair")
                 add, remove = self.rows(self._trans_get_add(self.handle)), self.rows(self._trans_get_remove(self.handle))
-                check_prepared(add, remove, records, incoming, outgoing)
+                check_prepared(add, remove, records, incoming, outgoing, same_name=same_name)
                 need(not self.errors, "ALPM reported a preparation error")
                 yield dict(add=add, remove=remove, conflicts=records.copy())
-                need(not self.errors and len(records) == 2, "ALPM commit logged an error or a further question")
+                need(not self.errors and len(records) == len(allowed),
+                     "ALPM commit logged an error or a further question")
             finally:
                 self.ok(self._trans_release(self.handle), "release transaction and database lock")
         finally:

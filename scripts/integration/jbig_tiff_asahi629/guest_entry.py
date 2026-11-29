@@ -8,6 +8,7 @@ import stat
 import subprocess
 import sys
 import time
+from types import SimpleNamespace
 
 CODE = Path("/trial-code/jbig-tiff")
 SCOPE = "jbig-tiff/"
@@ -165,7 +166,7 @@ def observer(T, O, G, I):
     return observe
 
 
-def check_log(T, raw, official, project):
+def log_groups(T, raw):
     groups, active = [], None
     for line in raw.splitlines():
         if line.endswith("[ALPM] transaction started"):
@@ -178,9 +179,15 @@ def check_log(T, raw, official, project):
         elif match := ALPM_ACTION.search(line):
             T.need(active is not None, "ALPM changed a package outside the selected transactions")
             active.append(match.groups())
+    T.need(active is None, "Incomplete ALPM transaction in journal")
+    return groups
+
+
+def check_log(T, raw, official, project):
+    groups = log_groups(T, raw)
     expected = [sorted([("removed", n, v) for n, v in leave.items()] + [("installed", n, v) for n, v in enter.items()])
                 for leave, enter in ((official, project), (project, official))]
-    T.need(active is None and [sorted(group) for group in groups] == expected, "ALPM journal does not show exactly both pair swaps")
+    T.need([sorted(group) for group in groups] == expected, "ALPM journal does not show exactly both pair swaps")
     return groups
 
 
@@ -200,9 +207,20 @@ def run(T, O, G, selected):
     I, tx, runtime = [G.pinned_module(CODE / (role + ".py"), pins[SCOPE + role + ".py"])
                       for role in ("inputs", "transaction", "runtime")]
     review = review_shape(T, selected["jbig_tiff"]["test_review"], I.PROJECT)
-    T.need(selected["jbig_tiff_media"] == media_pins(I, review), "Scoped library input pins differ")
+    profile = selected["jbig_tiff"].get("glib_compat")
+    compat = None
+    media = media_pins(I, review)
+    if profile is not None:
+        compat = G.pinned_module(CODE / "glib_compat.py", pins[SCOPE + "glib_compat.py"])
+        T.need(profile == compat.PROFILE, "Unknown GTK/GLib compatibility profile")
+        media |= compat.MEDIA
+    T.need(selected["jbig_tiff_media"] == media, "Scoped library input pins differ")
     baseline = T.read(O.IN / "rollback.lock", I.BASELINE, cap=64 << 10)
     replacement, _ = I.project(baseline)
+    compatible_baseline = baseline
+    if compat:
+        compatible_baseline = compat.project(T, baseline, I.BASELINE, compat.COMPATIBLE_BASELINE)
+        replacement = compat.project(T, replacement, I.REPLACEMENT, compat.COMPATIBLE_REPLACEMENT)
     paths = {name: O.IN / SCOPE / row["filename"] for name, row in I.PROVIDERS.items()}
     candidate_tiff = I.require_qualified_tiff(paths[I.PROJECT_TIFF])
     log = O.WORK / "jbig-tiff-alpm.log"
@@ -214,19 +232,30 @@ def run(T, O, G, selected):
     current()
     G.check_rtc(T, Path("/sys/class/rtc/rtc0"), int(time.time()))
     T.read(CODE / "tiff-jbig-roundtrip.c", I.ROUNDTRIP_SOURCE, cap=128 << 10, collect=False)
-    report = tx.lifecycle(backend, I.OFFICIAL, I.PROJECT, baseline, replacement, observer(T, O, G, I),
-                          lambda soname: runtime.run(O.TARGET, CODE / "tiff-jbig-roundtrip.c",
-                                                     CODE / "consumer_probe.c", soname=soname),
-                          lambda: authenticate(T, O, G, selected, I, review, paths), current,
-                          dict(kind="ASAHI629_JBIG_TIFF_CHECKPOINT_V1", nonce=nonce, candidate_tiff=candidate_tiff,
-                               reverse_jbig_scope="NAMED_OBJECTS_ONLY"))
-    if report["status"] in (tx.PASS, tx.HOLD_RESTORED):
-        try:
-            body = T.read(log, cap=32 << 10).decode("ascii")
-            report["alpm"] = check_log(T, body, I.OFFICIAL, I.PROJECT)
-            report["alpm_log"] = body
-        except (ValueError, OSError) as error:
-            report["status"] = tx.HOLD_DISCARD
-            report["alpm_failure"] = str(error)[:640]
+    identity = dict(kind="ASAHI629_JBIG_TIFF_CHECKPOINT_V1", nonce=nonce, candidate_tiff=candidate_tiff,
+                    reverse_jbig_scope="NAMED_OBJECTS_ONLY")
+
+    def run_pair():
+        report = tx.lifecycle(backend, I.OFFICIAL, I.PROJECT, compatible_baseline, replacement, observer(T, O, G, I),
+                              lambda soname: runtime.run(O.TARGET, CODE / "tiff-jbig-roundtrip.c",
+                                                         CODE / "consumer_probe.c", soname=soname),
+                              lambda: authenticate(T, O, G, selected, I, review, paths), current, identity.copy())
+        if report["status"] in (tx.PASS, tx.HOLD_RESTORED):
+            try:
+                body = T.read(log, cap=32 << 10).decode("ascii")
+                report["alpm"] = check_log(T, body, I.OFFICIAL, I.PROJECT)
+                report["alpm_log"] = body
+            except (ValueError, OSError) as error:
+                report["status"] = tx.HOLD_DISCARD
+                report["alpm_failure"] = str(error)[:640]
+        return report
+
+    if compat:
+        glib_backend = tx.Backend(G.trust_homes(O)["pacman"], O.WORK / "glib-compat-alpm.log", {})
+        entry = SimpleNamespace(call=call, gpg=gpg, log_groups=log_groups)
+        report = identity | compat.lifecycle(T, O, G, I, entry, glib_backend, selected, baseline,
+                                             compatible_baseline, run_pair, current, tx.HOLD_DISCARD)
+    else:
+        report = run_pair()
     T.need(len(T.encoded(report)) <= 96 << 10, "Scoped guest evidence exceeded result envelope")
     return report

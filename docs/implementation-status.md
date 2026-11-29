@@ -75,22 +75,61 @@ Post-restoration runtime remains **NOT RUN**.
 **November 28, 2026.** The sealed Qtbase 6.12.0-4 parity profile completed
 its offline build and smoke test in emulated AArch64 with 16 KiB pages.
 Independent stopped-disk readback verified the 14,333,964-byte archive,
-its package metadata and ABI checks. QEMU and the outer container exited
-normally. The subsequent offline ABI comparison and TEST signing passed.
-Mixed-version guest installation and restoration, and physical M2
+its package metadata and ABI checks. The TEST-signed provider then
+replaced the vendor 6.12.0-3 package and restored it on Asahi629. Every
+checkpoint retained 629 package rows and all 362 protected paths. The five
+ordinary-user runtime probes passed at all three checkpoints, and QEMU
+and the container retired cleanly. Broader desktop runtime and physical M2
 qualification remain open.
-[6.12.0-4 parity trial](../scripts/integration/qt612_r132_replacement/PARITY-TRIAL.md)
+[6.12.0-4 parity trial](../scripts/integration/qt612_r132_replacement/PARITY-TRIAL.md#verified-installed-lifecycle-on-november-28)
 
-Draft PR #625 at `598a3dd77184f74935f71cb07c48c4411b6c44e4` recorded 309
+The GTK/GLib successor temporarily upgraded GLib, passed the paired
+JBIG/TIFF provider swap and restoration, and downgraded GLib. Independent
+stopped readback matched all 629 package rows and 362 protected paths. In
+the separate Qt parity profile, AT-SPI focus and CUPS submission with a
+matching spool PDF passed at all three provider checkpoints. The November
+29 XWayland retry verified EGL and GLX presentations at entry and after
+vendor restoration. The replacement auto check held on the missing Weston
+window-title event. Independent recovery verified the vendor restoration
+after the sparse host exporter held.
+A separate ScreenCast preflight verified software DRM/GBM and private
+seatd with the exact R132 virtio devices. The full ScreenCast trial
+restored vendor Qt after a compositor shutdown hold. The November 29
+retry reached the replacement probe and reported a helper timeout.
+Independent stopped readback verified clean retirement, vendor restoration,
+and the original package inventory and protected state. The retry did not
+produce a full picker and PipeWire frame receipt. Later attempts with the
+mapped-title XWayland and step-labeled ScreenCast fixes stopped on host
+memory pressure before reaching Qt. Separate isolated x86_64 controls
+verified mapped-title EGL and GLX with both normal and delayed
+acknowledgments.
+[GTK/GLib evidence](workstreams/supported-composition-maintenance.md)
+· [Qt desktop evidence](../scripts/integration/qt629_desktop_trial/README.md#november-28-installed-checkpoints)
+· [ScreenCast evidence](../scripts/integration/qt629_portal_probe/README.md#november-29-full-screencast-rehearsal)
+
+The signed updater forward and inverse passed separate database and copied
+payload checks. Its configured 16 KiB guest also passed the installed
+forward CLI. The installed inverse remains open after the corrected
+successors stopped on host pressure. Physical M2 recovery remains open.
+[Asahi629 updater evidence](../scripts/update/ASAHI629_PREFLIGHT.md)
+
+**November 29, 2026.** The maintained hosted desktop composition passed
+native integration, repository input acceptance, signed TEST restage,
+evidence publication and cleanup. Independent readback verified 227
+file records, 12 detached TEST signatures and seven client cases.
+[Hosted run](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46234429934)
+· [Handoff evidence](workstreams/virtual-desktop-completion-v2-admission.md)
+
+Draft PR #625 at `df000cd54c527c92736b7f90fa6cc306b6ec5d23` recorded 309
 successful jobs and one skipped cache-seed job. Stacked draft PR #626 at
-`95711a241e1830b07c4940fa1de3d5cadde3bef1` recorded 82 successful jobs
+`27642367314cce80f1c8bfdf686b2c362d3de374` recorded 80 successful jobs
 and one skipped cache-seed job. Its dedicated registration job verified
 265 Git source rows and passed 11 cleanup models and 37 receiver controls.
 Trusted launch, peer Data issuance, native ABI, guest and installed
 qualification for that preflight remain open.
 [PR #625](https://github.com/Gabriel-Kahen/cachy-asahi/pull/625)
 · [PR #626](https://github.com/Gabriel-Kahen/cachy-asahi/pull/626)
-· [Hosted source registration](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46123698986/job/140913515557)
+· [Hosted source registration](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46149954725/job/140994219537)
 
 Track current engineering follow-ups in
 [GitHub Issues](https://github.com/Gabriel-Kahen/cachy-asahi/issues).

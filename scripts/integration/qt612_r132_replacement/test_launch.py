@@ -3,12 +3,13 @@
 """Inert controls for Qt629 selection, actor substitution and retirement."""
 
 import json
+import os
 from pathlib import Path
 from runpy import run_path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 
 HERE = Path(__file__).resolve().parent
@@ -39,6 +40,32 @@ class LaunchSelectionTests(unittest.TestCase):
             self.path.write_bytes(raw)
             with self.assertRaises(ValueError):
                 L["selected"](self.path, C.pin(raw)["sha256"])
+
+    def test_only_reviewed_qemu_profile_is_accepted(self):
+        for profile in (L["LOW_MEMORY_QEMU"], None, "unreviewed"):
+            authority = self.authority | {"qemu_profile": profile}
+            raw = C.wire(authority)
+            self.path.write_bytes(raw)
+            if profile == L["LOW_MEMORY_QEMU"]:
+                self.assertEqual(L["selected"](self.path, C.pin(raw)["sha256"])[0], authority)
+            else:
+                with self.assertRaises(ValueError):
+                    L["selected"](self.path, C.pin(raw)["sha256"])
+
+    def test_qemu_profile_preserves_all_other_operands(self):
+        legacy = run_path(str(HERE.parents[2] / M["LEGACY"]))
+        args = (L["ACTOR_OUT"], NONCE, "aaaaaaaa-01", "b" * 64, "c" * 64)
+        original = legacy["C"].qemu_argv(*args)
+        self.assertEqual(L["qemu_for"](legacy, self.authority)(*args), original)
+        authority = self.authority | {"qemu_profile": L["LOW_MEMORY_QEMU"]}
+        result = L["qemu_for"](legacy, authority)(*args)
+        changed = [(before, after) for before, after in zip(original, result, strict=True) if before != after]
+        scratch = "if=none,id=scratch,file=/out/qt629/scratch.raw,format=raw,readonly=off"
+        self.assertEqual(changed, [("4096", "3072"), (scratch, scratch + ",cache=none")])
+        for bad in (original[:-1] + [scratch], [item for item in original if item != "4096"]):
+            alternate = {"C": SimpleNamespace(qemu_argv=lambda *_: bad.copy())}
+            with self.assertRaises(ValueError):
+                L["qemu_for"](alternate, authority)(*args)
 
     def test_draft_preparation_cannot_be_launched(self):
         ref = self.root / "preparation.json"
@@ -193,7 +220,7 @@ class Base:
         legacy = dict(Controller=namespace["Base"], C=SimpleNamespace(actor_boundary=lambda *_: calls.append("boundary")),
                       G=SimpleNamespace(PASS="legacy-pass"), binding=lambda **_: (prior, {"base": True}))
         authority = dict(nonce=NONCE)
-        packet = dict(staged=stage, preview={"manifest": C.pin(b"preview")}, display={})
+        packet = dict(staged=stage, preview={"manifest": C.pin(b"preview")}, display={}, qt_source={})
         with (patch.dict(L["actor"].__globals__, selected=lambda *_: (authority, {}), legacy_actor=lambda: (legacy, prior),
                          prepared=lambda *_: (packet, plan), verify_derivation=lambda *_: calls.append("derivation")),
               patch.dict(L["os"].environ, CACHY_ASAHI_QT629_ACTOR="1"),
@@ -207,6 +234,62 @@ class Base:
         self.assertEqual(calls, ["boundary", "derivation", "waited",
                                  {"nonce": NONCE, "inputs_verified_at_ns": 100, "vm_exited_at_ns": 200},
                                  ("disk", C.pin(b"disk"), NONCE), ("export", NONCE)])
+
+
+class DesktopCacheTests(unittest.TestCase):
+    def setUp(self):
+        root = HERE.parents[2]
+        self.T = SimpleNamespace(**run_path(str(root / "scripts/install/overlay583_trial/trial.py")))
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.image = self.root / "image.raw"
+        self.image.write_bytes(b"x" * ((1 << 20) + os.sysconf("SC_PAGE_SIZE")))
+        self.pin = self.T.pin(self.image.read_bytes())
+
+    def test_verified_image_drops_each_chunk_after_read(self):
+        with patch.object(os, "posix_fadvise") as advise:
+            self.assertEqual(L["cache_bounded_image"](self.T, self.image, self.pin), self.pin)
+        fd = advise.call_args_list[0].args[0]
+        self.assertEqual(advise.call_args_list, [
+            call(fd, 0, 0, os.POSIX_FADV_RANDOM),
+            call(fd, 0, 1 << 20, os.POSIX_FADV_DONTNEED),
+            call(fd, 1 << 20, os.sysconf("SC_PAGE_SIZE"), os.POSIX_FADV_DONTNEED),
+        ])
+
+    def test_verified_image_refuses_wrong_bytes_and_hardlinks(self):
+        with self.assertRaisesRegex(ValueError, "image bytes or identity"):
+            L["cache_bounded_image"](self.T, self.image, self.pin | {"sha256": "0" * 64})
+        other = self.root / "linked.raw"
+        os.link(self.image, other)
+        with self.assertRaisesRegex(ValueError, "page-aligned image"):
+            L["cache_bounded_image"](self.T, self.image, self.pin)
+
+    def test_four_exact_image_paths_and_other_reads_stay_separate(self):
+        original = Mock(return_value="ordinary")
+        T = SimpleNamespace(MAX_MEMBER=1 << 20, read=original)
+        source = Path("verified-candidate")
+        legacy = {"T": T, "CONTROL_FILES": source, "control_refs": lambda *args: None}
+        refs = dict.fromkeys(("baseline", "seed"), self.pin)
+        reader = L["desktop_image_reads"](legacy, refs, owned=self.root)["T"].read
+        paths = [L["ACTOR_PATHS"]["seed"], L["ACTOR_PATHS"]["control"] / source / "guest.raw",
+                 self.root / "reference.raw", self.root / "scratch.raw"]
+        verify = Mock(return_value=self.pin)
+        with patch.dict(L["desktop_image_reads"].__globals__, cache_bounded_image=verify):
+            for path in paths:
+                self.assertEqual(reader(path, self.pin, cap=self.pin["bytes"], collect=False), self.pin)
+                with self.assertRaisesRegex(ValueError, "Unexpected pinned image check"):
+                    reader(path, self.pin, cap=self.pin["bytes"], collect=True)
+        self.assertEqual(verify.call_args_list, [call(T, path, self.pin) for path in paths])
+        self.assertEqual(reader(self.root / "boot.raw"), "ordinary")
+        original.assert_called_once()
+
+    def test_reflink_is_only_selected_for_original_clone_commands(self):
+        legacy = {"CONTROL_FILES": Path("verified-candidate")}
+        original = ["--sparse=always", "--reflink=never", L["ACTOR_PATHS"]["seed"], self.root / "scratch.raw"]
+        self.assertEqual(L["desktop_clone"](legacy, self.root, "clone-asahi-target", "cp", original),
+                         ["--sparse=auto", "--reflink=always", *original[2:]])
+        self.assertEqual(L["desktop_clone"](legacy, self.root, "other", "cp", original), original)
+        with self.assertRaisesRegex(ValueError, "Unexpected pinned Qt desktop clone"):
+            L["desktop_clone"](legacy, self.root, "clone-asahi-target", "cp", original + ["extra"])
 
 
 class ContainerTests(unittest.TestCase):

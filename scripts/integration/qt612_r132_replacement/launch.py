@@ -10,6 +10,7 @@ named cachy-qt629-run-<nonce>. This program never issues authority or signs.
 """
 
 import argparse
+import hashlib
 from contextlib import contextmanager
 import json
 import os
@@ -21,7 +22,7 @@ import stat
 import subprocess
 import sys
 import time
-from types import FunctionType
+from types import FunctionType, SimpleNamespace
 
 
 HERE = Path(__file__).resolve().parent
@@ -31,6 +32,7 @@ ASSEMBLER = run_path(str(HERE / "receipt.py"))
 C, H, R, need = (M[name] for name in ("C", "H", "R", "need"))
 KIND = "QT629_ROOT_LAUNCH_SELECTION_V1"
 SCOPE = "qt629-offline-test"
+LOW_MEMORY_QEMU = "3072-mib-scratch-cache-none"
 CAP = 128 << 10
 GIB = 1 << 30
 ATTACH_TIMEOUT = 5100
@@ -53,7 +55,9 @@ CID = re.compile(r"[0-9a-f]{64}")
 def selected(path, digest):
     raw, pin = C.external(path, CAP, digest)
     row = C.json_body(raw, canonical=True)
-    need(row.keys() == {"kind", "issuer", "scope", "nonce", "launcher", "receipt", "preparation", "paths"}
+    fields = {"kind", "issuer", "scope", "nonce", "launcher", "receipt", "preparation", "paths"}
+    need(row.keys() in (fields, fields | {"qemu_profile"})
+         and ("qemu_profile" not in row or row["qemu_profile"] == LOW_MEMORY_QEMU)
          and row["kind"] == KIND and row["issuer"] == "Root" and row["scope"] == SCOPE
          and type(row["nonce"]) is str and R["NONCE"].fullmatch(row["nonce"])
          and all(C.check_pin(row[name], CAP) for name in ("launcher", "receipt"))
@@ -70,6 +74,27 @@ def selected(path, digest):
     return row, pin
 
 
+def qemu_for(legacy, authority):
+    base = legacy["C"].qemu_argv
+    if "qemu_profile" not in authority:
+        return base
+    need(authority["qemu_profile"] == LOW_MEMORY_QEMU, "Unknown selected Qt QEMU profile")
+
+    def low_memory(out, *operands):
+        argv = base(out, *operands)
+        scratch = f"if=none,id=scratch,file={out / 'scratch.raw'},format=raw,readonly=off"
+        need(argv.count("-m") == 1 and argv.count(scratch) == 1,
+             "Expected one guest RAM and one raw scratch operand")
+        memory, disk = argv.index("-m") + 1, argv.index(scratch)
+        need(memory < len(argv) and argv[memory] == "4096" and disk > 0 and argv[disk - 1] == "-drive",
+             "Frozen guest RAM or scratch binding differs")
+        argv[memory] = "3072"
+        argv[disk] += ",cache=none"
+        return argv
+
+    return low_memory
+
+
 def parity_profile(packet):
     return M["P"]["checked_profile"](packet["parity_profile"]) if "parity_profile" in packet else None
 
@@ -82,12 +107,16 @@ def prepared(authority, path, stage, source, *, current=True):
          and packet["preparation"] == "GUEST_FRAGMENT_STAGED" and packet["pending"] == []
          and packet["nonce"] == authority["nonce"] and packet["predecessor_nonce"] != packet["nonce"]
          and packet["retained"]["actor_image"] == ACTOR_IMAGE, "Completed fresh unissued Qt629 preparation required")
+    M["require_stopped_reader"](source)
     pins = packet["staged"]
     need(pins["kind"] == "QT629_HOST_STAGE_UNISSUED_V1" and pins["authority"] is None
          and pins["path"] == str(Path(ref["path"]).parent / "stage")
          and pins["plan"] == pins["files"]["code/plan.json"], "Staged guest plan pin differs")
+    desktop = H["GUEST_ENTRY"]["diagnostic_scope"](packet["qt_source"])
+    print_trial = H["GUEST_ENTRY"]["cups_scope"](packet["qt_source"])
     need(packet["source"].keys() == {"controller.py", "host_stage.py", "export.py", "readback.py"}
-         and packet["qt_source"].keys() == H["GUEST_ENTRY"]["SOURCES"], "Exact reviewed Qt source closure required")
+         and packet["qt_source"].keys() == H["GUEST_ENTRY"]["source_names"](desktop_diagnostics=desktop, cups_diagnostics=print_trial)
+         and (not desktop or parity_profile(packet) is not None), "Exact reviewed Qt source closure required")
     for name, expected in packet["source"].items():
         C.read(source / LANE / name, CAP, expected, collect=False)
     for name, expected in packet["qt_source"].items():
@@ -98,7 +127,10 @@ def prepared(authority, path, stage, source, *, current=True):
     need(M["P"]["plan_profile"](plan["qt_replacement"]) == profile,
          "Staged Qt profile differs from the reviewed preparation")
     base = {name: C.file_pin(size, digest) for name, (_, size, digest) in H["BASE"].items()}
-    media_names = M["fixed_media"](profile).keys() | M["test_media"](profile) | M["WESTON_MEDIA"]
+    cups = H["cups_pins"](source) if print_trial else {}
+    need(all(plan["qt_media"].get("qt-replacement/" + name) == pin for name, pin in cups.items()),
+         "CUPS diagnostic media differs from the reviewed selection")
+    media_names = M["fixed_media"](profile).keys() | M["test_media"](profile) | M["WESTON_MEDIA"] | cups.keys()
     overlay = {"code/" + name: pin for name, pin in plan["code"].items()} | {
         "inputs/" + name: pin for name, pin in plan["qt_media"].items()} | {"code/plan.json": pins["plan"]}
     need(plan["kind"] == H["KIND"] and plan["nonce"] == authority["nonce"]
@@ -138,8 +170,67 @@ def legacy_actor():
 
 def adapted(function, **bindings):
     """Reuse pinned runner control flow with only the named Qt seams replaced."""
-    return FunctionType(function.__code__, function.__globals__ | bindings,
-                        function.__name__, function.__defaults__, function.__closure__)
+    scoped = FunctionType(function.__code__, function.__globals__ | bindings,
+                          function.__name__, function.__defaults__, function.__closure__)
+    scoped.__kwdefaults__ = function.__kwdefaults__
+    return scoped
+
+
+def cache_bounded_image(T, path, expected):
+    """Rehash one selected exact image with bounded clean file-cache residency."""
+    path = T.ordinary(path)
+    size = expected["bytes"]
+    chunk = 1 << 20
+    page = os.sysconf("SC_PAGE_SIZE")
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+    with os.fdopen(os.open(path, flags), "rb", buffering=0) as stream:
+        fd = stream.fileno()
+        before = os.fstat(fd)
+        need(stat.S_ISREG(before.st_mode) and before.st_nlink == 1 and before.st_size == size > 0
+             and size % page == chunk % page == 0, "Expected the pinned page-aligned image: " + path.name)
+        os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_RANDOM)
+        digest = hashlib.sha256()
+        for offset in range(0, size, chunk):
+            length = min(chunk, size - offset)
+            data = stream.read(length)
+            need(len(data) == length, "Short pinned image read: " + path.name)
+            digest.update(data)
+            os.posix_fadvise(fd, offset, length, os.POSIX_FADV_DONTNEED)
+        need(not stream.read(1) and digest.hexdigest() == expected["sha256"]
+             and T.identity(before) == T.identity(os.fstat(fd)) == T.identity(path.lstat()),
+             "Changed pinned image bytes or identity: " + path.name)
+    return expected
+
+
+def desktop_image_reads(legacy, references, *, owned=None):
+    T = legacy["T"]
+    images = {ACTOR_PATHS["control"] / legacy["CONTROL_FILES"] / "guest.raw": references["baseline"],
+              ACTOR_PATHS["seed"]: references["seed"]}
+    if owned is not None:
+        images |= {owned / "reference.raw": references["baseline"], owned / "scratch.raw": references["seed"]}
+
+    def read(path, expected=None, *, cap=T.MAX_MEMBER, collect=True, observed=None, allowed_links=(1,)):
+        selected = images.get(Path(path))
+        if selected is None:
+            return T.read(path, expected, cap=cap, collect=collect, observed=observed, allowed_links=allowed_links)
+        need(expected == selected and cap == selected["bytes"] and collect is False and observed is None
+             and allowed_links == (1,), "Unexpected pinned image check: " + str(path))
+        return cache_bounded_image(T, path, selected)
+
+    scoped = SimpleNamespace(**(vars(T) | {"read": read}))
+    return dict(T=scoped, control_refs=adapted(legacy["control_refs"], T=scoped))
+
+
+def desktop_clone(legacy, out, label, name, args):
+    operands = {"clone-control-root": (ACTOR_PATHS["control"] / legacy["CONTROL_FILES"] / "guest.raw",
+                                        out / "reference.raw"),
+                "clone-asahi-target": (ACTOR_PATHS["seed"], out / "scratch.raw")}
+    if label not in operands:
+        return args
+    source, destination = operands[label]
+    need(name == "cp" and args == ["--sparse=always", "--reflink=never", source, destination],
+         "Unexpected pinned Qt desktop clone command: " + label)
+    return ["--sparse=auto", "--reflink=always", source, destination]
 
 
 def verify_derivation(legacy, packet, plan):
@@ -171,7 +262,11 @@ def actor(authority_path, digest):
     profile = parity_profile(packet)
     profile_arg = {"profile": profile} if profile is not None else {}
     nonce = authority["nonce"]
-    actual, base_plan = legacy["binding"](**ACTOR_PATHS, nonce=nonce, issuer="Root",
+    desktop = H["GUEST_ENTRY"]["diagnostic_scope"](packet["qt_source"])
+    binding = legacy["binding"]
+    if desktop:
+        binding = adapted(binding, **desktop_image_reads(legacy, predecessor["references"]))
+    actual, base_plan = binding(**ACTOR_PATHS, nonce=nonce, issuer="Root",
                                          media_digest=packet["preview"]["manifest"]["sha256"],
                                          control_receipt_sha256=predecessor["control"]["receipt"]["sha256"],
                                          control_boot_receipt_sha256=predecessor["control_boot"]["receipt"]["sha256"])
@@ -197,8 +292,16 @@ def actor(authority_path, digest):
         return C.read(STAGE / "guest-init.sh", CAP, stage["init"])[0]
 
     base = legacy["Controller"]
+    guest_control = legacy["C"]
+    if "qemu_profile" in authority:
+        guest_control = SimpleNamespace(**(vars(guest_control) | {"qemu_argv": qemu_for(legacy, authority)}))
 
     class QtActor(base):
+        def command(self, label, name, args, seconds, deadline):
+            if desktop:
+                args = desktop_clone(legacy, self.out, label, name, args)
+            return super().command(label, name, args, seconds, deadline)
+
         def rehearse(self, actual, chosen, path, sha):
             command = self.runtime.command
 
@@ -214,7 +317,9 @@ def actor(authority_path, digest):
 
             self.runtime.command = observe
             try:
-                execute = adapted(base.rehearse, init_bytes=stage_pid1, copy_transport=packed, export=export)
+                reads = desktop_image_reads(legacy, actual["references"], owned=self.out) if desktop else {}
+                execute = adapted(base.rehearse, init_bytes=stage_pid1, copy_transport=packed, export=export,
+                                  C=guest_control, **reads)
                 return execute(self, actual, chosen, path, sha)
             finally:
                 self.runtime.command = command
@@ -576,8 +681,8 @@ def owner(authority_path, digest):
                          and inner["cleanup"]["qemu_absent_twice"] and inner["cleanup"]["disposable_media_absent"])
             partuuid = f"{int(nonce[:8], 16) or 1:08x}-01"
             stage_pins = packet["staged"]
-            argv = legacy["C"].qemu_argv(ACTOR_OUT, nonce, partuuid, stage_pins["plan"]["sha256"],
-                                        stage_pins["worker"]["sha256"])
+            argv = qemu_for(legacy, authority)(ACTOR_OUT, nonce, partuuid, stage_pins["plan"]["sha256"],
+                                              stage_pins["worker"]["sha256"])
             exported = export_after_retirement(out, nonce, packet, stage, cid, state, absence, not host_pass, argv,
                                                actor_result_pin=inner.get("result_disk"))
             report["stopped_export"] = exported

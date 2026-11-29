@@ -6,8 +6,9 @@ This lane starts after the original TEST-signed Asahi629 replay reaches its
 restores both original providers in one inverse transaction, and exercises
 the installed consumers before, during, and after the swap.
 
-The scoped ARM16K provider swap and inverse transaction remain **NOT RUN**.
-The first attempt stopped before QEMU. The first guest to boot held at
+The scoped ARM16K provider swap and inverse transaction passed with the
+temporary GTK/GLib compatibility profile. The original profile's first
+attempt stopped before QEMU. The first guest to boot held at
 candidate validation before the scoped ALPM transaction. Stopped-disk
 readback verified the original 629-package lock and 362 protected entries.
 The replacement lock with 627 unchanged rows was verified as a projection.
@@ -25,6 +26,57 @@ restored inventory supplies 2.88.3. The archived GTK and GLib binaries also
 showed two missing required exports. The exact compatibility finding and
 stopped evidence are recorded in the
 [renewed-input transaction evidence](../../../docs/workstreams/supported-composition-maintenance.md#november-28-renewed-input-transaction-evidence).
+
+## Temporary GTK/GLib compatibility
+
+Pass `--glib-media` to stage the `GTK424_GLIB2901` profile. The directory
+must contain the pinned ALARM `glib2 2.88.3-1` and `2.90.1-1` archives and
+their adjacent detached signatures. Staging checks both archives and both
+vendor signatures. Guest admission binds the profile, archive pins, vendor
+trust root, and the original Asahi629 rollback lock.
+
+After the original rollback, the guest upgrades only GLib on the disposable
+root. It runs the full JBIG/TIFF replacement and reversal against the compatible
+GTK SDK. Then it restores GLib 2.88.3-1 from the vendor archive. The complete
+629-package lock, dependency install reason, selected GLib/GIO payloads and
+362 protected boot and mount entries must match the original baseline at
+restoration. The reader checks both signature records, all three GLib
+snapshots, and the exact upgrade and downgrade journal entries. A pair
+transaction in indeterminate state causes the clone to be discarded.
+
+The existing protected GLib selection remains in force. The temporary
+profile only qualifies the scoped consumer test in the disposable guest.
+The GTK runtime checks run with compatible GLib at all three JBIG/TIFF
+checkpoints. The original GTK/GIO mismatch still applies after restoration.
+
+### November 28 verified lifecycle
+
+The first compatibility attempt reached PID 1 and mounted the resized
+disposable root. The host owner stopped it at the sustained 3% memory PSI
+guard. Both retirement scans were empty, and the stopped result volume had
+no guest evidence.
+
+On the fresh-nonce retry, cold and warm replays passed with a hard QEMU
+denial under the same 6 GiB, zero-swap actor cap. The live AArch64 guest
+with 16 KiB pages then passed the original Asahi629 lifecycle, the signed
+GLib upgrade, both signed JBIG/TIFF transactions, and the signed inverse
+GLib downgrade. Every pair checkpoint passed eight loader checks and six
+consumer probes under UID/GID 65534, including the GTK TIFF pixel check.
+The 629-package original lock, GLib dependency install reason, selected
+GLib/GIO payloads and 362 protected paths matched after downgrade.
+QEMU and the outer container exited 0. Independent stopped-ext4 readback
+verified the transaction and probe evidence. Actor memory peaked at
+4,864,065,536 bytes with zero swap and zero limit or OOM events.
+
+| Retained retry record | SHA-256 |
+| --- | --- |
+| Outer owner terminal | `7a7375cc820cecc461cce6e7fa2fd9b1f1ee4d2672ee7799b7421508bc08f1a2` |
+| Stopped observation | `5f4725c9140bb6e06e8624aa2b7f4990ed35507d5f27e63fe5106916c9c7b335` |
+| Guest result | `0467d5ef4146fdc86240e66c7077080df3340cfe17fc8be65782189cfeaeb863` |
+| Independent stopped readback | `cbcf0a58168ed728f046ec28879a73fb007d3624a9f82fc1492da172d1a05cd6` |
+
+The project TIFF archive still omits the vendor `tiffgt` viewer. Permanent
+GTK/GLib composition selection and physical M2 qualification remain open.
 
 ## Retained inputs
 
@@ -119,6 +171,8 @@ python3 -I -B "$lane/stage.py" \
   --test-review "$library_test_review" --test-review-sha256 "$library_test_review_sha" \
   --output "$fresh_scoped_stage"
 ```
+
+For the compatibility profile, add `--glib-media "$vendor_glib_archives"`.
 
 This command verifies the two project signatures and produces the unissued
 stage. The outer owner admits the bounded systemd worker and enforces its
@@ -236,7 +290,7 @@ python3 -I -B "$lane/readback.py" \
 ## Source controls
 
 ```sh
-for test in test_inputs.py test_jpeg_recipe.py test_runtime.py test_lane.py test_reflink.py test_host_telemetry.py test_clone_rehash.py; do
+for test in test_inputs.py test_jpeg_recipe.py test_runtime.py test_lane.py test_glib_compat.py test_reflink.py test_host_telemetry.py test_clone_rehash.py; do
   python3 -I -B -Werror::ResourceWarning "$lane/$test" || exit
 done
 ```
