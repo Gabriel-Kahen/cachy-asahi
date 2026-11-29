@@ -53,12 +53,11 @@ def check_mounts(raw):
 
 def runtime_state(weston_socket):
     directory = TARGET / "run"
-    entries = {p.name for p in directory.iterdir()}
     if weston_socket is None:
-        need(not entries, "Expected fresh guest target /run")
+        need(not any(directory.iterdir()), "Expected fresh guest target /run")
         return ()
-    need(weston_socket == WESTON_SOCKET and entries == {"qt629-wl"},
-         "Expected only the selected existing Weston runtime under guest /run")
+    need(weston_socket == WESTON_SOCKET, "Expected the selected existing Weston runtime under guest /run")
+    need(not os.path.lexists(directory / SEAT_SOCKET.name), "Expected an unused private seatd socket path")
     runtime = directory / "qt629-wl"
     socket = runtime / "wayland-0"
     parent, endpoint = runtime.lstat(), socket.lstat()

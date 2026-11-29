@@ -178,16 +178,30 @@ class HandoffTests(unittest.TestCase):
                     compositor.bind(str(endpoint))
                     original = H.runtime_state(H.WESTON_SOCKET)
                     self.assertEqual(len(original), 2)
+                    neighbor = run / "systemd"
+                    neighbor.mkdir()
                     self.assertEqual(H.runtime_state(H.WESTON_SOCKET), original)
+                    self.assertTrue(neighbor.is_dir())
                     with self.assertRaisesRegex(ValueError, "fresh"):
                         H.runtime_state(None)
                     stale = run / "seatd.sock"
-                    stale.touch()
-                    with self.assertRaisesRegex(ValueError, "selected existing Weston"):
+                    with socket.socket(socket.AF_UNIX) as occupied:
+                        occupied.bind(str(stale))
+                        with self.assertRaisesRegex(ValueError, "unused private seatd socket"):
+                            H.runtime_state(H.WESTON_SOCKET)
+                        self.assertTrue(stale.is_socket())
+                    stale.unlink()
+                    stale.symlink_to("missing")
+                    with self.assertRaisesRegex(ValueError, "unused private seatd socket"):
                         H.runtime_state(H.WESTON_SOCKET)
+                    self.assertTrue(stale.is_symlink())
                     stale.unlink()
                     with self.assertRaisesRegex(ValueError, "selected existing Weston"):
                         H.runtime_state("/run/unselected/wayland-0")
+                    endpoint.unlink()
+                    endpoint.symlink_to("foreign")
+                    with self.assertRaisesRegex(ValueError, "Selected Weston runtime or socket differs"):
+                        H.runtime_state(H.WESTON_SOCKET)
                     endpoint.unlink()
                     with socket.socket(socket.AF_UNIX) as replacement:
                         replacement.bind(str(endpoint))
