@@ -19,17 +19,22 @@ PLAN = dict(nonce=NONCE, code=dict.fromkeys(R["G"]["DESKTOP_SOURCES"]),
             qt_replacement={"parity_profile": {"project_version": "6.12.0-4"}})
 
 
-def xwayland():
+def xwayland(*, legacy=False):
     modes = {}
     traces = {}
     for mode in ("egl", "auto"):
         client = X["CLIENT"].copy()
-        rows = X["ROWS"].copy()
+        title = X["title_event"](mode=mode, nonce=NONCE)
+        rows = [title if "_NET_WM_NAME:" in line else line for line in X["ROWS"]]
         if mode == "auto":
             client.update(mode=mode, backend="GLX", glx_server_version="1.4")
-            rows[0] = rows[0].replace("length 36 (value_len 36)", "length 37 (value_len 37)").replace('"egl ', '"auto ')
-            rows[2] = rows[2].replace("SERIAL 2", "SERIAL 3")
-            rows[4] = rows[4].replace("set_serial(2", "set_serial(3")
+            rows = [line.replace("WL_SURFACE_SERIAL 2 0", "WL_SURFACE_SERIAL 3 0")
+                    .replace("set_serial(2, 0)", "set_serial(3, 0)") for line in rows]
+        if legacy:
+            client["kind"] = "QT629_XWAYLAND_CLIENT_FRAME_V1"
+            rows.remove(title)
+            map_request = next(index for index, line in enumerate(rows) if "XCB_MAP_REQUEST" in line)
+            rows.insert(map_request, title)
         raw = ("\n".join(rows) + "\n").encode()
         proof = X["witness"](raw, client, NONCE, mode, ":0", 10)
         modes[mode] = dict(client=client, compositor=proof, trace=R["X"]["BASE"]["pin"](raw))
@@ -89,6 +94,16 @@ class ReadbackTests(unittest.TestCase):
         report = R["readback"](serial(*(row(phase) for phase in R["PHASES"])), PLAN)
         self.assertEqual(report["status"], "PASS_XWAYLAND_AND_ATSPI")
 
+    def test_replays_legacy_pre_map_xwayland_evidence(self):
+        item = row("vendor")
+        item["checks"]["xwayland"]["evidence"] = xwayland(legacy=True)
+        report = R["readback"](serial(item), PLAN)
+        result = report["checkpoints"]["vendor"]["checks"]["xwayland"]
+        self.assertEqual(result["status"], "PASS")
+        for witness in result["proof"].values():
+            self.assertEqual(witness["kind"], "QT629_XWAYLAND_WESTON_PRESENTATION_V1")
+            self.assertLess(witness["title_line"], witness["map_line"])
+
     def test_incomplete_checkpoint_result_remains_hold(self):
         result = R["readback"](serial(row("vendor")), PLAN)
         self.assertEqual(result["missing"], ["replacement", "restoration"])
@@ -110,7 +125,8 @@ class ReadbackTests(unittest.TestCase):
         supervisor = run_path(str(ROOT / "qt629_xwayland_probe/run.py"))
         result = row("vendor")
         result["status"] = "HOLD"
-        trace = ("\n".join(X["ROWS"][:-1]) + "\n").encode()
+        callback = next(line for line in X["ROWS"] if ".done(" in line)
+        trace = ("\n".join(line for line in X["ROWS"] if line != callback) + "\n").encode()
         error = "XWayland surface lacks its own committed frame and Weston callback"
         with TemporaryDirectory() as output:
             root = Path(output)
@@ -121,7 +137,7 @@ class ReadbackTests(unittest.TestCase):
         self.assertEqual(reported["witness_hold"]["error"], error)
         self.assertEqual(reported["witness_hold"]["trace"], held["trace"])
 
-        complete = trace + X["ROWS"][-1].encode() + b"\n"
+        complete = trace + callback.encode() + b"\n"
         held.update(zlib_base64_trace=base64.b64encode(zlib.compress(complete)).decode())
         with self.assertRaisesRegex(ValueError, "trace digest"):
             R["readback"](serial(result), PLAN)
