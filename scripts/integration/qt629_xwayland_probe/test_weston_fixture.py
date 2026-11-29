@@ -3,15 +3,18 @@
 
 from hashlib import sha256
 import io
+import json
 import lzma
 import os
 from pathlib import Path
 from runpy import run_path
+from types import SimpleNamespace
 import stat
 import tarfile
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
+from contextlib import redirect_stdout
 
 
 W = run_path(str(Path(__file__).with_name("weston_fixture.py")))
@@ -50,6 +53,7 @@ class XWaylandWestonFixtureTests(unittest.TestCase):
         self.assertEqual({name: F["FILES"][name] for name in BASE["FILES"]}, BASE["FILES"])
         self.assertEqual(F["LINKS"], BASE["LINKS"])
         self.assertEqual(F["PINS"], BASE["PINS"])
+        self.assertEqual(W["ARCHIVE"], BASE["ARCHIVE"])
 
     def test_refuses_either_new_module_missing_changed_bytes_or_special_mode(self):
         files = {name: (0o755, body) for name, body in PAYLOAD.items()}
@@ -114,6 +118,41 @@ class XWaylandWestonFixtureTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Input pin differs"):
                 W["stage"](**(inputs | {"signature": changed}), destination=rejected)
             self.assertFalse(rejected.exists())
+
+
+    @unittest.skipUnless(REAL_ARCHIVE and REAL_KEY, "set QT629_WESTON_ARCHIVE and QT629_WESTON_PUBLIC_KEY")
+    def test_guest_uses_public_fixture_interface_with_the_real_vendor_media(self):
+        desktop = run_path(str(Path(__file__).parents[1] / "qt629_desktop_trial/guest.py"))["execute"]
+        fixture = SimpleNamespace(**W)
+        archive_path = Path(REAL_ARCHIVE)
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            target = root / "target"
+            (target / "tmp").mkdir(parents=True)
+            media = root / "media"
+            media.mkdir()
+            for origin, name in ((archive_path, W["ARCHIVE"]),
+                                 (archive_path.with_name(archive_path.name + ".sig"), W["ARCHIVE"] + ".sig"),
+                                 (Path(REAL_KEY), "alarm-public-key.gpg")):
+                (media / name).write_bytes(origin.read_bytes())
+            invocations = []
+
+            def native_fixtures(base, nonce, weston):
+                self.assertEqual(nonce, "a" * 32)
+                self.assertTrue((weston / "usr/lib/libweston-15/xwayland.so").is_file())
+                self.assertTrue((base / "sdk/usr/include/weston/weston.h").is_file())
+                invocations.append(nonce)
+                return {}
+
+            stdout = io.StringIO()
+            with patch.dict(desktop.__globals__, TARGET=target, xwayland=native_fixtures, atspi=native_fixtures,
+                            make_private=lambda path: path.mkdir()), redirect_stdout(stdout):
+                desktop(None, {"code": {}}, root, fixture, media, "a" * 32, "vendor")
+            marker, payload = stdout.getvalue().split(" ", 1)
+            self.assertEqual(marker, "QT629_DESKTOP_DIAGNOSTIC_V1")
+            self.assertEqual(json.loads(payload)["status"], "PASS")
+            self.assertEqual(len(invocations), 2)
+            self.assertEqual(list((target / "tmp").iterdir()), [])
 
 
 if __name__ == "__main__":

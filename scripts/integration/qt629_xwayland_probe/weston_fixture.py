@@ -25,6 +25,7 @@ def fixture_scope():
 
 
 FIXTURE = fixture_scope()
+ARCHIVE = FIXTURE["ARCHIVE"]
 verify, stage = FIXTURE["verify"], FIXTURE["stage"]
 
 
