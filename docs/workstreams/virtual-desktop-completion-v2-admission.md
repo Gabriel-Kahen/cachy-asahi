@@ -149,3 +149,26 @@ limit to those lists. Other values retain the structural limit.
 
 Hosted re-verification of the later source changes, graphics acceleration,
 physical M2 behavior and performance acceptance remain open.
+
+### November 28 hosted receiver retry
+
+Source `61d7831754ccd74e1f605a91719173a9884593d9` and Data
+`efa21731176380d71806873dca080304b063e0a0` passed exact packet and
+independent source review before dispatch. The hosted run completed original
+integration and entered the repository callback. The generic AArch64 guest
+produced both 1024 × 768 software frames. Independent readback verified the
+logged bundle and frame digests, decoded each frame losslessly and confirmed
+the expected Wofi prompt and entries in both. The virtual tooling, verification,
+preparation and runtime containers and their private image retired.
+
+The repository handoff reported `public-receiver-failed` after the original
+integration returned zero. Cleanup passed, and input acceptance and restage
+remain open. The receiver diagnostic classified the exception as `OTHER`.
+An offline replay accepted the 112 exact public files and producer result
+using a contract reconstructed from the exported source, image, nonce and
+original-input metadata. A separate replay using the captured integration
+Controller reproduced a `NameError` in class authentication. It evaluated
+the unrelated module assignment `ROOT = native.ROOT` while resolving class
+defaults. The fix needs a new hosted run to verify the full callback.
+Accelerated graphics and M2 evidence remain open.
+[Hosted retry](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46214303547)
