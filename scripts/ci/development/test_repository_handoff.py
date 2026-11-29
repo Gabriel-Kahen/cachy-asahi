@@ -369,7 +369,8 @@ class WiringModels(unittest.TestCase):
 
 class TerminalModels(unittest.TestCase):
     """Cross-receipt wiring using modeled gates; no cryptographic/native acceptance."""
-    def run_case(self,*,mutate_issued=False,late_cancel=False,poison_capture=False):
+    def run_case(self,*,mutate_issued=False,late_cancel=False,poison_capture=False,
+                 substitute_candidate=False,candidate_count=None,staged_count=None):
         state=patch.object(adapter,'authority_state',return_value=None)
         state.start();self.addCleanup(state.stop)
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup)
@@ -389,15 +390,22 @@ class TerminalModels(unittest.TestCase):
         capture=types.SimpleNamespace(encoded=adapter.encoded,decode=adapter.decode,
             read=lambda path,**kw:adapter.read(path,session.work_end)[0],
             write_atomic=lambda path,raw,**kw:Path(path).write_bytes(raw))
+        files={f'raw/modeled-{index}':{'sha256':adapter.digest(b'test'),'bytes':4} for index in range(829)}
+        receipt_name='terminal/public-acceptance.json'
+        files[receipt_name]={'sha256':adapter.digest(first),'bytes':len(first)}
         candidate={'status':'PENDING','crypto':{'status':'PENDING','request':{'sha256':'a'*64},'receipt':{'sha256':'b'*64}},
-                   'files':{'terminal/public-acceptance.json':{'sha256':adapter.digest(first),'bytes':len(first)}}}
+                   'files':copy.deepcopy(files)}
+        if substitute_candidate:
+            candidate['files']['raw/substituted']=candidate['files'].pop('raw/modeled-0')
         def stage(captured,receipt,controller,destination,**kwargs):
             events.append('terminal-inputs')
             external.write_bytes(adapter.encoded({'status':'FAIL','raw_text':'private'}))
             raw=kwargs['public_acceptance_path'].read_bytes()
             if poison_capture:raw=adapter.encoded({'status':'PASS','bound':'mutated'})
-            return {'records':{'public_acceptance':adapter.decode(raw)},'files':{
-                'terminal/public-acceptance.json':{'sha256':adapter.digest(raw),'bytes':len(raw)}}}
+            staged=copy.deepcopy(files)
+            staged[receipt_name]={'sha256':adapter.digest(raw),'bytes':len(raw)}
+            return {'records':{'public_acceptance':adapter.decode(raw)},'files':staged,
+                    'file_count':len(staged) if staged_count is None else staged_count}
         def crypto(*args,**kwargs):
             events.append('crypto');target=Path(args[4]);target.mkdir()
             (target/'result.json').write_bytes(b'{"status":"PASS"}')
@@ -412,13 +420,17 @@ class TerminalModels(unittest.TestCase):
             return {'files':dict.fromkeys((str(i) for i in range(128)),{}),'signed_objects':[{}]*15}
         broker=types.SimpleNamespace(capture_file_map=lambda *a,**kw:{},crypto_request=crypto_request,
             attest_crypto=crypto,terminal_inputs=stage,authority_candidate=lambda *a,**kw:{
-                'status':'PENDING-external-authority','file_count':794,'authority':copy.deepcopy(candidate)},
+                'status':'PENDING-external-authority',
+                'file_count':len(candidate['files']) if candidate_count is None else candidate_count,
+                'authority':copy.deepcopy(candidate)},
             seal_terminal=seal,restage=restage)
         pending=types.SimpleNamespace(checkpoints=types.SimpleNamespace(records=[]))
         def receiver(*args,**kwargs):return {'path':str(external),'sha256':adapter.digest(first)}
         def issuer(path,pin,input_root,*,deadline):
             events.append('external-issuer');raw=path.read_bytes();self.assertEqual(adapter.digest(raw),pin)
             value=adapter.decode(raw);value['status']=value['crypto']['status']='PASS'
+            self.assertEqual(value['files'],files)
+            self.assertEqual(len(value['files']),830)
             if mutate_issued:value['files']['terminal/public-acceptance.json']['bytes']+=1
             issued=private/'issued.json';issued.write_bytes(adapter.encoded(value));issued.chmod(0o600)
             if late_cancel:cancel[0]=True
@@ -451,6 +463,15 @@ class TerminalModels(unittest.TestCase):
         self.assertEqual(session.phase_export_sha256,adapter.digest(session.phase_export_raw))
         (session.output/'phase-public/result.json').write_bytes(b'changed')
         self.assertEqual(descriptor,adapter.decode(session.phase_export_raw))
+
+    def test_broker_authority_count_and_map_must_match_before_issuer(self):
+        for drift in ({'substitute_candidate':True},{'candidate_count':829},{'staged_count':829}):
+            with self.subTest(drift=drift):
+                session,events,error,_=self.run_case(**drift)
+                self.assertIsInstance(error,adapter.Refused)
+                self.assertEqual(str(error),'authority-failed')
+                self.assertNotIn('external-issuer',events)
+                self.assertEqual(session.result['input_acceptance'],'NOT RUN')
 
     def test_full_authority_data_mutation_refuses_before_phase(self):
         session,events,error,_=self.run_case(mutate_issued=True)
@@ -1574,13 +1595,13 @@ class OptionalDiagnosticPublicationCorrection(unittest.TestCase):
     def test_compound_interrupt_replacement_fault_old_red_new_green(self):
         from contextlib import ExitStack,nullcontext
         corrected_raw=PATH.read_text()
-        self.assertEqual(hashlib.sha256(corrected_raw.encode()).hexdigest(),'29ed1d12ba421b0d7630f824025a96789d9d6017b69422e807aabb13979ca79d')
+        self.assertEqual(hashlib.sha256(corrected_raw.encode()).hexdigest(),'dc9346a194f479ecfa735695c2052c9922900f65f064647e33e1fee869a7e4a3')
         # Counterfactual of this pinned Source: reverse only the optional publication branch.
         new_branch="                try:publish_status(self.output/'status',self.result,replace=True)\n                except BaseException:\n                    pass  # Optional re-publication cannot replace the first failure.\n"
         old_branch="                publish_status(self.output/'status',self.result,replace=True)\n"
         self.assertEqual(corrected_raw.count(new_branch),1)
         old_raw=corrected_raw.replace(new_branch,old_branch,1).encode()
-        self.assertEqual(hashlib.sha256(old_raw).hexdigest(),'faeec45f4662f8deb9fbf57d4687e3d1306273c90ca4c5d236e714faca00f748')
+        self.assertEqual(hashlib.sha256(old_raw).hexdigest(),'ff3b211974bc16f8bc87dc3ec4b80f5af2163bc8bdd05d772f3ee4dd4ea5f00e')
         old=types.ModuleType('frozen_optional_diagnostic_old');old.__file__=str(PATH)
         exec(compile(old_raw,str(PATH),'exec'),old.__dict__)
         for late_type in (OSError,KeyboardInterrupt,SystemExit):

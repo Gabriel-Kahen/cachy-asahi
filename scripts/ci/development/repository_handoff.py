@@ -2202,7 +2202,9 @@ class Session:
             records=staged['records'],launch_record=launch_record,checkpoints=checkpoints,native_exit=code,
             crypto_request_ref='crypto/request.json',crypto_receipt_ref='crypto/receipt.json',
             deadline=self.work_end,cancelled=self.cancelled)
-        need(candidate['status'] == 'PENDING-external-authority' and candidate['file_count'] == 794, 'authority-failed')
+        need(candidate['status'] == 'PENDING-external-authority' and
+             candidate['authority']['files'] == staged['files'] and
+             candidate['file_count'] == staged['file_count'] == len(staged['files']), 'authority-failed')
         candidate_raw = capture.encoded(candidate['authority'])
         candidate_path = self.private/'authority-candidate.json'
         capture.write_atomic(candidate_path,candidate_raw,deadline=self.work_end)
