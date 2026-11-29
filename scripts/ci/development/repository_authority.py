@@ -651,6 +651,7 @@ class RootCallbacks:
         return receipt
 
     def authority_provider(self, candidate_path, candidate_sha256, input_root, *, deadline):
+        authority_stage = "provider-precondition"
         slot_shape(self)
         try:
             grant, sources, _, session = self._live(deadline)
@@ -663,6 +664,7 @@ class RootCallbacks:
             need(candidate.get('status') == 'PENDING' and candidate.get('crypto',{}).get('status') == 'PENDING'
                  and candidate.get('integration_lock_sha256') == INITIAL and candidate.get('archive_role') == 'baseline'
                  and all(candidate.get(key) == session.job[key] for key in ('source_commit','recipe_source_commit','run_id','nonce','image_id')), 'authority-refused')
+            authority_stage = "provider-private-stage"
             raw, _ = self._capture(input_root, candidate['files'], deadline)
             storage = self._storage(session,deadline); staged = storage/'verification-inputs'; mkdir(staged,deadline)
             for name, data in raw.items():
@@ -671,6 +673,7 @@ class RootCallbacks:
                     if parent.is_relative_to(staged) and not parent.exists(): mkdir(parent,deadline)
                 if not target.parent.exists(): mkdir(target.parent,deadline)
                 write(target,data,deadline,immutable=True,cleanup_deadline=session.end)
+            authority_stage = "provider-child-setup"
             provisional = decode(candidate_raw); provisional['status'] = provisional['crypto']['status'] = 'PASS'
             verification_raw = encoded(provisional); verification_pin = digest(verification_raw)
             runtime, phase = self._modules(sources,deadline)
@@ -694,7 +697,9 @@ class RootCallbacks:
                                                      native_exit=session.result['initial_exit_code'])
                 self._custody(raw, provisional, runtime, records, launch, checkpoints, session.job)
                 return phase['gate'].accept(staged,verification_raw,verification_pin,repo_root=root)
+            authority_stage = "provider-child"
             verified = supervisor('phase-accept',verify,deadline=min(deadline,time.monotonic()+330))
+            authority_stage = "provider-post-validation"
             need(type(verified) is dict and verified.get('status') == 'PASS-input-acceptance'
                  and supervisor.receipts[-1].get('status') == 'PASS' and
                  supervisor.receipts[-1].get('cleanup',{}).get('status') == 'PASS', 'authority-refused')

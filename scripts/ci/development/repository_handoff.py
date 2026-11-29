@@ -46,6 +46,10 @@ CODES = {'grant-refused', 'source-refused', 'callback-refused', 'initial-failed'
 BASELINE_STAGES = ('provenance', 'staging', 'base-result')
 BASELINE_ROLES = ('collect-base', 'receive-base', 'consume-provenance')
 BASELINE_CHILD_ERRORS = ('OS_ERROR', 'VALUE_ERROR', 'TYPE_ERROR', 'OTHER')
+AUTHORITY_PARENT_STAGES = ('broker-input-capture','broker-candidate','candidate-persistence',
+                           'provider-dispatch','return-validation')
+AUTHORITY_PROVIDER_STAGES = ('provider-precondition','provider-private-stage','provider-child-setup',
+                             'provider-child','provider-post-validation')
 CLASS_STATE_STAGES = {
     ('public_receiver','before'):'PUBLIC_RECEIVER_BEFORE',
     ('public_receiver','callback'):'PUBLIC_RECEIVER_CALLBACK',
@@ -1659,6 +1663,60 @@ class Session:
                 return category
         return None
 
+    def authority_attribution(self, error):
+        """Use only the exact authority call frames and an owned supervisor receipt."""
+        terminal = self.terminal_consumer.__code__
+        traceback = error.__traceback__
+        for _ in range(32):
+            if traceback is None:return None
+            frame = traceback.tb_frame
+            if frame.f_code is terminal and frame.f_globals is globals() and frame.f_locals.get('self') is self:break
+            traceback = traceback.tb_next
+        else:return None
+        local = frame.f_locals
+        stage = local.get('authority_stage')
+        if type(stage) is not str or stage not in AUTHORITY_PARENT_STAGES:return None
+        result = {'phase':stage,'verified_child_refusal':False}
+        if stage != 'provider-dispatch':return result
+        callback = local['callbacks']['authority_provider']
+        for _ in range(16):
+            traceback = traceback.tb_next
+            if traceback is None:break
+            frame = traceback.tb_frame
+            local = frame.f_locals
+            if frame.f_code is returned_file.__code__ and frame.f_globals is globals():
+                if local.get('role') == 'authority_provider' and local.get('class_check_when') == 'after':
+                    result['phase'] = 'return-validation'
+            if (type(callback) is types.MethodType and
+                    callback.__func__.__code__.co_qualname == 'RootCallbacks.authority_provider' and
+                    frame.f_code is callback.__func__.__code__ and frame.f_globals is callback.__func__.__globals__ and
+                    local.get('self') is callback.__self__ and type(local.get('authority_stage')) is str and
+                    local['authority_stage'] in AUTHORITY_PROVIDER_STAGES):
+                stage = local['authority_stage']
+                result['phase'] = stage
+                if stage == 'provider-child':
+                    result['verified_child_refusal'] = self.authority_child_refusal(error,local)
+                break
+        return result
+
+    def authority_child_refusal(self, error, local):
+        runtime = local.get('runtime')
+        if type(runtime) is not dict:return False
+        module, supervisor = runtime.get('supervisor'), local.get('supervisor')
+        if (type(module) is not types.ModuleType or type(error) is not module.Refused or
+                type(supervisor) is not module.RoleSupervisor or supervisor.failed is not True or
+                error.args != ('role-natural-exit-required',)):
+            return False
+        receipts, receipt = supervisor.receipts, error.receipt
+        if type(receipts) is not list or len(receipts) != 1 or type(receipt) is not dict or receipt is not receipts[0]:
+            return False
+        pid = receipt.get('pid')
+        return (receipt.get('role') == 'phase-accept' and receipt.get('status') == 'FAIL' and
+                receipt.get('ownership_verified') is True and receipt.get('forced_kill') is False and
+                receipt.get('natural_exit') == {'code':os.CLD_EXITED,'status':1} and
+                receipt.get('cleanup') == {'status':'PASS','group_absent':True,'reaped':True} and
+                type(pid) is int and pid > 0 and {'pid':pid,'status':1 << 8} in receipt.get('reaped',()))
+
     def startup_failed(self, error):
         """Keep the first finite observation without changing the exception/cause."""
         if self.startup_failure is not None:return
@@ -1684,6 +1742,13 @@ class Session:
             baseline = {'phase':self.baseline_phase,'child_error':None}
             self.startup_failure['baseline'] = baseline
             try:baseline['child_error'] = self.baseline_child_error(error)
+            except BaseException:pass  # Optional attribution never replaces the first cause.
+
+        if (self.startup_phase == 'original-returned' and self.native_hook_entered is True and
+                self.operation == 'authority-failed' and 'class_state' not in self.startup_failure):
+            try:
+                attribution = self.authority_attribution(error)
+                if attribution is not None:self.startup_failure['authority'] = attribution
             except BaseException:pass  # Optional attribution never replaces the first cause.
 
     def startup_projection(self):
@@ -1721,7 +1786,7 @@ class Session:
         failure = self.startup_failure
         need(type(self.startup_phase) is str and self.startup_phase in phases and
              type(self.native_hook_entered) is bool and type(failure) is dict and
-             set(failure) in (fields, fields | {'baseline'}, fields | {'class_state'}) and
+             set(failure) in (fields, fields | {'baseline'}, fields | {'class_state'}, fields | {'authority'}) and
              all(type(failure[key]) is str for key in fields) and
              failure['phase'] in phases and failure['kind'] in kinds and failure['site'] in sites and
              failure['object_clause'] in ('FUNCTION_TYPE','MODULE_TYPE','GLOBALS','OTHER') and
@@ -1755,6 +1820,16 @@ class Session:
                  (refusal['class_role'] == 'OTHER' or refusal['class_role'] in CLASS_STATE_ROLES.values()) and
                  refusal['check'] in CLASS_STATE_CHECKS, 'status-persistence-failed')
             result.update(schema_version=4,class_state=dict(refusal))
+        if 'authority' in failure and status['error_code'] == 'authority-failed':
+            authority = failure['authority']
+            need(failure['phase'] == 'original-returned' and self.native_hook_entered and
+                 type(authority) is dict and set(authority) == {'phase','verified_child_refusal'} and
+                 type(authority['phase']) is str and authority['phase'] in AUTHORITY_PARENT_STAGES + AUTHORITY_PROVIDER_STAGES and
+                 type(authority['verified_child_refusal']) is bool and
+                 (not authority['verified_child_refusal'] or authority['phase'] == 'provider-child'),
+                 'status-persistence-failed')
+            observed_child = authority['verified_child_refusal'] and status['cleanup'] == 'PASS' and not status['cancelled']
+            result.update(schema_version=5,authority={'phase':authority['phase'],'verified_child_refusal':observed_child})
         return result
 
     def emit_startup_refusal(self, deadline):
@@ -2189,6 +2264,7 @@ class Session:
         request_path = self.private/'crypto-request.json'
         capture.write_atomic(request_path,request_raw,deadline=self.work_end)
         self.operation = 'authority-failed'
+        authority_stage = 'broker-input-capture'
         staged = broker.terminal_inputs(self.private/'pending',self.pending_capture,self.controller,
             self.private/'authority-inputs',public_acceptance_path=path,
             crypto_request_path=request_path,crypto_receipt_path=crypto_receipt_path,
@@ -2196,6 +2272,7 @@ class Session:
         need(staged['records']['public_acceptance'] == capture.decode(public_raw) and
              staged['files']['terminal/public-acceptance.json'] ==
              {'sha256':digest(public_raw),'bytes':len(public_raw)}, 'public-receiver-failed')
+        authority_stage = 'broker-candidate'
         launch_record = capture.decode(capture.read(self.private/'pending/custody/launch.json',deadline=self.work_end))
         checkpoints = pending.checkpoints.records
         candidate = broker.authority_candidate(self.private/'authority-inputs',staged['files'],self.job,
@@ -2205,13 +2282,16 @@ class Session:
         need(candidate['status'] == 'PENDING-external-authority' and
              candidate['authority']['files'] == staged['files'] and
              candidate['file_count'] == staged['file_count'] == len(staged['files']), 'authority-failed')
+        authority_stage = 'candidate-persistence'
         candidate_raw = capture.encoded(candidate['authority'])
         candidate_path = self.private/'authority-candidate.json'
         capture.write_atomic(candidate_path,candidate_raw,deadline=self.work_end)
         self.tick()
+        authority_stage = 'provider-dispatch'
         with self.step('authority-failed'):
             _, authority_raw, authority_pin = returned_file(self.sources,'authority_provider',callbacks['authority_provider'],
                 (candidate_path,digest(candidate_raw),self.private/'authority-inputs'),deadline=self.work_end)
+            authority_stage = 'return-validation'
             authority_matches(candidate['authority'],capture.decode(authority_raw))
         self.tick()
         self.operation = 'acceptance-failed'

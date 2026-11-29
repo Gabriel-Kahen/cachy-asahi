@@ -370,7 +370,7 @@ class WiringModels(unittest.TestCase):
 class TerminalModels(unittest.TestCase):
     """Cross-receipt wiring using modeled gates; no cryptographic/native acceptance."""
     def run_case(self,*,mutate_issued=False,late_cancel=False,poison_capture=False,
-                 substitute_candidate=False,candidate_count=None,staged_count=None):
+                 substitute_candidate=False,candidate_count=None,staged_count=None,injected=None,authority=None):
         state=patch.object(adapter,'authority_state',return_value=None)
         state.start();self.addCleanup(state.stop)
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup)
@@ -397,8 +397,12 @@ class TerminalModels(unittest.TestCase):
                    'files':copy.deepcopy(files)}
         if substitute_candidate:
             candidate['files']['raw/substituted']=candidate['files'].pop('raw/modeled-0')
+        def at(phase, value=None):
+            if injected is not None and injected[0] == phase:raise injected[1]
+            return value
         def stage(captured,receipt,controller,destination,**kwargs):
             events.append('terminal-inputs')
+            at('broker-input-capture')
             external.write_bytes(adapter.encoded({'status':'FAIL','raw_text':'private'}))
             raw=kwargs['public_acceptance_path'].read_bytes()
             if poison_capture:raw=adapter.encoded({'status':'PASS','bound':'mutated'})
@@ -419,10 +423,10 @@ class TerminalModels(unittest.TestCase):
             self.assertEqual(public_prefix,'public')
             return {'files':dict.fromkeys((str(i) for i in range(128)),{}),'signed_objects':[{}]*15}
         broker=types.SimpleNamespace(capture_file_map=lambda *a,**kw:{},crypto_request=crypto_request,
-            attest_crypto=crypto,terminal_inputs=stage,authority_candidate=lambda *a,**kw:{
+            attest_crypto=crypto,terminal_inputs=stage,authority_candidate=lambda *a,**kw:at('broker-candidate',{
                 'status':'PENDING-external-authority',
                 'file_count':len(candidate['files']) if candidate_count is None else candidate_count,
-                'authority':copy.deepcopy(candidate)},
+                'authority':copy.deepcopy(candidate)}),
             seal_terminal=seal,restage=restage)
         pending=types.SimpleNamespace(checkpoints=types.SimpleNamespace(records=[]))
         def receiver(*args,**kwargs):return {'path':str(external),'sha256':adapter.digest(first)}
@@ -436,7 +440,7 @@ class TerminalModels(unittest.TestCase):
             if late_cancel:cancel[0]=True
             return {'path':str(issued),'sha256':adapter.digest(issued.read_bytes())}
         collector={'common':types.SimpleNamespace(mapped=lambda *a:events.append('exact-public-map'))}
-        callbacks={'public_receiver':receiver,'authority_provider':issuer}
+        callbacks={'public_receiver':receiver,'authority_provider':issuer if authority is None else authority}
         try:
             session.terminal_consumer(0,{'pending':pending},{'broker':broker,'capture':capture},collector,{},callbacks)
         except BaseException as error:return session,events,error,external
@@ -485,6 +489,72 @@ class TerminalModels(unittest.TestCase):
     def test_cancel_after_issuer_refuses_acceptance(self):
         session,events,error,_=self.run_case(late_cancel=True)
         self.assertIsInstance(error,KeyboardInterrupt);self.assertNotIn('independent-seal',events)
+
+    def authority_observation(self, session, error):
+        session.startup_phase, session.native_hook_entered = 'original-returned', True
+        session.startup_failed(error)
+        session.startup_failed(KeyboardInterrupt('late private detail'))
+        session.result.update(status='FAIL',error_code='authority-failed',cleanup='PASS')
+        value = session.startup_projection()
+        self.assertEqual(value['schema_version'],5)
+        self.assertNotIn('PRIVATE',adapter.encoded(value).decode())
+        self.assertLessEqual(len(adapter.encoded(value)),1024)
+        return value
+
+    def test_authority_broker_and_return_boundaries_preserve_the_first_failure(self):
+        for phase in ('broker-input-capture','broker-candidate'):
+            error = ValueError('PRIVATE input detail')
+            session,_,caught,_ = self.run_case(injected=(phase,error))
+            self.assertIs(caught,error)
+            value = self.authority_observation(session,caught)
+            self.assertEqual(value['kind'],'VALUE_ERROR')
+            self.assertEqual(value['authority'],{'phase':phase,'verified_child_refusal':False})
+        session,_,error,_ = self.run_case(mutate_issued=True)
+        self.assertEqual(str(error),'authority-failed')
+        value = self.authority_observation(session,error)
+        self.assertEqual(value['kind'],'SOURCE_REFUSAL')
+        self.assertEqual(value['authority'],{'phase':'return-validation','verified_child_refusal':False})
+        session.result['error_code'] = 'callback-refused'
+        self.assertNotIn('authority',session.startup_projection())
+
+    def test_authority_uses_the_bound_provider_frame_and_redacts_precondition_error(self):
+        path = PATH.with_name('repository_authority.py')
+        authority = types.ModuleType('model_root_callbacks')
+        authority.__file__ = str(path)
+        exec(compile(path.read_bytes(),str(path),'exec'),vars(authority))
+        instance = object.__new__(authority.RootCallbacks)
+        object.__setattr__(instance,'_failure',None)
+        error = ValueError('PRIVATE provider detail')
+        with patch.object(authority.RootCallbacks,'_live',side_effect=error):
+            session,_,caught,_ = self.run_case(authority=instance.authority_provider)
+        self.assertIs(caught,error)
+        self.assertEqual(instance._failure,'authority-refused')
+        value = self.authority_observation(session,caught)
+        self.assertEqual(value['authority'],{'phase':'provider-precondition','verified_child_refusal':False})
+
+    def test_verified_authority_child_refusal_requires_exact_owned_receipt(self):
+        path = ROOT/adapter.PREFIXES['runtime']/'supervisor.py'
+        runtime = types.ModuleType('authority_test_supervisor')
+        runtime.__file__ = str(path)
+        exec(compile(path.read_bytes(),str(path),'exec'),vars(runtime))
+        supervisor = object.__new__(runtime.RoleSupervisor)
+        supervisor.failed = True
+        receipt = {'pid':42,'role':'phase-accept','status':'FAIL','ownership_verified':True,'forced_kill':False,
+                   'natural_exit':{'code':os.CLD_EXITED,'status':1},
+                   'reaped':[{'pid':42,'status':256}],
+                   'cleanup':{'status':'PASS','group_absent':True,'reaped':True},
+                   'stdout':b'PRIVATE output'}
+        supervisor.receipts = [receipt]
+        context = {'runtime':{'supervisor':runtime},'supervisor':supervisor}
+        failure = runtime.Refused('role-natural-exit-required',receipt)
+        session = object.__new__(adapter.Session)
+        self.assertTrue(session.authority_child_refusal(failure,context))
+        for change in ({'ownership_verified':False},{'forced_kill':True},{'role':'collect-base'},
+                       {'cleanup':{'status':'FAIL'}},{'reaped':[]},{'natural_exit':{'code':os.CLD_EXITED,'status':0}}):
+            with self.subTest(change=change),patch.dict(receipt,**change):
+                self.assertFalse(session.authority_child_refusal(failure,context))
+        self.assertFalse(session.authority_child_refusal(runtime.Refused(failure.args[0],dict(receipt)),context))
+        self.assertFalse(session.authority_child_refusal(runtime.Cancelled(failure.args[0],receipt),context))
 
 
 class InterfaceFixtures(unittest.TestCase):
@@ -1595,13 +1665,13 @@ class OptionalDiagnosticPublicationCorrection(unittest.TestCase):
     def test_compound_interrupt_replacement_fault_old_red_new_green(self):
         from contextlib import ExitStack,nullcontext
         corrected_raw=PATH.read_text()
-        self.assertEqual(hashlib.sha256(corrected_raw.encode()).hexdigest(),'dc9346a194f479ecfa735695c2052c9922900f65f064647e33e1fee869a7e4a3')
+        self.assertEqual(hashlib.sha256(corrected_raw.encode()).hexdigest(),'06093735c2bacf29d11f714193bd0d16b622df8af8351fa25f58cb2d917b0821')
         # Counterfactual of this pinned Source: reverse only the optional publication branch.
         new_branch="                try:publish_status(self.output/'status',self.result,replace=True)\n                except BaseException:\n                    pass  # Optional re-publication cannot replace the first failure.\n"
         old_branch="                publish_status(self.output/'status',self.result,replace=True)\n"
         self.assertEqual(corrected_raw.count(new_branch),1)
         old_raw=corrected_raw.replace(new_branch,old_branch,1).encode()
-        self.assertEqual(hashlib.sha256(old_raw).hexdigest(),'ff3b211974bc16f8bc87dc3ec4b80f5af2163bc8bdd05d772f3ee4dd4ea5f00e')
+        self.assertEqual(hashlib.sha256(old_raw).hexdigest(),'12dc812769a2de249508124e0f56d69df80a0180a376396ba4899edfe66d64ca')
         old=types.ModuleType('frozen_optional_diagnostic_old');old.__file__=str(PATH)
         exec(compile(old_raw,str(PATH),'exec'),old.__dict__)
         for late_type in (OSError,KeyboardInterrupt,SystemExit):
