@@ -1802,7 +1802,7 @@
     },
     "scripts/ci/development/repository_handoff.py": {
       "mode": 420,
-      "sha256": "8bd7d948751449f28a530b5686478ae9dc127fb41b836f09f6d83b112dc10452"
+      "sha256": "460977aa52231e0389e5044056647544330bce052990f64f4ea4c1316fab8185"
     },
     "scripts/ci/development/test_base_stages.py": {
       "mode": 420,
@@ -1830,7 +1830,7 @@
     },
     "scripts/ci/development/test_repository_handoff.py": {
       "mode": 420,
-      "sha256": "cc5c022bb5ef2a98dd4797bc28aa761e0bad34e912ac34f234e9ff7542a657dd"
+      "sha256": "33204e67fe7b2c12aa7f406de253c085074156c984ae16286abcf7a4b6c097b4"
     },
     "scripts/ci/development/test_virtual_stage.py": {
       "mode": 420,
