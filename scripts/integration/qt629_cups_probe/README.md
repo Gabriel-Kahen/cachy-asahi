@@ -54,3 +54,24 @@ submission with this private fixture.
 | Selected archive and detached signature checks | `1c6409af5b8f728690d18d58f4a0a6035c2c9458662c31529c34424ad6359ecb` |
 | Actual-database prepare-only receipt | `841fb23476a21288b005b3e306c5cbae6a7be32aa952f6b2dc62bd517a097648` |
 | Static linker and selected symbol audit | `e06cb6c37e4536d2255923ba569dcd2b73bbdd768025390dc4e48d2fa57d3383` |
+
+## Minimal signed runtime fixture
+
+For the paused raw queue, stage only the pinned CUPS 2.4.20-2 scheduler,
+local admin helpers, MIME rules, and libpaper 2.2.8-1. Keep the original
+ALARM-signed archives and adjacent detached signatures together.
+
+```sh
+python3 -I -B fixture.py --archive-directory "$reviewed_media" \
+    --public-key "$alarm_key" --destination "$private_fixture"
+python3 -I -B run.py --guest-nonce "$guest_nonce" --checkpoint vendor \
+    --client "$build_dir/print-probe" --observer "$build_dir/observe" \
+    --fixture-dir "$private_fixture"
+```
+
+The supervisor checks the staged file bytes and links again before starting
+the scheduler. It uses the installed libcups and existing target libraries.
+The two signed AArch64 archives passed verification and exact staging.
+An isolated x86_64 runtime control with the same minimal file selection
+painted and retained the expected PDF job using Qt 6.11.2. The exact
+Asahi629 runtime remains open.

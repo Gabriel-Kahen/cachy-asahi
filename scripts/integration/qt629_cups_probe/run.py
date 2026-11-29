@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from runpy import run_path
 import re
 import shutil
 import signal
@@ -94,8 +95,8 @@ def binary(path):
     return dict(bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
 
 
-def call(argv, expected=(0,)):
-    result = subprocess.run(argv, env=ENV, stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
+def call(argv, expected=(0,), *, env=ENV):
+    result = subprocess.run(argv, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
     require(result.returncode in expected and max(len(result.stdout), len(result.stderr)) <= 8192,
             f"{Path(argv[0]).name} failed ({result.returncode}): {result.stderr[:512].decode(errors='replace')}")
     return result
@@ -162,9 +163,20 @@ def spool(job_id):
     return dict(bytes=len(body), sha256=hashlib.sha256(body).hexdigest(), format="PDF")
 
 
-def run(nonce, checkpoint, client, observer):
+def fixture_runtime(root):
+    require(root.is_absolute() and root.resolve(strict=True) == root and root.stat().st_uid == 0
+            and not root.stat().st_mode & 0o022 and re.fullmatch(r"/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+", str(root)),
+            "Expected the verified CUPS fixture in a protected root-owned directory")
+    package = run_path(str(Path(__file__).with_name("fixture.py")))
+    package["check_staged"](root)
+    extra = f"DataDir {root}/usr/share/cups\nServerBin {root}/usr/lib/cups\n"
+    return root / "usr/bin", ENV | {"LD_LIBRARY_PATH": str(root / "usr/lib")}, extra
+
+
+def run(nonce, checkpoint, client, observer, *, fixture=None):
     bins = {name: binary(path) for name, path in (("client", client), ("observer", observer))}
     title = f"qt629-{nonce}-{checkpoint}"
+    bin_dir, service_env, config_extra = fixture_runtime(fixture) if fixture is not None else (Path("/usr/bin"), ENV, "")
     FIXTURE.mkdir(mode=0o755)
     claim = FIXTURE.stat().st_ino
     try:
@@ -176,17 +188,17 @@ def run(nonce, checkpoint, client, observer):
         config = FIXTURE / "cupsd.conf"
         files = FIXTURE / "cups-files.conf"
         config.write_text(CONF)
-        files.write_text(FILES)
-        argv = ["/usr/bin/cupsd", "-c", str(config), "-s", str(files)]
-        call([*argv, "-t"])
+        files.write_text(FILES + config_extra)
+        argv = [str(bin_dir / "cupsd"), "-c", str(config), "-s", str(files)]
+        call([*argv, "-t"], env=service_env)
         with (FIXTURE / "scheduler.log").open("wb") as log:
-            process = subprocess.Popen([*argv, "-f"], env=ENV, stdin=subprocess.DEVNULL,
+            process = subprocess.Popen([*argv, "-f"], env=service_env, stdin=subprocess.DEVNULL,
                                        stdout=log, stderr=log, start_new_session=True)
             try:
                 endpoint = await_socket(process)
-                call(["/usr/bin/lpadmin", "-p", QUEUE, "-v", "file:/dev/null", "-m", "raw"])
-                call(["/usr/bin/cupsdisable", QUEUE])
-                call(["/usr/bin/cupsaccept", QUEUE])
+                call([str(bin_dir / "lpadmin"), "-p", QUEUE, "-v", "file:/dev/null", "-m", "raw"], env=service_env)
+                call([str(bin_dir / "cupsdisable"), QUEUE], env=service_env)
+                call([str(bin_dir / "cupsaccept"), QUEUE], env=service_env)
                 require(call([str(observer), title], expected=(0, 75)).returncode == 75,
                         "Private CUPS queue contains a preexisting job")
                 painted = call(["/usr/bin/setpriv", "--reuid=65534", "--regid=65534", "--clear-groups",
@@ -218,10 +230,11 @@ def main():
     parser.add_argument("--checkpoint", choices=CHECKPOINTS, required=True)
     parser.add_argument("--client", type=Path, required=True)
     parser.add_argument("--observer", type=Path, required=True)
+    parser.add_argument("--fixture-dir", type=Path, help="Use the private vendor fixture staged by fixture.py")
     args = parser.parse_args()
     try:
         check_guest(args.guest_nonce)
-        print(json.dumps(run(args.guest_nonce, args.checkpoint, args.client, args.observer), sort_keys=True))
+        print(json.dumps(run(args.guest_nonce, args.checkpoint, args.client, args.observer, fixture=args.fixture_dir), sort_keys=True))
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         parser.exit(1, f"Qt CUPS diagnostic refused: {error}\n")
 
