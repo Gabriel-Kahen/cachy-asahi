@@ -326,3 +326,16 @@ Independent stopped readback verified the empty result filesystem and
 confirmed QEMU, container and scope retirement. The run reached no Qt
 checkpoint. Its stopped receipt SHA-256 is
 `44d4f6e6a80e6c365911d67c3e2b9425550e1a23218c43f13f6da02fd93a585b`.
+
+The next 3,072 MiB run `f343e9cf829cc62c53b820f71e80c902` qualified
+after a 20-second quiet observation and passed the original guard.
+At the replacement checkpoint, the initial `hyprctl -j monitors` query
+hit its four-second limit after the private compositor sockets were
+verified. The session stopped before the portal frontend and picker.
+The actor peaked at 4,292,919,296 bytes with zero actor swap, limit and
+OOM events.
+
+Independent stopped readback verified natural QEMU shutdown, trust and
+process retirement, and vendor Qt 6.12.0-3 restoration. All 629 package
+rows and 362 protected paths matched. The stopped receipt SHA-256 is
+`cbfaa916fd27ee81b39465a345519019c6b35f52f4329089736fa43306d6b513`.
