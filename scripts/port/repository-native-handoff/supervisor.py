@@ -26,6 +26,10 @@ import types
 BASELINE_ROLES = {'collect-base', 'receive-base', 'consume-provenance'}
 ROLES = BASELINE_ROLES | {'bind-metadata', 'phase-accept', 'phase-restage', 'crypto-attest'}
 RESULT_LIMIT, TOTAL_LIMIT, STREAM_LIMIT = 16 * 1024**2, 64 * 1024**2, 16 * 1024**2
+LIVE_PROCESS_LIMIT = 128
+# Two crypto rechecks, the signed repository build, and seven client cases
+# create many short-lived children while staying within the same live limit.
+PHASE_RESTAGE_IDENTITY_LIMIT = 1024
 SIGNALS = {signal.SIGINT, signal.SIGTERM}
 
 
@@ -200,15 +204,28 @@ def no_existing_children():
     need(not raw.strip(),'role-preexisting-children')
 
 
-def extend_owned(owned, rows, foreign, *, bounded=True):
+def within_process_budget(owned, rows, role):
+    lifetime_limit = PHASE_RESTAGE_IDENTITY_LIMIT if role == 'phase-restage' else LIVE_PROCESS_LIMIT
+    return (len(owned) <= lifetime_limit and
+            sum(pid in rows and rows[pid]['start'] == start for pid, start in owned) <= LIVE_PROCESS_LIMIT)
+
+
+def extend_owned(owned, rows, foreign, *, role, bounded=True):
+    supervisor_pid = os.getpid()
     changed = True
     while changed:
         changed = False
         for pid, row in rows.items():
-            if pid in owned or (pid, row['start']) in foreign: continue
-            if row['ppid'] in owned or row['ppid'] == os.getpid():
-                owned[pid] = row['start'];changed = True
-    need(not bounded or len(owned) <= 128, 'role-descendant-bound')
+            identity = (pid, row['start'])
+            if identity in owned or identity in foreign:
+                continue
+            parent_pid = row['ppid']
+            parent = rows.get(parent_pid)
+            if parent_pid == supervisor_pid or parent is not None and (parent_pid, parent['start']) in owned:
+                owned.add(identity)
+                changed = True
+    if bounded:
+        need(within_process_budget(owned, rows, role), 'role-descendant-bound')
 
 
 def write(fd, raw):
@@ -340,9 +357,15 @@ class RoleSupervisor:
                    'ownership_verified':False,'forced_kill':False,'cleanup':{'status':'NOT RUN'}}
         self.receipts.append(receipt);self.active = True
         pipes, pid, registered, old_reaper, error = [],None,False,None,None
-        owned, foreign, buffers = {},set(),{}
+        owned, foreign, buffers = set(),set(),{}
         baseline, failure_frame = role in BASELINE_ROLES, None
         def cancel(number,_): pending.append(number)
+        def observe_cleanup(rows):
+            nonlocal error
+            extend_owned(owned, rows, foreign, role=role, bounded=False)
+            # Late discovery can invalidate a restage result without skipping retirement.
+            if role == 'phase-restage' and error is None and not within_process_budget(owned, rows, role):
+                error = Refused('role-descendant-bound')
         try:
             with handlers(cancel):
                 old_reaper = subreaper();subreaper(1)
@@ -362,7 +385,7 @@ class RoleSupervisor:
                     receipt['pid'] = pid
                     row = processes().get(pid)
                     need(row is not None,'role-leader-identity')
-                    owned[pid] = row['start']
+                    owned.add((pid, row['start']))
                 finally:
                     signal.pthread_sigmask(signal.SIG_SETMASK,mask)
                 for fd in (ready[1],barrier[0],result[1],stdout[1],stderr[1]):os.close(fd)
@@ -373,7 +396,7 @@ class RoleSupervisor:
                     while True:
                         if pending:raise Cancelled('role-cancelled')
                         check(work_deadline)
-                        extend_owned(owned,processes(),foreign)
+                        extend_owned(owned,processes(),foreign,role=role)
                         terminal = os.waitid(os.P_PID,pid,os.WEXITED|os.WNOHANG|os.WNOWAIT)
                         if terminal is not None:
                             receipt['natural_exit'] = {'code':terminal.si_code,'status':terminal.si_status}
@@ -423,8 +446,8 @@ class RoleSupervisor:
                                 os.killpg(pid,signal.SIGKILL);receipt['cleanup_group_kill_sent'] = True
                             except ProcessLookupError: pass
                         while True:
-                            rows = processes();extend_owned(owned,rows,foreign,bounded=False)
-                            alive = {number:start for number,start in owned.items()
+                            rows = processes();observe_cleanup(rows)
+                            alive = {number:start for number,start in owned
                                      if number in rows and rows[number]['start'] == start}
                             for number,start in alive.items():
                                 current = processes().get(number)
@@ -438,11 +461,12 @@ class RoleSupervisor:
                                 except ChildProcessError:continue
                                 if found:receipt.setdefault('reaped',[]).append({'pid':found,'status':status})
                             remaining = processes()
-                            if not any(number in remaining and remaining[number]['start'] == start for number,start in owned.items()):break
+                            observe_cleanup(remaining)
+                            if not any(number in remaining and remaining[number]['start'] == start for number,start in owned):break
                             need(time.monotonic() < cutoff,'role-cleanup-timeout')
                             time.sleep(0.01)
                         receipt['forced_kill'] = 'natural_exit' not in receipt
-                        receipt['owned_processes'] = [{'pid':number,'start':start} for number,start in sorted(owned.items())]
+                        receipt['owned_processes'] = [{'pid':number,'start':start} for number,start in sorted(owned)]
                         if registered:
                             try:os.killpg(pid,0)
                             except ProcessLookupError:pass

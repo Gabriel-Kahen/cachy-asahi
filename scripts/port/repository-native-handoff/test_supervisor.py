@@ -18,6 +18,51 @@ spec = importlib.util.spec_from_file_location('owned_handoff_supervisor',Path(__
 supervisor = importlib.util.module_from_spec(spec);spec.loader.exec_module(supervisor)
 
 
+class ProcessBudgetTests(unittest.TestCase):
+    def setUp(self):
+        self.leader = os.getpid() + 100
+        self.owned = {(self.leader, 1)}
+
+    def observe(self, children, role):
+        rows = {self.leader: {'ppid': os.getpid(), 'start': 1}, **children}
+        supervisor.extend_owned(self.owned, rows, set(), role=role)
+
+    def observe_sequential(self, count, role):
+        for offset in range(1, count + 1):
+            self.observe({self.leader + offset: {'ppid': self.leader, 'start': offset + 1}}, role)
+
+    def test_phase_restage_accepts_sequential_reaped_identities_beyond_128(self):
+        self.observe_sequential(256, 'phase-restage')
+        self.assertEqual(len(self.owned), 257)
+
+    def test_phase_restage_refuses_beyond_finite_lifetime_budget(self):
+        limit = supervisor.PHASE_RESTAGE_IDENTITY_LIMIT
+        with self.assertRaisesRegex(supervisor.Refused, '^role-descendant-bound$'):
+            self.observe_sequential(limit, 'phase-restage')
+        self.assertEqual(len(self.owned), limit + 1)
+
+    def test_phase_restage_refuses_more_than_128_live_processes(self):
+        children = {self.leader + offset: {'ppid': self.leader, 'start': 2}
+                    for offset in range(1, 128)}
+        self.observe(children, 'phase-restage')
+        children[self.leader + 128] = {'ppid': self.leader, 'start': 3}
+        with self.assertRaisesRegex(supervisor.Refused, '^role-descendant-bound$'):
+            self.observe(children, 'phase-restage')
+
+    def test_other_role_still_refuses_more_than_128_lifetime_identities(self):
+        with self.assertRaisesRegex(supervisor.Refused, '^role-descendant-bound$'):
+            self.observe_sequential(128, 'bind-metadata')
+        self.assertEqual(len(self.owned), 129)
+
+    def test_reused_pid_counts_as_a_new_identity_only_with_current_ownership(self):
+        child = self.leader + 1
+        self.observe({child: {'ppid': self.leader, 'start': 2}}, 'phase-restage')
+        self.observe({child: {'ppid': self.leader, 'start': 3}}, 'phase-restage')
+        self.observe({child: {'ppid': 0, 'start': 4},
+                      child + 1: {'ppid': child, 'start': 5}}, 'phase-restage')
+        self.assertEqual(self.owned, {(self.leader, 1), (child, 2), (child, 3)})
+
+
 class SupervisorTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='local-role-supervisor-');self.addCleanup(self.temp.cleanup)
@@ -43,6 +88,45 @@ class SupervisorTests(unittest.TestCase):
         self.assertFalse(receipt['forced_kill']);self.assertTrue(receipt['ownership_verified'])
         self.assertEqual(receipt['cleanup']['status'],'PASS')
         self.assertEqual(receipt['status'],'PASS')
+
+    def test_late_restage_budget_refuses_but_preserves_first_error_and_cleanup(self):
+        actual_scan, actual_killpg = supervisor.processes, os.killpg
+        for role, body, refusal in (
+                ('phase-restage', 'return {}', 'role-descendant-bound'),
+                ('phase-restage', 'raise ValueError("first failure")', 'role-natural-exit-required'),
+                ('bind-metadata', 'return {}', None)):
+            with self.subTest(role=role, refusal=refusal):
+                actor, callback = self.setup_role(body, role=role)
+                cleanup_started, observed = False, False
+                # These synthetic rows only appear during the first cleanup scan.
+                late = {10_000_000 + offset: {'ppid': os.getpid(), 'start': 1} for offset in range(129)}
+
+                def killpg(pid, number):
+                    nonlocal cleanup_started
+                    if number == signal.SIGKILL:
+                        cleanup_started = True
+                    return actual_killpg(pid, number)
+
+                def scan():
+                    nonlocal observed
+                    rows = actual_scan()
+                    if cleanup_started and not observed:
+                        rows.update(late)
+                        observed = True
+                    return rows
+
+                with mock.patch.object(os, 'killpg', side_effect=killpg), \
+                     mock.patch.object(supervisor, 'processes', side_effect=scan):
+                    if refusal:
+                        with self.assertRaisesRegex(supervisor.Refused, '^' + refusal + '$'):
+                            actor(role, callback, deadline=time.monotonic() + 2)
+                    else:
+                        self.assertEqual(actor(role, callback, deadline=time.monotonic() + 2), {})
+                receipt = actor.receipts[-1]
+                self.assertTrue(observed)
+                self.assertEqual(receipt['status'], 'FAIL' if refusal else 'PASS')
+                self.assertEqual(receipt['cleanup'], {'status':'PASS', 'group_absent':True, 'reaped':True})
+                self.assertTrue(late.keys() <= {entry['pid'] for entry in receipt['owned_processes']})
 
     def test_local_sets_id_grandchild_socket_removed_after_leader_pass(self):
         record = self.root/'child-pid';socket_path = self.root/'local.sock'

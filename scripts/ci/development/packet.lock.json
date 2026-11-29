@@ -1172,7 +1172,7 @@
     "scripts/port/repository-client-native/source-map.json": "a80bf55bf3b33ac77820ecfa2976cd9fe0cb52fd1e346e8bd60e16bb82219341",
     "scripts/port/repository-client-phase-stage/dependencies.py": "8eb8d18900366149abb56d50a652f21f05cfc791dc7a1c0af5e34a79a8461f75",
     "scripts/port/repository-client-phase-stage/source-map.json": "06140990facecc71879bdd6f01bf9486f75cf49a6325823c21ad81d37a5cdfd0",
-    "scripts/port/repository-native-handoff/source-map.json": "1b6749b95f5287905f820a43e7bcb21fcb0c125ca3a6135e406c049e00967b6c",
+    "scripts/port/repository-native-handoff/source-map.json": "5e85292f6558cdc8fa816294fd598f9497c468e900df44ffd65e89b5d9b268d5",
     "scripts/virtual/tooling-audit.json": "d3289a52f3269ba44f1437b69a112dcbd2086ee16ebe8d44658e65e7fb8e2095",
     "scripts/virtual/tooling.lock.json": "c18afc5bde9868594d41bd576a956960a7b01b190d148ba03ca4c41d4394e1b0"
   },
@@ -2134,11 +2134,11 @@
     },
     "scripts/port/repository-native-handoff/source-map.json": {
       "mode": 420,
-      "sha256": "1b6749b95f5287905f820a43e7bcb21fcb0c125ca3a6135e406c049e00967b6c"
+      "sha256": "5e85292f6558cdc8fa816294fd598f9497c468e900df44ffd65e89b5d9b268d5"
     },
     "scripts/port/repository-native-handoff/supervisor.py": {
       "mode": 420,
-      "sha256": "ed1aea409f94cfe70f96f8dcd11e9fd77a770f84bea92d4562c7da4918038581"
+      "sha256": "fe5ed5d1f8a738878b30dfae9174d6498fab7ac6f2291daad8708327bafc8c5f"
     },
     "scripts/port/repository-native-handoff/transport.py": {
       "mode": 420,
