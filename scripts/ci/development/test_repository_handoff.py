@@ -407,8 +407,10 @@ class TerminalModels(unittest.TestCase):
             events.append('independent-restage');destination=Path(args[11]);destination.mkdir(mode=0o700)
             value={'status':'PASS','cleanup':{'status':'PASS'},'public_files':{}}
             (destination/'result.json').write_bytes(adapter.encoded(value));return value
-        broker=types.SimpleNamespace(capture_file_map=lambda *a,**kw:{},crypto_request=lambda *a,**kw:{
-            'files':dict.fromkeys((str(i) for i in range(128)),{}),'signed_objects':[{}]*15},
+        def crypto_request(*args, public_prefix, **kwargs):
+            self.assertEqual(public_prefix,'public')
+            return {'files':dict.fromkeys((str(i) for i in range(128)),{}),'signed_objects':[{}]*15}
+        broker=types.SimpleNamespace(capture_file_map=lambda *a,**kw:{},crypto_request=crypto_request,
             attest_crypto=crypto,terminal_inputs=stage,authority_candidate=lambda *a,**kw:{
                 'status':'PENDING-external-authority','file_count':794,'authority':copy.deepcopy(candidate)},
             seal_terminal=seal,restage=restage)

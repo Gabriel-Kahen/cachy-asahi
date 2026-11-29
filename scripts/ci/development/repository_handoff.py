@@ -2176,7 +2176,7 @@ class Session:
         files = broker.capture_file_map(self.private/'pending',self.pending_capture,
                                        deadline=self.work_end,cancelled=self.cancelled)
         request = broker.crypto_request(self.private/'pending',files,'raw/result.json',self.job,
-            public_prefix='public/',deadline=self.work_end,cancelled=self.cancelled)
+            public_prefix='public',deadline=self.work_end,cancelled=self.cancelled)
         request_raw = capture.encoded(request)
         need(len(request['files']) == 128 and len(request['signed_objects']) == 15, 'crypto-failed')
         crypto_out = self.private/'crypto-output'
