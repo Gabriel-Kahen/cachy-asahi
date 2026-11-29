@@ -217,6 +217,20 @@ def run():
         self.assertIsNone(full["authority"])
         self.assertEqual(full["execution"], "NOT RUN")
         self.assertEqual(P.argv(base, full_choice, A.C)[25], P.argv(base, choice, A.C)[25] + " " + A.C["REQUEST"])
+        self.assertNotIn("resource_profile", full_choice)
+        low = A.sealed_packet(packet, lambda *_args: base, Path("/out/qt629"), full_request=True, low_memory=True)
+        self.assertEqual(low, full | {"screencast": full_choice | {"resource_profile": "3072-mib-scratch-cache-none"}})
+        low_choice = P.profile(low, A.C)
+        low_argv = P.argv(base, low_choice, A.C)
+        memory = low_argv.index("-m") + 1
+        self.assertEqual(low_argv[memory:memory + 2], ["3072", "-nodefaults"])
+        self.assertEqual(low_argv[41], base[41] + ",cache=none")
+        for bad in (choice | {"resource_profile": P.LOW_MEMORY_PROFILE}, full_choice | {"resource_profile": None},
+                    full_choice | {"resource_profile": "4096-mib-scratch-cache-none"}):
+            with self.assertRaisesRegex(ValueError, "resource profile"):
+                P.profile(full | {"screencast": bad}, A.C)
+        with self.assertRaisesRegex(ValueError, "requires a full ScreenCast request"):
+            A.sealed_packet(packet, lambda *_args: base, Path("/out/qt629"), low_memory=True)
         with self.assertRaises(ValueError):
             A.sealed_packet(packet | {"authority": "issued"}, lambda *_args: base, Path("/out/qt629"))
         with self.assertRaises(ValueError):
@@ -250,6 +264,19 @@ def run():
         full_result = P.stopped(codec, Path("/modeled"), NONCE, full,
                                 inner | {"serial": P.pin(full_uart)}, argv, exported)
         self.assertEqual(full_result["status"], "PASS_SCREENCAST_FRAME_SESSION_CLOSED")
+        base = M.legacy_argv()
+        full_choice = {"kind": P.FULL_PROFILE, "nonce": NONCE, "base_argv_sha256": A.C["argv_digest"](base)}
+        low_choice = full_choice | {"resource_profile": P.LOW_MEMORY_PROFILE}
+        low_argv = P.argv(base, low_choice, A.C)
+        low_qemu = P.wire(json.loads(qemu) | {"argv": low_argv})
+        artifacts["qemu.json"] = low_qemu
+        low_inner = inner | {"serial": P.pin(full_uart), "qemu": P.pin(low_qemu)}
+        low = full | {"screencast": low_choice}
+        self.assertEqual(P.stopped(codec, Path("/modeled"), NONCE, low, low_inner, low_argv, exported)["receipt"],
+                         full_result["receipt"])
+        with self.assertRaisesRegex(ValueError, "argv"):
+            P.stopped(codec, Path("/modeled"), NONCE, low, low_inner, P.argv(base, full_choice, A.C), exported)
+        artifacts["qemu.json"] = qemu
         artifacts["qemu.stdout"] = uart
         with self.assertRaises(ValueError):
             P.stopped(codec, Path("/modeled"), NONCE, packet, inner, ["other command"], exported)

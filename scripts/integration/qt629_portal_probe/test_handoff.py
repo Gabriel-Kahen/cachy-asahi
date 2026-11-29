@@ -134,6 +134,28 @@ class HandoffTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "request"):
             C.derive(foreign_base, **(profile | {"base_sha256": C.argv_digest(foreign_base)}), full_request=True)
 
+    def test_low_memory_changes_only_original_ram_and_scratch_options(self):
+        base = legacy_argv()
+        profile = dict(kind=C.KIND, nonce=NONCE, width=1280, height=800, actor_image=C.ACTOR_IMAGE,
+                       base_sha256=C.argv_digest(base), pins=C.PINS)
+        full = C.derive(base, **profile, full_request=True)
+        selected = C.derive(base, **profile, full_request=True, low_memory=True)
+        expected = full.copy()
+        memory = expected.index("-m") + 1
+        self.assertEqual(expected[memory:memory + 2], ["4096", "-nodefaults"])
+        expected[memory] = "3072"
+        expected[41] += ",cache=none"
+        self.assertEqual(selected, expected)
+        self.assertEqual(base, legacy_argv())
+        for request, low_memory in ((False, True), (True, "3072")):
+            with self.assertRaisesRegex(ValueError, "requires a full ScreenCast request"):
+                C.derive(base, **profile, full_request=request, low_memory=low_memory)
+        with self.assertRaisesRegex(ValueError, "Base QEMU disk operands differ"):
+            changed = base.copy()
+            changed[45] += ",cache=none"
+            C.derive(changed, **(profile | {"base_sha256": C.argv_digest(changed)}),
+                     full_request=True, low_memory=True)
+
     def test_full_request_shm_is_fresh_private_tmpfs_child_and_retires(self):
         with TemporaryDirectory() as temporary:
             target = Path(temporary)

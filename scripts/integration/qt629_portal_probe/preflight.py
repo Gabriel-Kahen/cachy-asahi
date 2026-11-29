@@ -31,6 +31,7 @@ SDK = {
 TARGET = Path("/trial-scratch")
 PROFILE = "QT629_R132_SCREENCAST_GBM_SEAT_ONLY_V1"
 FULL_PROFILE = "QT629_R132_SCREENCAST_FULL_REQUEST_V1"
+LOW_MEMORY_PROFILE = "3072-mib-scratch-cache-none"
 CHECKPOINT = "replacement"
 PROVIDER = "cachy-asahi-qt612-gui-server-source-reference"
 QT = "6.12.0-4"
@@ -222,14 +223,22 @@ def from_uart(raw, nonce, source, *, kind=PROFILE):
     return validate(row, nonce, source, kind=kind)
 
 
+def low_memory(choice):
+    selected = "resource_profile" in choice
+    need(not selected or choice["kind"] == FULL_PROFILE and choice["resource_profile"] == LOW_MEMORY_PROFILE,
+         "Exact full ScreenCast resource profile required")
+    return selected
+
+
 def profile(packet, capsule):
     choice = packet["screencast"]
     size, digest = capsule["PINS"]["device_help"]
-    need(choice.keys() == {"kind", "nonce", "base_argv_sha256", "device_help"}
+    need(choice.keys() - {"resource_profile"} == {"kind", "nonce", "base_argv_sha256", "device_help"}
          and choice["kind"] in PREFIXES and choice["nonce"] == packet["nonce"]
          and HEX.fullmatch(choice["base_argv_sha256"]) and choice["device_help"] == {"bytes": size, "sha256": digest}
          and packet["parity_profile"]["project_version"] == QT and SOURCES <= packet["qt_source"].keys(),
          "Exact unissued ScreenCast profile and source closure required")
+    low_memory(choice)
     return choice
 
 
@@ -238,7 +247,7 @@ def argv(base, choice, capsule):
     return capsule["derive"](base, kind=capsule["KIND"], nonce=choice["nonce"], width=capsule["MODE"][0],
                              height=capsule["MODE"][1], base_sha256=choice["base_argv_sha256"],
                              actor_image=capsule["ACTOR_IMAGE"], pins=capsule["PINS"],
-                             full_request=choice["kind"] == FULL_PROFILE)
+                             full_request=choice["kind"] == FULL_PROFILE, low_memory=low_memory(choice))
 
 
 def stopped(C, out, nonce, packet, inner, expected_argv, exported):

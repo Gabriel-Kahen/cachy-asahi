@@ -208,6 +208,16 @@ SHM capture path opens its frame buffers with POSIX `shm_open`. The directory
 must be empty when retired with the launched services and the private seat.
 [Hyprland 1.4.1 shared-memory allocation](https://github.com/hyprwm/xdg-desktop-portal-hyprland/blob/v1.4.1/src/shared/ScreencopyShared.cpp)
 
+For the guarded low-memory trial, add `--low-memory` to `seal` with
+`--full-request`. The hashed preparation selects 3072 MiB of guest RAM
+and `cache=none` on the private writable raw scratch image. QEMU requests
+direct I/O and continues to honor flushes. The host filesystem can still
+buffer some direct requests. Require fresh cold and warm preboot denials of
+the exact derived argv before issuance. The same argv is required for
+stopped readback and the original host pressure limits still apply.
+[QEMU drive options](https://www.qemu.org/docs/master/system/invocation.html)
+· [Btrfs I/O compatibility](https://btrfs.readthedocs.io/en/stable/btrfs-man5.html#compatibility)
+
 Require the one full-profile UART frame before the nonce-bound guest PASS.
 The stopped `screencast` section binds it to the reaped QEMU argv, result disk,
 Qt parity receipt and stopped observation. The receipt checks the four

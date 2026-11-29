@@ -126,8 +126,10 @@ def render(source, device_help, output):
             "files": {leaf: P["pin"](raw) for leaf, raw in patches.items()}}
 
 
-def sealed_packet(packet, legacy_qemu, actor_out, *, full_request=False):
+def sealed_packet(packet, legacy_qemu, actor_out, *, full_request=False, low_memory=False):
     need(type(full_request) is bool, "Expected an explicit ScreenCast selection")
+    need(type(low_memory) is bool and (not low_memory or full_request),
+         "The low-memory selection requires a full ScreenCast request")
     need(packet["kind"] == "QT629_CONTROLLER_PREPARATION_UNISSUED_V1" and packet["authority"] is None
          and packet["preparation"] == "GUEST_FRAGMENT_STAGED" and packet["pending"] == []
          and packet["execution"] == "NOT RUN" and "screencast" not in packet
@@ -140,13 +142,15 @@ def sealed_packet(packet, legacy_qemu, actor_out, *, full_request=False):
     kind = P["FULL_PROFILE"] if full_request else P["PROFILE"]
     choice = {"kind": kind, "nonce": nonce, "base_argv_sha256": C["argv_digest"](base),
               "device_help": {"bytes": size, "sha256": digest}}
+    if low_memory:
+        choice["resource_profile"] = P["LOW_MEMORY_PROFILE"]
     new = packet | {"screencast": choice}
     P["profile"](new, C)
     P["argv"](base, choice, C)
     return new
 
 
-def seal(source, preparation, digest, *, full_request=False):
+def seal(source, preparation, digest, *, full_request=False, low_memory=False):
     owner = run_path(str(source / QT / "controller.py"))
     raw = read(preparation, digest)
     packet = owner["C"].json_body(raw, canonical=True)
@@ -155,7 +159,8 @@ def seal(source, preparation, digest, *, full_request=False):
     need(len(read(source / P["HELP"], help_digest, size)) == size, "Exact shadow actor help bytes required")
     retained = Path(packet["originals"]["owned_terminal"]["path"]).parent
     legacy, _, _ = owner["retained_controller"](retained)
-    selected = sealed_packet(packet, legacy["C"].qemu_argv, Path("/out/qt629"), full_request=full_request)
+    selected = sealed_packet(packet, legacy["C"].qemu_argv, Path("/out/qt629"),
+                             full_request=full_request, low_memory=low_memory)
     name = "screencast-full-request" if full_request else "screencast-preflight"
     path = preparation.with_name(name + ".UNISSUED.json")
     result = owner["put"](path, owner["C"].wire(selected))
@@ -174,10 +179,12 @@ def main():
     s.add_argument("--preparation", required=True, type=Path)
     s.add_argument("--preparation-sha256", required=True)
     s.add_argument("--full-request", action="store_true", help="Select the full private portal lifecycle")
+    s.add_argument("--low-memory", action="store_true", help="Select 3072 MiB and scratch-only direct I/O")
     args = parser.parse_args()
     try:
         receipt = (render(args.source, args.device_help, args.output) if args.command == "render"
-                   else seal(args.source, args.preparation, args.preparation_sha256, full_request=args.full_request))
+                   else seal(args.source, args.preparation, args.preparation_sha256,
+                             full_request=args.full_request, low_memory=args.low_memory))
     except (OSError, TypeError, KeyError, ValueError) as error:
         parser.exit(1, f"ScreenCast preparation refused: {error}\n")
     print(json.dumps(receipt, sort_keys=True))

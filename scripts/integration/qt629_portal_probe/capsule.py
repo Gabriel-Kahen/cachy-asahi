@@ -22,6 +22,7 @@ PINS = {
 }
 DEVICES = ("virtio-gpu-device", "virtio-keyboard-device")
 MODE = (1280, 800)
+LOW_MEMORY_MIB = "3072"
 BASE = [QEMU, "-machine", "virt", "-accel", "tcg,thread=multi", "-rtc", "base=utc,clock=host",
         "-cpu", "max", "-smp", "4", "-m", "4096", "-nodefaults", "-no-user-config", "-display", "none",
         "-monitor", "none", "-nic", "none", "-no-reboot"]
@@ -66,9 +67,11 @@ def boot_binding(cmdline, nonce, width, height, *, selected, full_request=False)
          "ScreenCast request mode differs from the selected boot")
 
 
-def derive(base, *, kind, nonce, width, height, base_sha256, actor_image, pins, full_request=False):
+def derive(base, *, kind, nonce, width, height, base_sha256, actor_image, pins, full_request=False, low_memory=False):
     """Apply the same pure derivation in launch and stopped readback."""
     need(kind == KIND and actor_image == ACTOR_IMAGE and pins == PINS, "Exact R132 MMIO actor selection required")
+    need(type(low_memory) is bool and (not low_memory or full_request is True),
+         "The low-memory selection requires a full ScreenCast request")
     resolution = mode_marker(width, height)
     need(type(base) is list and len(base) == 48 and all(type(item) is str and item for item in base)
          and argv_digest(base) == base_sha256 and base[:len(BASE)] == BASE, "Sealed base QEMU argv differs")
@@ -93,6 +96,9 @@ def derive(base, *, kind, nonce, width, height, base_sha256, actor_image, pins, 
     argv[25] += " " + " ".join((*MARKERS, resolution))
     if full_request:
         argv[25] += " " + REQUEST
+    if low_memory:
+        argv[BASE.index("-m") + 1] = LOW_MEMORY_MIB
+        argv[41] += ",cache=none"
     return argv + ["-global", "virtio-mmio.force-legacy=false",
                    "-device", DEVICES[0], "-device", DEVICES[1]]
 
