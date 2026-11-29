@@ -183,3 +183,22 @@ result disk and independently checked Qt parity receipt. The resulting
 `screencast_preflight` records DRM/GBM and seat coverage. The full portal
 request, picker selection, PipeWire frame and physical M2 remain **NOT RUN**
 for this profile.
+
+## November 28 stopped rehearsal
+
+The exact R132 guest for nonce `62754757660548833ca28132b9c2044a` booted
+with 16 KiB pages, the virtio GPU and the virtio keyboard. The preflight
+held at the replacement checkpoint because it required the Weston
+directory to be the only entry in the guest's `/run`. The signed base
+transaction had already run the systemd tmpfiles hook. The exact names of
+the other entries were unavailable in the stopped evidence.
+
+The guest restored vendor Qt 6.12.0-3 and passed the restoration runtime
+probes before natural shutdown. Independent stopped readback recovered the
+transaction journal from the sealed 64 MiB result disk, verified the
+629-package closure and 362 protected paths, and confirmed retirement.
+Its receipt SHA-256 is
+`9a3b18929e8f54e4a2fc650b4847a7539e4a90c77329010b0ec6518e4868ae61`.
+The embedded preflight now binds only the existing Weston directory and
+socket and requires a fresh private seatd socket. The amended test covers
+an existing tmpfiles entry and refuses a pre-existing seatd endpoint.
