@@ -294,3 +294,12 @@ The retained error omits the helper identity. The next source revision
 records the exact helper step, outcome and configured time limit while
 keeping command arguments, private addresses and captured output out of
 the diagnostic. Full picker and PipeWire frame acceptance remain open.
+
+The step-tagged retry `ca380084b3be1c256f42afb0495996b8` passed its two
+preboot denials, then stopped at the host memory-pressure guard after
+mounting the disposable target. The last two recorded full-pressure
+samples were 3.05%. The actor recorded zero swap, limit and OOM events.
+Independent stopped readback verified the empty result filesystem and
+the absence of the exact QEMU, container and scope. This run produced
+no helper-stage observation. Its stopped receipt SHA-256 is
+`63e641c2de39bf8be8e32c4fcf2fc33e301eb7f23263162a5d217c89badacbf0`.

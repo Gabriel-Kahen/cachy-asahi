@@ -98,7 +98,11 @@ restored vendor Qt after a compositor shutdown hold. The November 29
 retry reached the replacement probe and reported a helper timeout.
 Independent stopped readback verified clean retirement, vendor restoration,
 and the original package inventory and protected state. The retry did not
-produce a full picker and PipeWire frame receipt.
+produce a full picker and PipeWire frame receipt. Later attempts with the
+mapped-title XWayland and step-labeled ScreenCast fixes stopped on host
+memory pressure before reaching Qt. Separate isolated x86_64 controls
+verified mapped-title EGL and GLX with both normal and delayed
+acknowledgments.
 [GTK/GLib evidence](workstreams/supported-composition-maintenance.md)
 · [Qt desktop evidence](../scripts/integration/qt629_desktop_trial/README.md#november-28-installed-checkpoints)
 · [ScreenCast evidence](../scripts/integration/qt629_portal_probe/README.md#november-29-full-screencast-rehearsal)

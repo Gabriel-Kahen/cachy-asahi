@@ -103,3 +103,20 @@ journal, reproduced the desktop report and matched the 629 restored
 package rows and 362 protected paths. The original outer HOLD is
 retained. Recovery receipt SHA-256
 `2feeb8e2f7956e8c9485c184e86f0093db4175fb846e210853cfb9e126debd30`.
+
+The mapped-title successor `aebd652a9b0217ee2de14b91a4dcf0a3` included
+and validated the frozen reader. Both preboot denials passed. The host
+memory-pressure guard stopped the guest after it mounted the disposable
+target, before any desktop checkpoint. Two independent scans verified
+scope, container and QEMU retirement. The guarded hold readback SHA-256 is
+`956e749a35965f203fe21ed4963c77e0a845900285050d4574fe3c98031ddf0c`.
+
+Two private x86_64 controls subsequently exercised the mapped-title
+producer under Qt 6.11.2. Both forced EGL and automatic GLX passed with
+normal acknowledgment and with acknowledgment delayed by 0.7 seconds.
+Independent replay verified all four post-map title and callback traces.
+Both container runs exited zero and restored their private X11 namespaces.
+The combined native readback SHA-256 is
+`6c5247686058e5bfa2b26c3d1b83e720ce87ea30f4c69af65b133d58bd0d2e22`.
+The mapped-title checks across all three AArch64 16 KiB checkpoints remain
+open.
