@@ -64,3 +64,12 @@ native conductor passed EGL, GLX, CUPS and AT-SPI with the new lookup.
 | Stopped provider receipt | `7f28843e344bd7b6c815070856aaa7836a9c84d6fb1c0c037f66f9618639e2fa` |
 | Independent desktop readback | `c56152f918f8f6045f9cfb5063a26e5deba9c66ef25f4bcf68978370233adf7a` |
 | UART | `2dd7ad80830d8af59bd09d918ed0bc8ed0f8d0cb72bf05e9c39558b17ab33a61` |
+
+Replay `f3cf8a7f666d7d90b16c6496b4bb4e16` used the corrected process
+witness. The provider round trip, CUPS and AT-SPI again passed. XWayland
+matched the private child, Qt frame and Weston surface at all three
+checkpoints. Each check held because the compositor frame callback could
+not be independently verified. Both scopes retired cleanly. The desktop
+readback SHA-256 is `cc904f268476b62df7b778651b8876f7e835995ee5dae6f1ea61cf463dc900e6`.
+The stopped provider readback SHA-256 is
+`f99d5a5ea2c75de271ff52272a24d6e536c8d2e24972383cbdbae12a1c24ac6a`.

@@ -90,8 +90,10 @@ only the Fish package and exercised staging, comparison and withdrawal.
   verified AT-SPI focus and actual CUPS printing under the vendor,
   replacement and restored providers. XWayland reached process discovery
   at all three checkpoints and held because R132 omits the procfs
-  task-children file. The corrected process witness passed EGL and GLX
-  in a private native control. The exact guest rerun remains open.
+  task-children file. The corrected witness passed EGL and GLX in a
+  private native control. The exact 16 KiB rerun matched the Qt window
+  to its Weston surface at all three checkpoints and held on the
+  compositor frame callback. CUPS and AT-SPI passed again.
   [Full-build record](../scripts/integration/qt612_full_16k_preflight/README.md)
   · [Package evidence](../scripts/integration/qt612_full_16k_preflight/PACKAGING.md)
   · [Installed lifecycle](../scripts/integration/qt612_installed_16k_preflight/README.md#corrected-installed-trial-november-26-2026)
