@@ -1203,6 +1203,11 @@ class PhaseSchemaTests(unittest.TestCase):
             commands.append({'argv':['/usr/bin/python3','-I','client.py','verify'],'exit_code':0 if expected==0 else 1,
                 'expected':expected,'stdout':f'logs/{number:03d}.stdout','stdout_sha256':self.sha(b''),
                 'stderr':f'logs/{number:03d}.stderr','stderr_sha256':self.sha(b'')})
+        public_key = b'\x99\xff\x00PUBLIC KEY FIXTURE'
+        self.files.update({'public-key.gpg':public_key,'logs/003.stdout':public_key,'logs/003.stderr':b''})
+        commands.append({'argv':['/usr/bin/gpg','--batch','--no-options','--export',fp],'exit_code':0,'expected':0,
+            'stdout':'logs/003.stdout','stdout_sha256':self.sha(public_key),
+            'stderr':'logs/003.stderr','stderr_sha256':self.sha(b'')})
         self.public.update({name:{'sha256':self.sha(raw),'bytes':len(raw)} for name,raw in self.files.items()})
         self.value={'schema_version':2,'purpose':'phase-aware-separate-test-restage','status':'PASS','development_only':True,
             'selected_for_release':False,'original_B_continuity':False,**{name:'NOT RUN' for name in
@@ -1254,6 +1259,28 @@ class PhaseSchemaTests(unittest.TestCase):
 
         self.assertIs(controller.phase_modules(sources, graph), self.modules)
         self.assertEqual({name:sys.modules.get(name) for name in registrations}, registrations)
+
+    def test_binary_public_key_requires_one_exact_export_and_stays_in_its_stdout(self):
+        key = self.files['public-key.gpg']
+        with self.assertRaises(UnicodeDecodeError):
+            key.decode('utf-8')
+        deadline = time.monotonic() + 30
+        controller.phase_public_privacy(self.files,self.value,self.a,deadline)
+
+        for kind in ('key mismatch','foreign signer','foreign tool','rebound stdout','duplicate export'):
+            files,value = self.files.copy(),self.copy(self.value)
+            export = value['commands'][-1]
+            if kind == 'key mismatch':files['public-key.gpg'] += b' drift'
+            elif kind == 'foreign signer':export['argv'][-1] = 'B'*40
+            elif kind == 'foreign tool':export['argv'][0] = '/usr/bin/python3'
+            elif kind == 'rebound stdout':export['stdout'] = value['commands'][1]['stdout']
+            else:value['commands'].append(export.copy())
+            with self.subTest(kind=kind),self.assertRaisesRegex(ValueError,'phase-public-key-export-refused'):
+                controller.phase_public_privacy(files,value,self.a,deadline)
+
+        for log in (self.value['commands'][1]['stdout'],self.value['commands'][-1]['stderr']):
+            with self.subTest(log=log),self.assertRaises(UnicodeDecodeError):
+                controller.phase_public_privacy({**self.files,log:key},self.value,self.a,deadline)
 
     def test_wrong_passphrase_action_value_location_or_executable_refuse(self):
         for kind in ('nonempty','missing','option-equals','file-option','wrong-action','false','wrong-tool','extra-key','alias'):
@@ -1433,13 +1460,22 @@ class PhaseSchemaTests(unittest.TestCase):
                 descriptor['public_files'][name]={'sha256':self.sha(raw),'bytes':len(raw)}
                 if name=='result.json':descriptor.update(receipt_sha256=self.sha(raw),receipt_bytes=len(raw))
                 else:
-                    value=self.copy(self.value);value['public_files']={name:row for name,row in descriptor['public_files'].items() if name!='result.json'}
+                    value=self.copy(self.value)
+                    if kind=='private-armor':
+                        export=value['commands'][-1];log=export['stdout']
+                        (root/log).write_bytes(raw);export['stdout_sha256']=self.sha(raw)
+                        descriptor['public_files'][log]={'sha256':self.sha(raw),'bytes':len(raw)}
+                    value['public_files']={name:row for name,row in descriptor['public_files'].items() if name!='result.json'}
                     if name=='logs/000.stdout':value['commands'][0]['stdout_sha256']=self.sha(raw)
                     result=self.a.encoded(value);(root/'result.json').write_bytes(result)
                     descriptor.update(receipt_sha256=self.sha(result),receipt_bytes=len(result))
                     descriptor['public_files']['result.json']={'sha256':self.sha(result),'bytes':len(result)}
-                with self.assertRaises((ValueError,OSError)):
-                    controller.phase_files(root,descriptor,self.modules,time.monotonic()+30)
+                if kind=='private-armor':
+                    with self.assertRaisesRegex(ValueError,'phase-public-privacy-refused'):
+                        controller.phase_files(root,descriptor,self.modules,time.monotonic()+30)
+                else:
+                    with self.assertRaises((ValueError,OSError)):
+                        controller.phase_files(root,descriptor,self.modules,time.monotonic()+30)
 
     def test_actual_three_public_certificate_roles_and_archive_map_shape(self):
         self.check()

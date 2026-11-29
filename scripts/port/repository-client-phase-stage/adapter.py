@@ -243,6 +243,8 @@ def load_release(sources, commands, work):
     comparisons = {}
 
     def release_command(argv, env=None):
+        if argv[0] == 'repo-add' and '--sign' in argv:
+            argv = [argv[0], '--nocolor', *argv[1:]]
         if env is not None or len(argv) != 3 or argv[0] != 'vercmp':
             return source_command(commands, work, argv, env=env)[0]
         pair = tuple(argv[1:])

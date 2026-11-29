@@ -413,6 +413,7 @@ class AdapterTests(unittest.TestCase):
         repo_add = [row['argv'][1:] for row in result['commands'] if Path(row['argv'][0]).name == 'repo-add']
         self.assertEqual(len(repo_add), 3)
         self.assertEqual(repo_add[:2], [['--version'], ['--help']])
+        self.assertEqual(repo_add[2][0], '--nocolor')
         self.assertIn('--sign', repo_add[2])
         self.assertTrue(any('verify' in row['argv'] and any(p.endswith('/client.py') for p in row['argv'])
                             for row in result['commands']))

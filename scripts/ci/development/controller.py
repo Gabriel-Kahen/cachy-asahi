@@ -1662,6 +1662,25 @@ def phase_capture(development, deadline):
     return phase_files(Path(descriptor['path']),descriptor,phase_modules(session.sources,session.source_graph),deadline)
 
 
+def phase_public_privacy(files, value, adapter, deadline):
+    policy = public_policy()
+    export = ['--batch','--no-options','--export',value['signer']]
+    key_logs = [row['stdout'] for row in value['commands']
+                if Path(row['argv'][0]).name == 'gpg' and row['argv'][1:] == export]
+    public_key = files.get('public-key.gpg')
+    require(len(key_logs) == 1 and public_key and files.get(key_logs[0]) == public_key,
+            'phase-public-key-export-refused')
+    for name,raw in files.items():
+        within(deadline)
+        if name in ('result.json','bundle/evidence/lineage.json'):continue  # Strict typed validation above.
+        if name.endswith('.json'):phase_json_privacy(adapter.decode(raw),deadline=deadline)
+        elif (name.startswith('logs/') and name != key_logs[0]) or name.endswith('.txt'):
+            text = raw.decode('utf-8');require(not policy.PRIVATE_CONTENT.search(text) and
+                all(ord(char) >= 32 or char in '\n\r\t' for char in text),'phase-public-privacy-refused')
+        else:require(not re.search(rb'-----BEGIN (?:PGP PRIVATE KEY BLOCK|(?:[A-Z0-9 ]* )?PRIVATE KEY)-----|\((?:protected-|shadowed-)?private-key',raw),
+                     'phase-public-privacy-refused')
+
+
 def phase_files(root, descriptor, modules, deadline):
     """Bounded immutable byte custody; this helper alone confers no Session authority."""
     gate,adapter = modules['gate'],modules['adapter']
@@ -1694,16 +1713,7 @@ def phase_files(root, descriptor, modules, deadline):
     value = phase_result(adapter.decode(files['result.json']),files,descriptor,modules,deadline=deadline)
     require(files['result.json'] == adapter.encoded(value) and files['bundle/evidence/lineage.json'] == adapter.encoded(value['lineage']),
             'phase-result-canonical-required')
-    policy = public_policy()
-    for name,raw in files.items():
-        within(deadline)
-        if name in ('result.json','bundle/evidence/lineage.json'):continue  # Strict typed validation above.
-        if name.endswith('.json'):phase_json_privacy(adapter.decode(raw),deadline=deadline)
-        elif name.startswith('logs/') or name.endswith('.txt'):
-            text = raw.decode('utf-8');require(not policy.PRIVATE_CONTENT.search(text) and
-                all(ord(char) >= 32 or char in '\n\r\t' for char in text),'phase-public-privacy-refused')
-        else:require(not re.search(rb'-----BEGIN (?:PGP PRIVATE KEY BLOCK|(?:[A-Z0-9 ]* )?PRIVATE KEY)-----|\((?:protected-|shadowed-)?private-key',raw),
-                     'phase-public-privacy-refused')
+    phase_public_privacy(files,value,adapter,deadline)
     within(deadline)
     return files
 
