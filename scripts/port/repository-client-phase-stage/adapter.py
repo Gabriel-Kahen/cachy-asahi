@@ -133,11 +133,14 @@ class Commands:
         self.env = {'PATH': '/usr/bin:/bin', 'HOME': str(work / 'home'), 'LC_ALL': 'C',
                     'GNUPGHOME': str(work / 'signing-home')}
 
+    def check_tool(self, name, timing):
+        need(digest(read(self.paths[name], 64 * 1024**2)) == self.pins[name], 'tool changed ' + timing)
+
     def run(self, argv, *, env=None, expected=0):
         argv = [str(x) for x in argv]
         name = Path(argv[0]).name
         need(name in self.paths, 'unreviewed command')
-        need(digest(read(self.paths[name], 64 * 1024**2)) == self.pins[name], 'tool changed before execution')
+        self.check_tool(name, 'before execution')
         argv[0] = self.paths[name]
         if self.teardown_started is not None:
             need(name in {'gpgconf', 'gpg-connect-agent'}, 'only private teardown tools allowed after work')
@@ -183,7 +186,7 @@ class Commands:
         self.records.append({'argv': argv, 'exit_code': code, 'expected': expected,
                              'stdout': stdout, 'stdout_sha256': digest(out),
                              'stderr': stderr, 'stderr_sha256': digest(err)})
-        need(digest(read(self.paths[name], 64 * 1024**2)) == self.pins[name], 'tool changed after execution')
+        self.check_tool(name, 'after execution')
         need(code == 0 if expected == 0 else code != 0, 'unexpected command exit')
         return bytes(out), bytes(err)
 
@@ -237,6 +240,19 @@ def load_release(sources, commands, work):
     module = types.ModuleType('frozen_repository_client_release')
     module.__file__ = str(work / 'source/scripts/release/release.py')
     exec(compile(captured['scripts/release/release.py'], module.__file__, 'exec'), module.__dict__)
+    comparisons = {}
+
+    def release_command(argv, env=None):
+        if env is not None or len(argv) != 3 or argv[0] != 'vercmp':
+            return source_command(commands, work, argv, env=env)[0]
+        pair = tuple(argv[1:])
+        if pair not in comparisons:
+            comparisons[pair] = source_command(commands, work, argv)[0]
+        else:
+            checked_source_layout(work)
+            commands.check_tool('vercmp', 'before comparison reuse')
+        return comparisons[pair]
+
     def source_delivery_module():
         raw = checked_source_layout(work)['scripts/release/source_delivery.py']
         helper = types.ModuleType('release_source_delivery')
@@ -244,7 +260,8 @@ def load_release(sources, commands, work):
         exec(compile(raw, helper.__file__, 'exec'), helper.__dict__)
         return helper
     module.source_delivery_module = source_delivery_module
-    module.run = lambda argv, env=None: source_command(commands, work, argv, env=env)[0]
+    # Both release scans validate every relation while sharing identical tool observations.
+    module.run = release_command
     return module
 
 

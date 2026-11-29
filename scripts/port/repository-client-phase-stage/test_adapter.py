@@ -179,6 +179,29 @@ class AdapterTests(unittest.TestCase):
         accept.assert_not_called()
         command.assert_not_called()
 
+    def test_frozen_release_reuses_only_default_environment_pinned_comparisons(self):
+        work = self.root / 'comparator-cache'
+        work.mkdir(mode=0o700)
+        sources = {name: (ROOT / name).read_bytes() for name in self.adapter.SOURCES}
+        commands = self.adapter.Commands(work)
+        release = self.adapter.load_release(sources, commands, work)
+        forward, reverse = ['vercmp', '2', '1'], ['vercmp', '1', '2']
+
+        self.assertEqual(release.run(forward), b'1\n')
+        self.assertEqual(release.run(forward), b'1\n')
+        self.assertEqual(release.run(reverse), b'-1\n')
+        self.assertEqual(release.run(reverse), b'-1\n')
+        self.assertEqual([row['argv'][1:] for row in commands.records], [forward[1:], reverse[1:]])
+
+        for _ in range(2):
+            self.assertEqual(release.run(forward, env=dict(commands.env)), b'1\n')
+        self.assertEqual([row['argv'][1:] for row in commands.records],
+                         [forward[1:], reverse[1:], forward[1:], forward[1:]])
+        with mock.patch.dict(commands.pins, vercmp='0' * 64), \
+             self.assertRaisesRegex(self.adapter.Refused, 'tool changed before comparison reuse'):
+            release.run(forward)
+        self.assertEqual(len(commands.records), 4)
+
     def test_real_term_after_popen_before_assignment_reaps_child_and_pipes(self):
         work = self.root / 'command-spawn-control'
         work.mkdir(mode=0o700)
