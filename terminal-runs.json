@@ -1,0 +1,222 @@
+[
+  {
+    "ref": "refs/heads/codex/maintained-desktop-completion-v2-data-20261125",
+    "run": {
+      "conclusion": "failure",
+      "headSha": "142838491186d1e2cff9f66d01a5cdd7a27ece32",
+      "status": "completed",
+      "url": "https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/45715540986"
+    },
+    "source": "142838491186d1e2cff9f66d01a5cdd7a27ece32",
+    "tip": "f5e158c627616966d2486811e59e977aa95882c0"
+  },
+  {
+    "ref": "refs/heads/codex/maintained-desktop-v2-hosted-correction-data-45724826905",
+    "run": {
+      "conclusion": "failure",
+      "headSha": "ab4923911f7828978c0caefb06a316ac72440d82",
+      "status": "completed",
+      "url": "https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/45728195500"
+    },
+    "source": "ab4923911f7828978c0caefb06a316ac72440d82",
+    "tip": "98ea89c15f4211ba9d58eab0a3bada7bb3cef857"
+  },
+  {
+    "ref": "refs/heads/codex/maintained-desktop-v2-retained-inputs-data-20261125",
+    "run": {
+      "conclusion": "failure",
+      "headSha": "d42bdac4b1fc286307b5b17ea3a906030425024c",
+      "status": "completed",
+      "url": "https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/45724826905"
+    },
+    "source": "d42bdac4b1fc286307b5b17ea3a906030425024c",
+    "tip": "d5ee6f1f6da8d8eec600456d0c6abb6c3e0132fd"
+  },
+  {
+    "ref": "refs/heads/codex/retained-desktop-adapter-authority-data-20261129",
+    "run": {
+      "conclusion": "failure",
+      "headSha": "f690798754e671a2fa9da3fc062efb45b59d1b65",
+      "status": "completed",
+      "url": "https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46229898695"
+    },
+    "source": "f690798754e671a2fa9da3fc062efb45b59d1b65",
+    "tip": "07bfbebe182846f52725ead7dc2171b2571960eb"
+  },
+  {
+    "ref": "refs/heads/codex/retained-desktop-adapter-outcome-data-20261129",
+    "run": {
+      "conclusion": "failure",
+      "headSha": "9814ee94ff38499a0e88abec7e4c4b41bb697b21",
+      "status": "completed",
+      "url": "https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46229613234"
+    },
+    "source": "9814ee94ff38499a0e88abec7e4c4b41bb697b21",
+    "tip": "96fe7ac56bf9f22b9cd6fda1b4bb0a60635afa5d"
+  },
+  {
+    "ref": "refs/heads/codex/retained-desktop-authority-data-20261128",
+    "run": {
+      "conclusion": "failure",
+      "headSha": "b0e5b4024e77c24a10332ace16700ef2255a7b91",
+      "status": "completed",
+      "url": "https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46219360840"
+    },
+    "source": "b0e5b4024e77c24a10332ace16700ef2255a7b91",
+    "tip": "3afee91058411e195cf64d70bcfd2e74c2f2c865"
+  },
+  {
+    "ref": "refs/heads/codex/retained-desktop-authority-diagnostic-data-20261128",
+    "run": {
+      "conclusion": "failure",
+      "headSha": "67db3b4af10421cc1f1ff41edce7d443153a70c8",
+      "status": "completed",
+      "url": "https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46221032021"
+    },
+    "source": "67db3b4af10421cc1f1ff41edce7d443153a70c8",
+    "tip": "50d6ea16f1e586e7f85ed2f7a2adcf4e07802b84"
+  },
+  {
+    "ref": "refs/heads/codex/retained-desktop-baseline-marker-data-45731218357",
+    "run": {
+      "conclusion": "failure",
+      "headSha": "4737b8f8f893206742d8c9e12cb0ed34c6370f2a",
+      "status": "completed",
+      "url": "https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/45758129072"
+    },
+    "source": "4737b8f8f893206742d8c9e12cb0ed34c6370f2a",
+    "tip": "62dd2d84da11e3b4627934980c1c13f994a99dde"
+  },
+  {
+    "ref": "refs/heads/codex/retained-desktop-class-state-data-45761695840",
+    "run": {
+      "conclusion": "failure",
+      "headSha": "9aab573388a5ec30095965241b90f43eedba0fa8",
+      "status": "completed",
+      "url": "https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/45765388674"
+    },
+    "source": "9aab573388a5ec30095965241b90f43eedba0fa8",
+    "tip": "9d586bb08b166586aa68f466c16dcbb1392ec0e1"
+  },
+  {
+    "ref": "refs/heads/codex/retained-desktop-comparison-cache-data-20261129",
+    "run": {
+      "conclusion": "failure",
+      "headSha": "83b8d9fca1d7a76ae43401a39a60cd883ef66c7b",
+      "status": "completed",
+      "url": "https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46231188323"
+    },
+    "source": "83b8d9fca1d7a76ae43401a39a60cd883ef66c7b",
+    "tip": "3f7bef6f52f61baa86ae9b65fc8e03f935fbcde3"
+  },
+  {
+    "ref": "refs/heads/codex/retained-desktop-crypto-data-20261128",
+    "run": {
+      "conclusion": "failure",
+      "headSha": "5b70f9500a3287ee3a1b03ff36192650bcbc7320",
+      "status": "completed",
+      "url": "https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46217915236"
+    },
+    "source": "5b70f9500a3287ee3a1b03ff36192650bcbc7320",
+    "tip": "02d29388e0580948852913ba1789ba5f20d77ba3"
+  },
+  {
+    "ref": "refs/heads/codex/retained-desktop-empty-alpm-data-45758129072",
+    "run": {
+      "conclusion": "failure",
+      "headSha": "860d584792f01e9984bc64ab69a7d348575135b0",
+      "status": "completed",
+      "url": "https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/45761695840"
+    },
+    "source": "860d584792f01e9984bc64ab69a7d348575135b0",
+    "tip": "5ad56e10e2734c717d6e23656dab646beedc6235"
+  },
+  {
+    "ref": "refs/heads/codex/retained-desktop-handoff-data-20261128",
+    "run": {
+      "conclusion": "failure",
+      "headSha": "61d7831754ccd74e1f605a91719173a9884593d9",
+      "status": "completed",
+      "url": "https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46214303547"
+    },
+    "source": "61d7831754ccd74e1f605a91719173a9884593d9",
+    "tip": "efa21731176380d71806873dca080304b063e0a0"
+  },
+  {
+    "ref": "refs/heads/codex/retained-desktop-private-phase-data-20261129",
+    "run": {
+      "conclusion": "failure",
+      "headSha": "0ff25e9377cb43063af0a53fb3643f795376d3b1",
+      "status": "completed",
+      "url": "https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46232800748"
+    },
+    "source": "0ff25e9377cb43063af0a53fb3643f795376d3b1",
+    "tip": "641c08fbc5e6d8b6493c5b59e18431c43eb82f89"
+  },
+  {
+    "ref": "refs/heads/codex/retained-desktop-receiver-data-20261128",
+    "run": {
+      "conclusion": "failure",
+      "headSha": "3600f10788376615e0729f6bac220e8e88ef69d5",
+      "status": "completed",
+      "url": "https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46216519152"
+    },
+    "source": "3600f10788376615e0729f6bac220e8e88ef69d5",
+    "tip": "4331d5218e0b10ae7d9c94dcddaf7e5de059c1e2"
+  },
+  {
+    "ref": "refs/heads/codex/retained-desktop-restage-budget-data-20261129",
+    "run": {
+      "conclusion": "failure",
+      "headSha": "5aa79fbee5c1482d59a2dc49921e6395e1287e25",
+      "status": "completed",
+      "url": "https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46227964064"
+    },
+    "source": "5aa79fbee5c1482d59a2dc49921e6395e1287e25",
+    "tip": "108cec7fd539b24038ae856ff271d201834987c1"
+  },
+  {
+    "ref": "refs/heads/codex/retained-desktop-restage-custody-data-20261128",
+    "run": {
+      "conclusion": "failure",
+      "headSha": "3e3d6f939daf4fee4f6893249f2175093fbcf621",
+      "status": "completed",
+      "url": "https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46226309831"
+    },
+    "source": "3e3d6f939daf4fee4f6893249f2175093fbcf621",
+    "tip": "b085f7fc4aa512d2e07abc39d48740b4ae24d0f2"
+  },
+  {
+    "ref": "refs/heads/codex/retained-desktop-restage-tools-data-20261128",
+    "run": {
+      "conclusion": "failure",
+      "headSha": "3248e0ef299cbc874a2a297d417f116919d17658",
+      "status": "completed",
+      "url": "https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46224653472"
+    },
+    "source": "3248e0ef299cbc874a2a297d417f116919d17658",
+    "tip": "2e0d3a9d2a365176cc3acd5a077ff56c8b25c348"
+  },
+  {
+    "ref": "refs/heads/codex/retained-desktop-screenshot-data-20261128",
+    "run": {
+      "conclusion": "failure",
+      "headSha": "b158804187b96a49f13ca79d4afd81e4cdff878c",
+      "status": "completed",
+      "url": "https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46222983987"
+    },
+    "source": "b158804187b96a49f13ca79d4afd81e4cdff878c",
+    "tip": "17cba1a3cc2e802fb835ca8f00fdb87108fcb0df"
+  },
+  {
+    "ref": "refs/heads/codex/retained-desktop-successor-data-45728195500",
+    "run": {
+      "conclusion": "failure",
+      "headSha": "a902e45a24d09393c0c8f8426d1fcb3ab1f8d9fc",
+      "status": "completed",
+      "url": "https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/45731218357"
+    },
+    "source": "a902e45a24d09393c0c8f8426d1fcb3ab1f8d9fc",
+    "tip": "4b3a303e5454127fd3caab8ce0b5651503ad1f47"
+  }
+]
