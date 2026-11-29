@@ -195,3 +195,25 @@ initramfs and all protected paths before retiring the guest. Record the
 observed recovery boot and session separately where the execution
 environment supports them. A generic QEMU run cannot exercise Apple
 firmware boot or prove physical M2 recovery.
+
+Stage the file-only media for separate source and launch review. The
+historical input transport supplies the previously pinned maintenance
+archives. The fresh Preview must select the same archived versions,
+bytes and detached signatures. The new TEST certificate covers only
+the exact updater archive and the two generated repository databases.
+
+```sh
+python3 -I -B scripts/update/asahi629_guest_stage.py \
+  --capture "$ACTUAL_ASAHI629_CAPTURE" --media "$RETAINED_ASAHI629_MEDIA" \
+  --preview "$REVIEWED_FRESH_PREVIEW" --preview-manifest-sha256 "$REVIEWED_PREVIEW_SHA256" \
+  --protected-state "$ASAHI629_PROTECTED_STATE" \
+  --updater "$UPDATER_ARCHIVE" --updater-runtime "$Q3_VENDOR_MEDIA" \
+  --output "$FRESH_UPDATER_STAGE"
+```
+
+The staged November 28 packet had 30 public files. Independent-of-keyring
+readback rehashed every staged file and verified the 12 detached signatures
+from public keys. The stage manifest SHA-256 is
+`eae0ae7bbaf7896aa30509ce0a28748c75048f63f9d3cc6d43276a7566c23c21`.
+The stage remains `PREPARED_UNISSUED` until the guest adapter and launch
+have separate selection and execution evidence.
