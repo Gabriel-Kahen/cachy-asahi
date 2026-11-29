@@ -1,52 +1,33 @@
-# cachy-asahi
+# Cachy-Asahi
 
-An experimental CachyOS package and configuration overlay for Asahi Linux on Apple Silicon.
+An independent project bringing selected CachyOS tools and settings to Asahi Linux on Apple Silicon. The first deliverable is an experimental package overlay for existing Asahi Arch Linux ARM installations. The initial hardware targets are the 13-inch and 15-inch M2 MacBook Air, with Hyprland as the initial desktop environment.
 
-Long-term goal: a complete maintained CachyOS-derived ARM distribution covering signed package builds, native performance engineering, Apple hardware integration, CachyOS tools/desktop, and the full installation/update/recovery lifecycle. The overlay is the first delivery stage; see [the five responsibilities](goal.md#five-responsibilities-of-the-complete-port).
+## Try Overlay Preview 1
 
-Initial target: an M2 MacBook Air running Asahi Arch Linux ARM and Hyprland. The 13-inch and 15-inch models require separate hardware validation.
+[Download the prerelease](https://github.com/Gabriel-Kahen/cachy-asahi/releases/tag/overlay-preview-1) · [Verify, install, activate, and remove the overlay](docs/release/overlay-preview-1.md)
 
-## Download the overlay preview
+The preview ships five packages with matching source and SHA-256 checksums.
 
-[Overlay Preview 1](https://github.com/Gabriel-Kahen/cachy-asahi/releases/tag/overlay-preview-1) provides Fish and Zsh configuration packages, the setup and first-login tools, and an optional Hyprland template for existing Hyprland 0.56.x installations (0.56.2 or newer). The packages contain scripts and configuration. Installation leaves your existing Asahi platform and user configuration in place. Activation is opt-in.
+| Component | What you get |
+| --- | --- |
+| Fish and Zsh | Opt-in shell settings, including Fish convenience commands and Zsh completion |
+| Setup and First Login | Tools to preview and apply settings as your own user, and deactivate them while preserving your edits |
+| Hyprland | An optional template for an existing Hyprland 0.56.x installation, starting at 0.56.2 |
 
-Use the [preview guide](docs/release/overlay-preview-1.md) to verify the downloads, preview the package transaction, activate the settings, and remove them while preserving your edits. The release includes matching source and SHA-256 checksums.
+Installing the packages leaves Asahi's boot components, firmware, kernel, graphics, and audio stack in place. You choose which settings to activate.
 
-## Status
+## Validation status
 
-This is an independent experimental project. The preview packages have native AArch64 build evidence and individual package or lifecycle checks. Physical validation on both M2 Air sizes, the production signed repository, and a supported installer remain open. See [implementation status](docs/implementation-status.md) for the evidence and release gates.
+The preview packages were built on hosted AArch64 runners. The combined shell install, activation, removal, and reinstall passed on a disposable Arch Linux system. Selected package lifecycle checks also passed in emulated AArch64 with 16 KiB pages. Physical validation is still pending on both M2 MacBook Air sizes. The production signed repository, supported fresh installation and boot recovery, and hardware performance measurements remain open. See the [implementation status](docs/implementation-status.md) for the evidence and release gates.
 
-## First milestone
+## Roadmap and contributing
 
-Produce a small, reproducible ARM package overlay that applies selected CachyOS desktop and shell configuration to an existing Asahi installation. Preserve the Asahi boot components, firmware, kernel, Mesa integration, and audio stack.
+The long-term goal is a maintained CachyOS-derived ARM distribution with a signed package repository, measured ARM tuning, Asahi hardware integration, CachyOS tools and desktop settings, and a complete installation, update, and recovery workflow. See the [roadmap](docs/roadmap.md) and [full-port acceptance criteria](docs/acceptance.md).
 
-Start with configuration packages. Audit their dependencies and licenses, pin upstream revisions, build in a clean aarch64 environment, and test installation and removal on the target MacBook.
+- Browse the [package candidate inventory](manifests/packages.toml) for source pins, audits, and selection status.
+- Follow the [contributing guide](docs/contributing.md) and [contributor instructions](AGENTS.md) for source and evidence requirements.
+- Track work or report a problem in [GitHub Issues](https://github.com/Gabriel-Kahen/cachy-asahi/issues). Include your exact Mac model, software and package versions, and whether the result came from physical hardware or a VM.
 
-Kernel experiments and CPU-specific optimization follow a measured, working baseline. An x86 optimization result is not evidence of an M2 improvement.
+## License
 
-## Project files
-
-- [Project goal](goal.md): the long-term purpose and ambition.
-- [Roadmap](docs/roadmap.md): implementation milestones and completion criteria.
-- [Development outline](outline.md): full project sequence and dependencies.
-- [Implementation status](docs/implementation-status.md): progress, missing resources and acceptance evidence.
-- [Full-goal acceptance](docs/acceptance.md): required results for both Air sizes and the maintained final system.
-- [Execution backlog](docs/backlog.md): accountable tasks, dependencies and next actions for blockers.
-- [Baseline contract](docs/baseline.md): environment collector, protected platform and hardware test counts.
-- [Coordination](docs/orchestration.md): active workstreams, file ownership and integration responsibilities.
-- [Installation draft](docs/installation.md): candidate package/configuration ownership and unexecuted target procedure.
-- [Contributing](docs/contributing.md): source/evidence requirements, bug reports and maintenance responsibilities.
-- [Performance evidence](docs/performance.md): final-system measurement requirements and local harness.
-- [Development example](examples/development/README.md): a small terminal/editor/compiler onboarding smoke check, separate from benchmarks.
-- [Agent work plan](docs/agent-work.md): bounded parallel tasks and integration responsibilities.
-- [Hardware validation](docs/hardware-validation.md): evidence required before support claims.
-- [Source notes](docs/sources.md): starting references, checked October 11, 2026.
-- [Package candidates](manifests/packages.toml): a starting inventory, not an install list.
-- [Setup8 development](docs/setup8-development.md): selected 0.3.0-1 recipe, explicit user commands and accepted generic ARM scope.
-- [Contributor instructions](AGENTS.md): evidence and collaboration rules.
-
-## Development boundaries
-
-The first deliverable is an overlay for an existing installation. Broader ARM repositories, applicable Cachy management tools, measured ARM tuning, maintained Asahi integration and complete installation/releases are required later milestones. A custom macOS partitioner and replacement of Asahi's hardware stack are implementation choices, not requirements for their own sake.
-
-Original project code and documentation use the [MIT license](LICENSE). Third-party material retains its own terms; audit upstream licenses and notices before redistribution. The initial original templates do not resolve the license gaps found in excluded CachyOS assets.
+Original project code and documentation are [MIT licensed](LICENSE). Third-party material retains its own license terms.
