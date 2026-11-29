@@ -1798,7 +1798,7 @@
     },
     "scripts/ci/development/repository_authority.py": {
       "mode": 420,
-      "sha256": "9562865313893107abc7f9c77acd3ee5c0c8fca30660bfe01b35798028a96fc7"
+      "sha256": "0ef6dfc89e12e806f7de76bbf68f6d329b395e64fae0dd746cc14fd08ad3f115"
     },
     "scripts/ci/development/repository_handoff.py": {
       "mode": 420,
