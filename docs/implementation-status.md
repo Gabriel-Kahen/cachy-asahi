@@ -106,6 +106,11 @@ acknowledgments. The 3,072 MiB ARM64 successor completed under the
 original host guard. Independent stopped readback verified EGL and GLX
 compositor presentation, AT-SPI focus, and CUPS spool PDFs for the vendor,
 replacement and restored providers.
+The separate lower-memory ScreenCast run also passed the guard. A bounded
+monitor retry advanced to the Portal frontend owner check. Full ScreenCast
+remains open because the pinned kernel disables FUSE, which the stock
+frontend's document service needs. The stopped run again verified vendor
+restoration and the protected platform paths.
 [GTK/GLib evidence](workstreams/supported-composition-maintenance.md)
 · [Qt desktop evidence](../scripts/integration/qt629_desktop_trial/README.md#november-29-lower-memory-arm64-run)
 · [ScreenCast evidence](../scripts/integration/qt629_portal_probe/README.md#november-29-full-screencast-rehearsal)
