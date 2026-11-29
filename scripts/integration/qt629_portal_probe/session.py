@@ -48,22 +48,50 @@ HYPRLAND_CONFIG = 'hl.monitor({ output = "", mode = "preferred", position = "aut
 SCREEN = re.compile(r"Virtual-[1-9][0-9]*")
 HEX = re.compile(r"[0-9a-f]{64}")
 COMPOSITOR_GRACE_SECONDS = 8
+HELPER_FAILURES = {
+    "Probe helper timed out": "timed out",
+    "Unexpected helper output": "exceeded its output limit",
+    "Unexpected private bus peer PID reply": "returned an invalid bus PID",
+    "Owned process needed forced termination: probe helper": "needed forced termination",
+    "Owned process group survived forced retirement: probe helper": "survived forced retirement",
+    "Owned process group did not retire: probe helper": "did not retire",
+}
 
 
-def checked_command(argv, env, *, seconds=5):
-    result = ATSPI.command(argv, env, seconds=seconds)
-    need(result.returncode == 0, "Owned command failed: " + Path(argv[0]).name)
+@contextmanager
+def helper_step(step, seconds):
+    try:
+        yield
+    except subprocess.TimeoutExpired:
+        reason = "timed out"
+    except ValueError as error:
+        reason = HELPER_FAILURES.get(str(error), "refused")
+    except OSError:
+        reason = "could not run"
+    else:
+        return
+    raise ValueError(f"{step} helper {reason} (time limit {seconds}s)") from None
+
+
+def helper_command(step, argv, env, *, seconds=5):
+    with helper_step(step, seconds):
+        return ATSPI.command(argv, env, seconds=seconds)
+
+
+def checked_command(step, argv, env):
+    result = helper_command(step, argv, env)
+    need(result.returncode == 0, step + " helper exited unsuccessfully")
     return result.stdout
 
 
 def installed(qt_version, env):
     expected = PACKAGES | {QT_PROVIDER[qt_version]: qt_version}
-    body = checked_command(["/usr/bin/pacman", "-Q", "--", *expected], env)
+    body = checked_command("Package inventory", ["/usr/bin/pacman", "-Q", "--", *expected], env)
     rows = body.decode("ascii").splitlines()
     need(len(rows) == len(expected) and all(len(row.split()) == 2 for row in rows)
          and dict(row.split() for row in rows) == expected, "Selected Asahi629 ScreenCast packages differ")
     need(ATSPI.executable(Path(PICKER)) == PICKER_ARCHIVE_MEMBER
-         and checked_command(["/usr/bin/pacman", "-Qoq", "--", PICKER], env)
+         and checked_command("Picker package ownership", ["/usr/bin/pacman", "-Qoq", "--", PICKER], env)
          == b"xdg-desktop-portal-hyprland\n", "Installed Hyprland picker differs from the selected ALARM archive")
     return expected
 
@@ -122,8 +150,9 @@ def sockets(runtime, process):
     return None
 
 
-def bus_owner(address, name, process, env):
-    pid = ATSPI.bus_pid(address, name, env)
+def bus_owner(address, name, process, env, step):
+    with helper_step(step, 5):
+        pid = ATSPI.bus_pid(address, name, env)
     need(pid is None or pid == process.pid, "Private bus service has an unexpected owner: " + name)
     return pid
 
@@ -131,7 +160,7 @@ def bus_owner(address, name, process, env):
 def monitor_supported(address, env):
     command = ["/usr/bin/busctl", "--address=" + address, "--auto-start=no", "--timeout=2s", "get-property",
                PORTAL, "/org/freedesktop/portal/desktop", "org.freedesktop.portal.ScreenCast", "AvailableSourceTypes"]
-    result = ATSPI.command(command, env)
+    result = helper_command("ScreenCast monitor capability", command, env)
     if result.returncode:
         return None
     match = re.fullmatch(rb"u ([0-9]{1,10})\n", result.stdout)
@@ -175,7 +204,7 @@ def picker_step(args, env, backend, witness, identity, label, action, state):
 
     def observed():
         need(find_picker(backend.pid) == identity, "The selected picker changed")
-        result = ATSPI.command([str(args.observer), str(pid), label, action], env)
+        result = helper_command(f"Picker {action} ({state})", [str(args.observer), str(pid), label, action], env)
         if result.returncode == 75 and not result.stdout:
             return None
         need(result.returncode == 0, "Owned picker observer failed")
@@ -291,7 +320,7 @@ def run(args):
             return stack.enter_context(ATSPI.owned(argv, env, retired, role, **options))
 
         def await_name(role, name, process):
-            ATSPI.wait(lambda: bus_owner(address, name, process, env), (daemon, process), 8, role)
+            ATSPI.wait(lambda: bus_owner(address, name, process, env, role + " owner lookup"), (daemon, process), 8, role)
 
         daemon = start("bus", ["/usr/bin/dbus-daemon", "--nofork", "--nopidfile", "--config-file=" + str(conf)])
         ATSPI.wait(lambda: ATSPI.peer(bus, daemon.pid) if bus.exists() else None, (daemon,), 5, "private bus")
@@ -310,7 +339,7 @@ def run(args):
         env.update(ATSPI.wait(lambda: sockets(runtime, compositor), (compositor, policy), 60, "compositor sockets"))
 
         def ready_monitor():
-            result = ATSPI.command(["/usr/bin/hyprctl", "-j", "monitors"], env, seconds=4)
+            result = helper_command("Compositor monitor query", ["/usr/bin/hyprctl", "-j", "monitors"], env, seconds=4)
             if result.returncode == 6 or result.stdout == b"[]\n":
                 return None
             need(result.returncode == 0, "Selected compositor IPC failed")
@@ -328,14 +357,16 @@ def run(args):
         evidence = [picker_step(args, env, backend, witness, identity, label, action, state)
                     for action, state in (("inspect", "unfocused"), ("focus", "unfocused"),
                                           ("inspect", "focused"), ("select", "focused"))]
-        stdout, stderr = witness.communicate(timeout=38)
+        with helper_step("PipeWire frame and portal close", 38):
+            stdout, stderr = witness.communicate(timeout=38)
         need(witness.returncode == 0 and len(stderr) <= 4096, "ScreenCast witness did not complete")
         captured = frame(stdout, args.nonce, portal.pid, args.width, args.height)
         need(find_picker(backend.pid) is None and all(p.poll() is None for p in
              (daemon, registry, permissions, pipewire, policy, compositor, backend, portal)),
              "Owned services exited early or the selected picker survived its selection")
         ATSPI.peer(pw_socket, pipewire.pid)
-        need(bus_owner(address, PORTAL, portal, env) and bus_owner(address, BACKEND, backend, env),
+        need(bus_owner(address, PORTAL, portal, env, "Portal frontend owner recheck")
+             and bus_owner(address, BACKEND, backend, env, "Hyprland backend owner recheck"),
              "Portal or backend changed bus owner")
     return {"status": "PASS", "nonce": args.nonce, "packages": packages, "connector": connector,
             "monitor_label": label, "allocator": allocator, "picker": evidence, "frame": captured, "retired": retired,

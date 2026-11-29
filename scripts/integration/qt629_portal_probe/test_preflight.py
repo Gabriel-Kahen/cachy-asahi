@@ -82,9 +82,11 @@ def run():
         for version, provider in (("6.12.0-3", "qt6-base"), (P.QT, P.PROVIDER)):
             expected = S.PACKAGES | {provider: version}
 
-            def command(argv, _env):
+            def command(step, argv, _env):
                 if argv[1] == "-Qoq":
+                    self.assertEqual(step, "Picker package ownership")
                     return b"xdg-desktop-portal-hyprland\n"
+                self.assertEqual(step, "Package inventory")
                 self.assertEqual(argv[:3], ["/usr/bin/pacman", "-Q", "--"])
                 self.assertEqual(set(argv[3:]), expected.keys())
                 return "".join(f"{name} {pin}\n" for name, pin in expected.items()).encode()

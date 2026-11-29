@@ -282,3 +282,15 @@ result disk, absent scope, container and QEMU, and retired the three
 remaining disposable images after the forced stop. No picker or frame
 checkpoint was produced. The stopped receipt SHA-256 is
 `922b1a3aaecee29885285f66a3bd0376ebc70e2caf56a3b8f0277cf4350112cd`.
+
+The transcript retry `9dc539a36681da49bf33863c294b4cfa` reached the
+replacement probe. An ordinary-user helper timed out before a full
+ScreenCast marker was produced. The guest restored vendor Qt, passed its
+restoration probes and shut down naturally. Independent raw result
+readback verified the 629 package rows, 362 protected paths and two
+retirement observations. Its receipt SHA-256 is
+`9553657c8a3e40e5fdfc030b00ef429e30caa7a3ffdd85c63b36553f9fb8c2df`.
+The retained error omits the helper identity. The next source revision
+records the exact helper step, outcome and configured time limit while
+keeping command arguments, private addresses and captured output out of
+the diagnostic. Full picker and PipeWire frame acceptance remain open.

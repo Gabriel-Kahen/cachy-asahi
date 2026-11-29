@@ -20,6 +20,46 @@ DIGEST = "a" * 64
 
 
 class SessionTests(unittest.TestCase):
+    def test_runtime_helper_refusals_report_only_stage_reason_and_limit(self):
+        private = "private command arguments and session address"
+        for cause, reason in (
+            (ValueError("Probe helper timed out"), "timed out"),
+            (ValueError("Unexpected helper output"), "exceeded its output limit"),
+            (ValueError("Unexpected private bus peer PID reply"), "returned an invalid bus PID"),
+            (ValueError("Owned process needed forced termination: probe helper"), "needed forced termination"),
+            (ValueError(private), "refused"),
+            (OSError(private), "could not run"),
+            (subprocess.TimeoutExpired([private], 38, output=private, stderr=private), "timed out"),
+        ):
+            with self.subTest(reason=reason), self.assertRaises(ValueError) as stopped:
+                with S.helper_step("PipeWire frame and portal close", 38):
+                    raise cause
+            self.assertEqual(S.failure_text(stopped.exception),
+                             f"PipeWire frame and portal close helper {reason} (time limit 38s)")
+
+    def test_runtime_timeout_retains_the_selected_command_or_bus_step(self):
+        noisy = ValueError("Probe helper timed out")
+        with patch.object(S.ATSPI, "command", side_effect=noisy) as command:
+            with self.assertRaisesRegex(ValueError, r"Package inventory helper timed out \(time limit 5s\)"):
+                S.installed("6.12.0-4", {})
+            self.assertEqual(command.call_count, 1)
+            with self.assertRaisesRegex(ValueError, r"ScreenCast monitor capability helper timed out"):
+                S.monitor_supported("unix:path=/private/bus", {})
+        with patch.object(S.ATSPI, "bus_pid", side_effect=noisy):
+            with self.assertRaisesRegex(ValueError, r"Hyprland backend owner lookup helper timed out"):
+                S.bus_owner("unix:path=/private/bus", S.BACKEND, SimpleNamespace(pid=11), {},
+                            "Hyprland backend owner lookup")
+
+    def test_picker_timeout_names_action_and_expected_focus_state(self):
+        backend = SimpleNamespace(pid=11)
+        identity = (12, 99)
+        with patch.dict(S.picker_step.__globals__, {"find_picker": lambda _pid: identity}), \
+                patch.object(S.ATSPI, "wait", side_effect=lambda check, *_args: check()), \
+                patch.object(S.ATSPI, "command", side_effect=ValueError("Probe helper timed out")):
+            with self.assertRaisesRegex(ValueError, r"Picker inspect \(focused\) helper timed out"):
+                S.picker_step(SimpleNamespace(observer="/private/picker"), {}, backend, object(), identity,
+                              "synthetic monitor", "inspect", "focused")
+
     def test_session_preserves_work_failure_through_compositor_retirement(self):
         def exercise(stack_type, primary):
             def retirement():
