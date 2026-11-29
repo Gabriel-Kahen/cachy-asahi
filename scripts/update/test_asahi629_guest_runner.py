@@ -7,7 +7,7 @@ from runpy import run_path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 
 N = SimpleNamespace(**run_path(str(Path(__file__).with_name("asahi629_guest_runner.py"))))
@@ -65,6 +65,16 @@ class GuestExtensionTests(unittest.TestCase):
                 E.verify_alpm_actions(T, L.O, journal(changed))
         with self.assertRaisesRegex(ValueError, "outside a committed transaction"):
             E.verify_alpm_actions(T, L.O, b"[ALPM] upgraded python (3.14.7-1 -> 3.14.8-1)\n")
+
+    def test_guest_failure_preserves_a_bounded_command_diagnostic(self):
+        fake = SimpleNamespace(returncode=1, stdout=b"", stderr=b"cannot resolve repository\n")
+        with patch.object(E.subprocess, "run", return_value=fake):
+            with self.assertRaisesRegex(ValueError, "pacman -Syu. cannot resolve repository"):
+                E.io(T, ("/usr/bin/pacman", "-Syu"))
+        fake.stderr = b"x" * ((2 << 20) + 1)
+        with patch.object(E.subprocess, "run", return_value=fake):
+            with self.assertRaisesRegex(ValueError, "output exceeded its bound"):
+                E.io(T, ("/usr/bin/pacman", "-Syu"))
 
     def test_scoped_forward_may_preserve_exact_initramfs_without_a_hook(self):
         path = Path("/trial-scratch/boot/initramfs-linux-asahi.img")

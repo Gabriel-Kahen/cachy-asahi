@@ -43,8 +43,11 @@ LOG_ACTION = re.compile(rb"\[ALPM\] (installed|upgraded|downgraded|removed|reins
 def io(T, argv, *, env=ENV, data=None, exit_code=0, seconds=30):
     kwargs = dict(stdin=subprocess.DEVNULL) if data is None else dict(input=data)
     result = subprocess.run(argv, env=env, capture_output=True, timeout=seconds, **kwargs)
-    T.need(result.returncode == exit_code and len(result.stdout) + len(result.stderr) <= 2 << 20,
-           f"Unexpected guest command exit or output size ({result.returncode}): {argv[0]}")
+    T.need(len(result.stdout) + len(result.stderr) <= 2 << 20, "Guest command output exceeded its bound")
+    if result.returncode != exit_code:
+        command = " ".join(map(os.fspath, argv))[:320]
+        detail = " ".join(result.stderr.decode("utf-8", errors="replace").split())[-240:]
+        raise ValueError(f"Guest command exit {result.returncode}, expected {exit_code}: {command}. {detail}")
     return result
 
 
@@ -300,6 +303,7 @@ def lifecycle(T, O, G, stage, policy, work, start_platform):
     for role, path in config.items():
         path.write_text(read_config(None if role == "bootstrap" else role))
     before = install_phase(T, O, stage)
+    print("ASAHI629_UPDATER installed four runtime packages", flush=True)
     before_rows = T.canonical_lock(before, 633)
     verify_projected_policy(T, O, policy, before)
     runtime = {"before": check_runtime(T, O.TARGET)}
@@ -323,6 +327,7 @@ def lifecycle(T, O, G, stage, policy, work, start_platform):
     generated = O.WORK / "updater-hooks"
     generated.mkdir(mode=0o700)
     result, updated = run_user(T, O.TARGET, stage, pending, configured=True, expected=0)
+    print("ASAHI629_UPDATER installed CLI exited successfully", flush=True)
     T.need(not T.HOOK_FAILURE.search(result.stdout + result.stderr), "Updater hook or transaction failed")
     preserve_scoped_initramfs(T, G, O.TARGET / G.INITRAMFS, original, generated, artifacts, "forward", result.stdout)
     actual = pacman("bootstrap", "-Q").stdout
@@ -337,6 +342,7 @@ def lifecycle(T, O, G, stage, policy, work, start_platform):
     preview_rows(T, expected_preview(stage, O, "recovery"),
                  pacman("recovery", "-Sp", *print_args, *sorted(O.REVERSED), seconds=120).stdout)
     rollback = pacman("recovery", "-S", *sorted(O.REVERSED), seconds=420)
+    print("ASAHI629_UPDATER signed inverse exited successfully", flush=True)
     T.need(not T.HOOK_FAILURE.search(rollback.stdout + rollback.stderr), "Recovery hook or transaction failed")
     preserve_scoped_initramfs(T, G, O.TARGET / G.INITRAMFS, original, generated, artifacts, "rollback", rollback.stdout)
     restored = pacman("bootstrap", "-Q").stdout
