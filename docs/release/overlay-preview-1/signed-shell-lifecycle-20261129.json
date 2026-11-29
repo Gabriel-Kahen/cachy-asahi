@@ -1,0 +1,89 @@
+{
+  "before_after_inventory": {
+    "identical": true,
+    "packages": 143,
+    "sha256": "f28ef88ef660114b25dabe0a3abe0e745052708ea9157219d5f781bb8d87d95e"
+  },
+  "before_after_local_alpm_file_digest": {
+    "identical": true,
+    "sha256": "9a2e8ce377607f8178fad7e5dd64594fa6937ec97db5467fa871fba6e017f612"
+  },
+  "date_utc": "2026-11-29",
+  "evidence_sha256": {
+    "absence.log": "b7f088757bb6a6cf5a094a0e862ad6a1eeddd647ae76b0d14dc97283acd7e940",
+    "asset-verification.log": "8fe94cf6d9d8c66192f3ced5b47a92b9887b601e4edd96734e33b1577519277c",
+    "bootstrap-host.log": "cac723a979458edbacef911f881826a49b1190fb5d42c9fd256d0d5a88678b15",
+    "independent-signature-check.log": "0822d9d5975315cacec50bfe80a0f8a4a45975f6be7a91a1c4b4efacdc1a234e",
+    "inputs/lifecycle.sh": "1bad4cc142a68bce059cba3fc977ce78cfc9994ab45ebd72ca2ac1d197817554",
+    "offline-2.log": "7ee1eb8814e57a1ac35da862629d67e3ffb1d5eedecb115bbd2566a49b5ad23b"
+  },
+  "install_plan_sha256": "c832ad1386efbb06d89327cb649f7220d34dbd12a6bf38ee1c0536e118bea128",
+  "kind": "cachy-asahi-preview-1-offline-shell-signed-lifecycle-v1",
+  "lifecycle": [
+    "preview",
+    "install",
+    "ordinary-user activation",
+    "Fish and Zsh startup",
+    "deactivation preserves edits",
+    "remove",
+    "signed reinstall",
+    "final remove"
+  ],
+  "owner": {
+    "consecutive_resource_absence_checks": 2,
+    "cpu_quota": 1,
+    "memory_events": {
+      "high": 0,
+      "low": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_group_kill": 0,
+      "oom_kill": 0,
+      "sock_throttled": 0
+    },
+    "memory_limit": 805306368,
+    "memory_peak": 133345280,
+    "swap_limit": 0
+  },
+  "pacman_database_checks_passed": 2,
+  "public_checksum_file_sha256": "c188dffd43e485c2478f2bd1b0665d6fe6fb0b511c90383d0a1f5878d7f88575",
+  "public_download_archive_sha256": {
+    "cachy-asahi-first-login-0.1.0-3-any.pkg.tar.xz": "c3f3621f2db2a104197882a601e6191b76aec8f2f106f5955902d6325ee7bc97",
+    "cachy-asahi-fish-config-0.1.0-2-any.pkg.tar.xz": "6dee81130f3ba3e570791cf079d2152893461ec27fa6e2e34a3d614986f9a949",
+    "cachy-asahi-hyprland-settings-0.1.0-3-any.pkg.tar.zst": "c920fb0b9bec7370f94faaa4eabaff4b00bfea55310b5970b61935dfe9ed69c1",
+    "cachy-asahi-overlay-preview-1-sources.tar.gz": "d1dcaf3b867acc77dc68df1511939e12a8ed56a96080d471d51cbe10255e28cc",
+    "cachy-asahi-setup-0.3.0-1-any.pkg.tar.xz": "8de3bd0cf2d9333b41925fecdef5cbfe2ec6d40c3424d90746182142e0c7dc47",
+    "cachy-asahi-zsh-config-0.1.0-1-any.pkg.tar.xz": "24ba05b60e2740c2e3b97e91a0e502ba17e53c9c083ea6506d7a5e9de8fb8874"
+  },
+  "recipient": {
+    "architecture": "x86_64",
+    "configuration": "private pacman config and keyring with LocalFileSigLevel = Required TrustedOnly",
+    "official_image_digest": "sha256:fcee73ea1b96e236248f53a213f71276cc9072d9025b58bce9915e32f19963ae",
+    "package_versions": {
+      "coreutils": "9.12-3",
+      "fish": "4.9.3-1",
+      "gnupg": "2.4.9-4",
+      "pacman": "7.1.0.r9.g54d9411-4",
+      "python": "3.14.10-1",
+      "zsh": "5.9.2-1"
+    },
+    "page_size": 4096,
+    "runtime": "disposable network-none Arch Linux container",
+    "runtime_image_id": "sha256:d03e541ef0fdbf063f3fd671d7f79eb875a7680749e0a48018f9e328c0dc8c00"
+  },
+  "refused_with_exact_database_unchanged": [
+    "tampered",
+    "unknown-key",
+    "unsigned"
+  ],
+  "release_source_commit": "565e10bfe7ef00b0528881dfba08e0f0fe50721c",
+  "release_tag": "overlay-preview-1",
+  "result": "PASS",
+  "selected_install_plan": [
+    "cachy-asahi-first-login 0.1.0-3",
+    "cachy-asahi-fish-config 0.1.0-2",
+    "cachy-asahi-setup 0.3.0-1",
+    "cachy-asahi-zsh-config 0.1.0-1"
+  ],
+  "signing": "Disposable TEST only. Detached signatures reverified independently with the isolated public certificate."
+}

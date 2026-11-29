@@ -36,10 +36,9 @@ Air running Asahi, [capture the baseline](../hardware-validation.md#prepare-the-
 verify access to a known-good boot or console and a recoverable backup, and use
 a throwaway user account for activation. Start with the four shell packages.
 
-From the download directory in Bash, preview the transaction. Proceed only if
-the output lists exactly the four packages and versions below. If a package is
-already installed, record its version and keep its verified archive available
-before changing it.
+For this first-install procedure, start with none of the four overlay packages
+installed. From the download directory in Bash, preview the transaction.
+Proceed only if the output lists exactly the four packages and versions below.
 
 ```bash
 packages=(
@@ -132,6 +131,16 @@ The four shell archives passed a combined transaction on disposable Arch
 Linux x86_64. Pacman previewed, installed, removed and reinstalled them. Both
 shells loaded the activated settings, deactivation preserved edits made after
 activation, and final removal restored the exact starting package inventory.
+On November 29, a fresh offline x86_64 container used the same four archives
+with disposable TEST signatures and `LocalFileSigLevel = Required TrustedOnly`.
+An unknown signer, an unsigned archive, and changed archive bytes with the
+original signature each failed before changing the package database. The
+signed archives passed install, ordinary-user activation and deactivation,
+removal and reinstall. Final removal restored the exact package inventory and
+local database. The TEST signer was temporary and separate from the published
+downloads.
+[Signed shell lifecycle receipt](overlay-preview-1/signed-shell-lifecycle-20261129.json)
+
 Separately, the release CLI staged all five archives against the historical
 574-package generic ARM inventory and verified the signed staging bundle from
 a public-key-only keyring. That local rehearsal used a disposable TEST key.
