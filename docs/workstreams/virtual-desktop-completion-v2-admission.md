@@ -176,7 +176,13 @@ cryptographic handoff. A trailing slash in the public subtree argument
 failed the broker's canonical path check before it read the request inputs.
 The corrected caller passes `public`. An independent replay verified the
 refusal and the valid 15-object request, and 23 focused controls passed.
+The corresponding hosted run cleared the cryptographic handoff and stopped
+at the authority file-count guard. Its exported input maps establish 830
+distinct terminal files. The previous guard expected 794. The correction
+requires the candidate to match the exact broker-staged file map and count.
+An equal-count path substitution is refused.
 Accelerated graphics and M2 evidence remain open.
 [Hosted retry](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46214303547)
 · [Receiver correction](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46216519152)
 · [Canonical path trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46217915236)
+· [Authority file-map trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46219360840)
