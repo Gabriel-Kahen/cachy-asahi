@@ -11,24 +11,35 @@ M2 validation and production repository enrollment are pending.
 Download the five package archives and the corresponding source archive from
 the [GitHub prerelease](https://github.com/Gabriel-Kahen/cachy-asahi/releases/tag/overlay-preview-1).
 The [checksum list](overlay-preview-1/SHA256SUMS) is also tracked in this tag.
-In a new directory, with GitHub CLI installed:
+In a new directory, with Bash and GitHub CLI installed:
 
-```sh
+```bash
+set -o pipefail
 gh release download overlay-preview-1 --repo Gabriel-Kahen/cachy-asahi \
-  --pattern '*.pkg.tar.*' --pattern '*-sources.tar.gz' --pattern SHA256SUMS
+  --pattern '*.pkg.tar.*' --pattern '*-sources.tar.gz' --pattern SHA256SUMS &&
+gh api 'repos/Gabriel-Kahen/cachy-asahi/contents/docs/release/overlay-preview-1/SHA256SUMS?ref=overlay-preview-1' \
+  -H 'Accept: application/vnd.github.raw+json' | cmp SHA256SUMS - &&
 sha256sum --strict --check SHA256SUMS
 ```
 
-Compare the downloaded checksum list with the tagged copy. The preview archives
-are unsigned local files. Keep the system's pacman signature policy in force.
-If it requires signed local packages, use the source bundle for inspection
-and wait for the signed repository before installing on that system.
+Continue only after the release checksum list matches the tagged copy and all
+six archives verify. The preview archives are unsigned local files. Keep the
+system's pacman signature policy in force. If it requires signed local packages,
+use the source bundle for inspection and wait for signed packages before
+installing on that system.
 
 ## Install and activate the shell overlay
 
 Use a disposable test system with `fish`, `zsh`, `coreutils`, `gnupg`, `pacman`
-and Python 3.11 or newer already installed. From the download directory in Bash,
-preview the transaction. It should list only the four requested packages.
+and Python 3.11 or newer already installed. For a first trial on a physical M2
+Air running Asahi, [capture the baseline](../hardware-validation.md#prepare-the-draft-machine-evidence),
+verify access to a known-good boot or console and a recoverable backup, and use
+a throwaway user account for activation. Start with the four shell packages.
+
+From the download directory in Bash, preview the transaction. Proceed only if
+the output lists exactly the four packages and versions below. If a package is
+already installed, record its version and keep its verified archive available
+before changing it.
 
 ```bash
 packages=(
@@ -38,6 +49,18 @@ packages=(
   cachy-asahi-first-login-0.1.0-3-any.pkg.tar.xz
 )
 pacman -U --print-format '%n %v' -- "${packages[@]}"
+```
+
+```text
+cachy-asahi-fish-config 0.1.0-2
+cachy-asahi-zsh-config 0.1.0-1
+cachy-asahi-setup 0.3.0-1
+cachy-asahi-first-login 0.1.0-3
+```
+
+The order may vary. Review pacman's transaction summary again before confirming.
+
+```bash
 sudo pacman -U -- "${packages[@]}"
 ```
 
@@ -112,6 +135,16 @@ activation, and final removal restored the exact starting package inventory.
 Separately, the release CLI staged all five archives against the historical
 574-package generic ARM inventory and verified the signed staging bundle from
 a public-key-only keyring. That local rehearsal used a disposable TEST key.
+
+On November 27, a separate offline rehearsal installed the same five package
+archives as part of the Asahi629 transaction in an emulated AArch64 guest with
+16 KiB pages and TEST signatures. All five remained installed through the
+three vendor-package version reversals. The test verified 362 protected boot
+and mount entries at the recorded checkpoints and restored the original
+initramfs. This was a package transaction on a disposable Asahi filesystem.
+Full overlay removal in that composition, default Apple boot, and physical
+installation and recovery remain pending.
+[Asahi629 installation and reversal](../workstreams/supported-composition-maintenance.md#november-27-offline-installation-and-reversal)
 
 | Package | Build source | Validation |
 | --- | --- | --- |
