@@ -97,3 +97,46 @@ exercise the three-version maintenance delta alongside protected changes.
 python3 -I -B scripts/update/test_asahi629_preflight.py
 python3 -I -B scripts/update/test_platform_policy.py
 ```
+
+## Database-only update and recovery rehearsal
+
+The November 28 rehearsal used the independently read back 629-package ALPM
+database captured from the stopped Asahi guest. It verified the retained
+vendor signatures, installed the four updater-runtime records into a private
+database copy, and prepared and committed exactly three forward and three
+inverse records under required package and database signatures. The
+updater archive and repository databases used a new disposable one-day TEST
+key. The package transactions used pacman's `--dbonly --noscriptlet` in
+private user and network namespaces. Both namespaces, the temporary local
+database, the file-only repositories and the TEST signing home were scoped
+to this rehearsal.
+
+| Checkpoint | Package records | Inventory SHA-256 |
+| --- | ---: | --- |
+| Stopped captured baseline | 629 | `f335e8430a1d6f8463e95e16524cf78fc224c24fb31cf7723370490bae9fa` |
+| Bootstrap | 633 | `57e70c2237a0fdf4f65710ecf9c7874e1bec964b0afe44c2ca9263e66d0c3828` |
+| Candidate | 633 | `deac6bff19189ae3351e562048fd9bce8e12394b571325ce96a3e9246c77bb8d` |
+| Recovery | 633 | `57e70c2237a0fdf4f65710ecf9c7874e1bec964b0afe44c2ca9263e66d0c3828` |
+
+Recovery restored the selected NetworkManager, Perl and Python versions.
+All 630 other records matched byte for byte throughout the forward and
+inverse operations, and install reasons stayed consistent. Three negative
+controls preserved the local database: an unsigned updater, an exchanged
+repository signature, and a correctly signed repository whose candidate
+Python archive had the old Python archive's detached ALARM signature. The
+source database matched after the run. The rehearsal receipt SHA-256 is
+`551352a12a65c0d3a23d198bbbd0e1606246a98cbd820c947ec92546b286dce1`.
+
+Use the exact stopped capture parent that contains `manifest.json`,
+`rollback.lock` and `local/`, along with the operands from the preflight.
+
+```sh
+unshare --user --map-root-user --net -- python3 -I -B scripts/update/asahi629_recovery_rehearsal.py \
+  --capture "$ACTUAL_ASAHI629_CAPTURE" --media "$RETAINED_ASAHI629_MEDIA" \
+  --updater "$UPDATER_ARCHIVE" --updater-runtime "$Q3_VENDOR_MEDIA"
+```
+
+This receipt qualifies the signed package-database round trip. The
+installed updater, AArch64 runtime ABI, payload rollback, hook behavior,
+and actual boot and session recovery still need execution. A coordinated
+Apple platform update also needs its own protected transition inputs.
