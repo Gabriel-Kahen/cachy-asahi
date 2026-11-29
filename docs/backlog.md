@@ -86,6 +86,12 @@ only the Fish package and exercised staging, comparison and withdrawal.
   Weston/Pixman and Lavapipe runtime at all three checkpoints. The exact
   inventory and all 362 protected entries restored. Portal, accessibility,
   printing and XWayland remain separate runtime checks.
+  The separate emulated AArch64 16 KiB diagnostics replay verified AT-SPI
+  focus and retirement under the vendor, replacement and restored
+  providers. XWayland held on the standard pre-existing X11 directory and
+  CUPS held on its executable identity check. The corrections passed a
+  private native control for all three diagnostics. Their exact ARM16K
+  rerun remains open.
   [Full-build record](../scripts/integration/qt612_full_16k_preflight/README.md)
   · [Package evidence](../scripts/integration/qt612_full_16k_preflight/PACKAGING.md)
   · [Installed lifecycle](../scripts/integration/qt612_installed_16k_preflight/README.md#corrected-installed-trial-november-26-2026)
@@ -93,6 +99,7 @@ only the Fish package and exercised staging, comparison and withdrawal.
   · [Successor build and recovery](../scripts/integration/qt612_vulkan_md4c_successor/README.md#november-27-build-and-offline-package-recovery)
   · [6.12.0-3 scoped replacement](../scripts/integration/qt612_r132_replacement/README.md#corrected-scoped-guest-trial-november-27)
   · [6.12.0-4 verified parity lifecycle](../scripts/integration/qt612_r132_replacement/PARITY-TRIAL.md#verified-installed-lifecycle-on-november-28)
+  · [Scoped desktop diagnostics](../scripts/integration/qt629_desktop_trial/README.md)
 - The virtual desktop successor requires a terminal event after guest
   cleanup, bounded UART EOF, and outer-reader verification before accepting
   frames. The retained-input run `45731218357` authenticated all 45 tooling objects,
