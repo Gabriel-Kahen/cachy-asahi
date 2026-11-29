@@ -3,6 +3,7 @@
 """Run both Qt XCB routes against one owned headless Weston/XWayland fixture."""
 
 import argparse
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -22,6 +23,34 @@ SCOPE = run_path(str(HERE / "witness.py"))
 BASE, need = SCOPE["BASE"], SCOPE["need"]
 X11 = Path("/tmp/.X11-unix")
 USER = 65534
+
+
+def directory_identity(path):
+    info = path.lstat()
+    return info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid
+
+
+@contextmanager
+def x11_namespace(directory):
+    def no_locks():
+        return not any(directory.parent.glob(".X[0-9]*-lock"))
+
+    need(no_locks(), "XWayland needs an unused guest X11 namespace")
+    created = BASE["path_absent"](directory)
+    if created:
+        directory.mkdir(mode=0o700)
+    identity = directory_identity(directory)
+    mode, uid, gid = identity[2:]
+    expected = (0o700, os.geteuid(), os.getegid()) if created else (0o1777, 0, 0)
+    need(stat.S_ISDIR(mode) and (stat.S_IMODE(mode), uid, gid) == expected and not any(directory.iterdir()),
+         "XWayland needs an empty standard X11 socket directory or its own private directory")
+    try:
+        yield
+    finally:
+        need(directory_identity(directory) == identity and not any(directory.iterdir()) and no_locks(),
+             "X11 socket directory changed or retained display entries")
+        if created:
+            directory.rmdir()
 
 
 def ordinary_socket(path):
@@ -149,12 +178,7 @@ def run(args):
          "Expected a fresh canonical XWayland evidence directory")
     output.mkdir(mode=0o700)
 
-    need(not X11.exists() and not any(Path("/tmp").glob(".X[0-9]*-lock")),
-         "XWayland needs an unused guest X11 namespace")
-    X11.mkdir(mode=0o700)
-    x11_id = BASE["identity"](X11)
-    x11_paths = None
-    try:
+    with x11_namespace(X11):
         with tempfile.TemporaryDirectory(dir="/tmp", prefix="qt629-x11-") as folder, tempfile.TemporaryFile() as trace:
             runtime = Path(folder)
             wayland = runtime / "wayland-qt629"
@@ -163,7 +187,6 @@ def run(args):
                                        start_new_session=True)
             try:
                 display, path, lock, identity, wl_peer, child = x11_endpoint(process, trace, wayland)
-                x11_paths = path, lock
                 reports = {}
                 for mode in ("egl", "auto"):
                     client, compositor, raw = one_mode(probe, args.guest_nonce, mode, display, process, trace, runtime)
@@ -176,13 +199,9 @@ def run(args):
                 trace.flush()
                 (output / "weston.log").write_bytes(read_trace(trace))
             need(retirement == dict(signals=["SIGTERM"], forced=False, exit=0, reaped=True, group_absent=True)
-                 and BASE["group_absent"](process.pid) and all(not leaf.exists() for leaf in (
-                     wayland, Path(str(wayland) + ".lock"), *x11_paths)),
+                 and BASE["group_absent"](process.pid) and all(BASE["path_absent"](leaf) for leaf in (
+                     wayland, Path(str(wayland) + ".lock"), path, lock)),
                  "Weston or XWayland session did not retire normally")
-    finally:
-        need(BASE["identity"](X11) == x11_id and not any(X11.iterdir()),
-             "Owned X11 socket directory was replaced or still has sockets")
-        X11.rmdir()
 
     need(ACCESS["executable"](probe) == probe_pin, "Qt XWayland probe executable changed")
     return dict(kind="QT629_XWAYLAND_DIAGNOSTIC_V1", status="PASS_XWAYLAND_SOFTWARE",

@@ -79,7 +79,10 @@ to its owned XWayland surface and presentation.
 
 Use the selected offline AArch64 16 KiB guest as UID/GID 65534 without
 supplementary groups. Compile the client, stage the exact Weston archive
-members as root, and use a fresh evidence directory and X11 namespace.
+members as root, and use a fresh evidence directory. Start with an empty X11
+namespace and no display lock files. The supervisor can use the standard
+root-owned sticky `/tmp/.X11-unix` created by systemd-tmpfiles and leaves it
+in place. If it creates a private directory, it removes it after retirement.
 
 ```sh
 python3 -I -B run.py --guest-nonce "$guest_nonce" --weston-root "$weston_fixture" \
@@ -100,4 +103,5 @@ physical acceleration remain open.
 
 ```sh
 python3 -I -B test_witness.py
+python3 -I -B test_namespace.py
 ```
