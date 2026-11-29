@@ -226,20 +226,40 @@ def codes(code):
         if isinstance(value, types.CodeType): yield from codes(value)
 
 
-def constants(raw):
-    result = {}
+def referenced_names(expressions):
+    return {node.id for expr in expressions if expr is not None for node in ast.walk(expr)
+            if isinstance(node,ast.Name) and isinstance(node.ctx,ast.Load)} - {'frozenset'}
+
+
+def constants(raw, required=None, *, before=None):
+    assignments = []
     for node in ast.parse(raw).body:
+        if before is not None and node.lineno >= before:
+            break
         if isinstance(node,ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0],ast.Name):
             name = node.targets[0].id
             if name.isupper():
-                result[name] = eval(compile(ast.Expression(node.value),'source-constant','eval'),
-                                    {'__builtins__':{},'frozenset':frozenset},result)
+                assignments.append((name,node.value))
+    if required is not None:
+        # Resolve each referenced value with the assignments visible to it.
+        remaining, selected = set(required), []
+        for name, expression in reversed(assignments):
+            if name in remaining:
+                selected.append((name,expression))
+                remaining.remove(name)
+                remaining.update(referenced_names((expression,)))
+        need(not remaining, 'context-refused')
+        assignments = reversed(selected)
+    result = {}
+    for name, expression in assignments:
+        result[name] = eval(compile(ast.Expression(expression),'source-constant','eval'),
+                            {'__builtins__':{},'frozenset':frozenset},result)
     return result
 
 
 def defaults(function, declaration, scope):
     def value(node):
-        return eval(compile(ast.Expression(node),'source-default','eval'),{'__builtins__':{}},scope)
+        return eval(compile(ast.Expression(node),'source-default','eval'),{'__builtins__':{},'frozenset':frozenset},scope)
     positional = tuple(value(node) for node in declaration.args.defaults) or None
     keyword = {name.arg:value(node) for name,node in zip(declaration.args.kwonlyargs,
                                                        declaration.args.kw_defaults) if node is not None} or None
@@ -274,8 +294,14 @@ def authenticate_class(value, name, path, raw, *, registered=True):
     cls = type(value)
     need(type(cls) is type and cls.__name__ == cls.__qualname__ == name and cls.__bases__ == (object,), 'context-refused')
     expected = {code.co_qualname:code for code in codes(compile(raw, str(path), 'exec'))}
-    declarations = {node.name:node for cls_node in ast.parse(raw).body if isinstance(cls_node,ast.ClassDef)
-                    and cls_node.name == name for node in cls_node.body if isinstance(node,ast.FunctionDef)}
+    classes = [node for node in ast.parse(raw).body if isinstance(node,ast.ClassDef) and node.name == name]
+    need(len(classes) == 1, 'context-refused')
+    source_class = classes[0]
+    declarations = {node.name:node for node in source_class.body if isinstance(node,ast.FunctionDef)}
+    names = referenced_names(
+        expression for declaration in declarations.values()
+        for expression in (*declaration.args.defaults,*declaration.args.kw_defaults))
+    scope = constants(raw,names,before=source_class.lineno)
     methods = {code.co_name:code for code in expected.values() if code.co_qualname.startswith(name+'.')
                and '.' not in code.co_qualname[len(name)+1:]}
     for key, code in methods.items():
@@ -292,7 +318,7 @@ def authenticate_class(value, name, path, raw, *, registered=True):
                  and function.__defaults__ is None and function.__kwdefaults__ is None, 'context-refused')
             function = function.__wrapped__
         need(type(function) is types.FunctionType and function.__code__ == code, 'context-refused')
-        defaults(function,declarations[key],constants(raw))
+        defaults(function,declarations[key],scope)
     allowed = set(methods) | {'__module__','__doc__','__dict__','__weakref__','__slots__',
                             '__firstlineno__','__static_attributes__'} | set(vars(cls).get('__slots__',()))
     need(set(vars(cls)) <= allowed, 'context-refused')
@@ -379,7 +405,8 @@ class RootCallbacks:
         need(all(globals().get(key) == value for key,value in scope.items()), 'context-refused')
         declarations = {node.name:node for node in ast.parse(sources.raw[OWN]).body if isinstance(node,ast.FunctionDef)}
         for function in (need, digest, encoded, decode, check, relative, identity, directory, read,
-                         close_owned, mkdir, write, codes, constants, defaults, slot_shape, state_shape, authenticate_class, load_module):
+                         close_owned, mkdir, write, codes, referenced_names, constants, defaults, slot_shape,
+                         state_shape, authenticate_class, load_module):
             sources.global_function(function)
             unwrapped = getattr(function,'__wrapped__',function)
             defaults(unwrapped,declarations[unwrapped.__name__],scope)

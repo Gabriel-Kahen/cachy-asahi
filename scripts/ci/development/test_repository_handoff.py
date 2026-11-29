@@ -892,6 +892,9 @@ packages/shells/cachy-asahi-zsh-autosuggestions/zsh-autosuggestions.zsh
             module.Path(self.root/'controller-source-only'),
             self.a.decode(self.sources.raw['scripts/ci/integration.lock.json']),self.grant['source_commit'])
         with patch.object(self.session,'controller',controller):self.check()
+        path='scripts/ci/integration.py'
+        self.assertIs(self.authority.authenticate_class(controller,'Controller',self.session.view_root/path,
+            self.sources.raw[path],registered=False),module.__dict__)
         self.assertEqual(controller.report['stages'],{})
         self.assertEqual(controller.report['status'],'FAIL')
 

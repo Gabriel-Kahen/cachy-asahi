@@ -23,6 +23,40 @@ spec = importlib.util.spec_from_file_location('repository_authority_tests_source
 a = importlib.util.module_from_spec(spec); sys.modules[spec.name] = a; spec.loader.exec_module(a)
 
 
+class ClassDefaultTests(unittest.TestCase):
+    def test_referenced_constants_and_frozenset_defaults_are_checked(self):
+        raw = b'''
+import math
+UNRELATED = math.pi
+NUMBER = 3
+SET = frozenset((NUMBER,))
+NESTED = (SET, NUMBER)
+NUMBER = 4
+class Fixture:
+    def verify(self, expected=NESTED, *, allowed=frozenset((NUMBER,))):
+        return expected, allowed
+NUMBER = 99
+'''
+        path = Path('/inert-default-fixture.py')
+
+        def load(source):
+            module = types.ModuleType('inert_fixture')
+            module.__file__ = str(path)
+            exec(compile(source,str(path),'exec'),module.__dict__)
+            return module
+
+        module = load(raw)
+        instance = module.Fixture()
+        self.assertIs(a.authenticate_class(instance,'Fixture',path,raw,registered=False),module.__dict__)
+        with mock.patch.object(module.Fixture.verify,'__defaults__',((frozenset({4}),4),)):
+            with self.assertRaisesRegex(a.Refused,'context-refused'):
+                a.authenticate_class(instance,'Fixture',path,raw,registered=False)
+        dynamic = raw.replace(b'expected=NESTED',b'expected=UNRELATED')
+        module = load(dynamic)
+        with self.assertRaisesRegex(a.Refused,'context-refused'):
+            a.authenticate_class(module.Fixture(),'Fixture',path,dynamic,registered=False)
+
+
 def source_gate():
     """Only actual data constants/case validator; no authenticated gate execution."""
     path = ROOT/a.PHASE/'gate.py'; raw = path.read_bytes()
