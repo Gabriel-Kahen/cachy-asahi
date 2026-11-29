@@ -1598,6 +1598,22 @@ def phase_result(value, files, descriptor, modules, *, deadline=None):
     return value
 
 
+def phase_modules(sources, graph):
+    phase = graph['phase']
+    require(type(phase) is dict and set(phase) == {'dependencies','phases','gate','adapter'},
+            'phase-module-refused')
+    files = {'scripts/port/repository-native-handoff/entry.py':graph['entry']}
+    selected = {'scripts/port/repository-client-phase-stage/'+name+'.py':module for name,module in phase.items()}
+    files.update(selected)
+    compiled = {}
+    for path,module in selected.items():
+        require(type(module) is types.ModuleType and module.__file__ == str(sources.root/path),
+                'phase-module-refused')
+        # The dependency loader keeps these namespaces private throughout the Session.
+        sources.graph_namespace(module,path,files,{},compiled)
+    return phase
+
+
 def phase_capture(development, deadline):
     require(development.repository_capture is not None,'phase-return-authority-required')
     session,status_raw,descriptor_raw,descriptor_sha = development.repository_capture
@@ -1643,13 +1659,7 @@ def phase_capture(development, deadline):
             type(descriptor['receipt_sha256']) is str and re.fullmatch('[0-9a-f]{64}',descriptor['receipt_sha256']) and
             type(descriptor['public_files']) is dict and 0 < len(descriptor['public_files']) <= 513,
             'phase-descriptor-refused')
-    modules = session.source_graph['phase'];gate, adapter = modules['gate'],modules['adapter']
-    for key in ('gate','adapter'):
-        path = 'scripts/port/repository-client-phase-stage/'+key+'.py'
-        require(modules[key].__file__ == str(development.root/path),'phase-module-refused')
-        for function in modules[key].__dict__.values():
-            if isinstance(function,types.FunctionType):session.sources.global_function(function)
-    return phase_files(Path(descriptor['path']),descriptor,modules,deadline)
+    return phase_files(Path(descriptor['path']),descriptor,phase_modules(session.sources,session.source_graph),deadline)
 
 
 def phase_files(root, descriptor, modules, deadline):

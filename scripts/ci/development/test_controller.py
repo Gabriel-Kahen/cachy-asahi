@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from types import ModuleType, SimpleNamespace
+from types import FunctionType, ModuleType, SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -1229,6 +1229,31 @@ class PhaseSchemaTests(unittest.TestCase):
         self.assertEqual(set(self.value),controller.PHASE_RESULT_KEYS);self.check()
         self.assertTrue(controller.public_policy().PRIVATE_CONTENT.search(self.a.encoded(self.value).decode()))
         self.assertEqual(self.value['native_build'],'NOT RUN')
+
+    def test_private_phase_modules_reauthenticate_without_registration(self):
+        sources, graph = self.fixture.sources, self.fixture.session.source_graph
+        registrations = {module.__name__:sys.modules.get(module.__name__) for module in self.modules.values()}
+        for module in self.modules.values():
+            self.assertIsNot(registrations[module.__name__], module)
+        gate = self.modules['gate']
+        with self.assertRaisesRegex(self.fixture.a.Refused, 'callback-refused'):
+            sources.global_function(gate.accept)
+        self.assertIs(controller.phase_modules(sources, graph), self.modules)
+
+        accept = gate.accept
+        changed_code = accept.__code__.replace(co_consts=accept.__code__.co_consts + ('unreviewed',))
+        for kind, code, namespace in (
+            ('foreign globals', accept.__code__, dict(accept.__globals__)),
+            ('unreviewed code', changed_code, accept.__globals__),
+        ):
+            replacement = FunctionType(code, namespace, accept.__name__, accept.__defaults__, accept.__closure__)
+            replacement.__kwdefaults__ = accept.__kwdefaults__
+            with self.subTest(kind=kind), patch.object(gate, 'accept', replacement):
+                with self.assertRaisesRegex(self.fixture.a.Refused, 'callback-refused'):
+                    controller.phase_modules(sources, graph)
+
+        self.assertIs(controller.phase_modules(sources, graph), self.modules)
+        self.assertEqual({name:sys.modules.get(name) for name in registrations}, registrations)
 
     def test_wrong_passphrase_action_value_location_or_executable_refuse(self):
         for kind in ('nonempty','missing','option-equals','file-option','wrong-action','false','wrong-tool','extra-key','alias'):
