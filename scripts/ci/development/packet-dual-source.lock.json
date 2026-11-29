@@ -1816,11 +1816,11 @@
     },
     "scripts/ci/development/test_virtual_stage.py": {
       "mode": 420,
-      "sha256": "97b5b19a4325d4a3eab8646f6e1b0b437de22500d63d94c94cba57319483bb30"
+      "sha256": "bd34465578c79a248a4bf33496e2390745cf96d2b1c04418ccfd03cb3d8b6dfb"
     },
     "scripts/ci/development/virtual_stage.py": {
       "mode": 420,
-      "sha256": "00970f698d497b1bd6e8ef95e0156d209e918c54fa57a8ea7262b6f353d98878"
+      "sha256": "7a47666bfc10b7cbf3f097db720ff8742719f2a4a5604e695cd6c19a5d81dd8f"
     },
     "scripts/ci/freeze.py": {
       "mode": 420,
@@ -2152,7 +2152,7 @@
     },
     "scripts/virtual/controller.py": {
       "mode": 420,
-      "sha256": "d2ad32511d0973821406d286e43c27fb0d92e4e7ed7b4fa80229e855a97c2fd0"
+      "sha256": "de413c07be5cea3f7e4f6cc796f40c5c97a38bd14a60c0dae0dce6c824de2dac"
     },
     "scripts/virtual/gbm_probe.c": {
       "mode": 420,
@@ -2160,7 +2160,7 @@
     },
     "scripts/virtual/guest.py": {
       "mode": 420,
-      "sha256": "1a642f3e6102d76fc4d2885eb0554a73e5b0bf8c122c4fb5376321d2a1233a93"
+      "sha256": "9a328b149dc29c3579f9866de385bca277f77a08e6de5c98f2355bf71eaf9714"
     },
     "scripts/virtual/image_decode_probe.c": {
       "mode": 420,
@@ -2176,11 +2176,11 @@
     },
     "scripts/virtual/run.py": {
       "mode": 420,
-      "sha256": "e96ec9b61dc26fa622702ef871bcdf9f53f3fd08ee12b5df03991163460d5766"
+      "sha256": "707b3eae2ff4e83ec9c534346968bf05f5e7d1077484138f2aef27260f3b26ab"
     },
     "scripts/virtual/test_controller.py": {
       "mode": 420,
-      "sha256": "575df10239e1917b1d7b079dbcbd9228ba32ecb4c9428c414e57a9748f68dc6d"
+      "sha256": "6592c84ed0cbff1ae999ffb678d79ecf4fb93725683977489a757238b677dabc"
     },
     "scripts/virtual/test_image_decode_probe.py": {
       "mode": 420,
