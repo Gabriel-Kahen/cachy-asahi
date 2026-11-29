@@ -82,6 +82,13 @@ def source_selection(source, *, desktop_diagnostics=False, cups_diagnostics=Fals
     return {name: C.read(source / name, SOURCE_CAP, collect=False)[1] for name in sorted(paths)}
 
 
+def require_stopped_reader(source):
+    # The actor and owner both use this reader after QEMU has exited.
+    relative = C.FROZEN.relative_to(HERE.parents[2])
+    size, digest = C.FROZEN_PIN
+    C.read(source / relative, size, C.file_pin(size, digest), collect=False)
+
+
 def selected_originals(handoff, digest, r132, *, profile=None):
     raw, pin = C.external(handoff, 32 << 10, digest)
     value = C.json_body(raw, canonical=True)
@@ -186,6 +193,7 @@ def prepare(*, run, preview, handoff, handoff_sha, qt_source, r132, output,
             test_review=None, test_paths=None, wayland_socket=None, reviewed_source_pins=None,
             weston_receipt=None, weston_receipt_sha=None, profile=None, desktop_diagnostics=False, desktop_cups_media=None):
     """Create a fresh private packet and return its unissued preparation pin."""
+    require_stopped_reader(qt_source)
     legacy, retained, authority_pin = retained_controller(run)
     profile_arg = {} if profile is None else {"profile": P["checked_profile"](profile)}
     originals, handoff_pin, predecessor = selected_originals(handoff, handoff_sha, r132, **profile_arg)

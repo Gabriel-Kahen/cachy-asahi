@@ -88,6 +88,21 @@ class PreparationTests(unittest.TestCase):
             self.prepare(wayland_socket="/run/qt629-wl/wayland-0")
         self.assertFalse((self.root / "preparation").exists())
 
+    def test_sparse_source_requires_the_exact_stopped_reader_before_staging(self):
+        sparse = self.root / "source"
+        sparse.mkdir()
+        with self.assertRaises(FileNotFoundError):
+            self.prepare(qt_source=sparse)
+        self.assertFalse((self.root / "preparation").exists())
+        reader = sparse / C.FROZEN.relative_to(ROOT)
+        reader.parent.mkdir(parents=True)
+        original = C.FROZEN.read_bytes()
+        reader.write_bytes(b"!" + original[1:])
+        with self.assertRaises(ValueError):
+            S["require_stopped_reader"](sparse)
+        reader.write_bytes(original)
+        S["require_stopped_reader"](sparse)
+
     def test_fresh_output_and_nonce_are_required(self):
         with patch.object(S["secrets"], "token_hex", return_value="b" * 32):
             with self.assertRaisesRegex(ValueError, "Fresh Qt trial nonce"):

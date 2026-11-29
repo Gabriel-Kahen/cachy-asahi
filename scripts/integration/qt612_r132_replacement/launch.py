@@ -83,6 +83,7 @@ def prepared(authority, path, stage, source, *, current=True):
          and packet["preparation"] == "GUEST_FRAGMENT_STAGED" and packet["pending"] == []
          and packet["nonce"] == authority["nonce"] and packet["predecessor_nonce"] != packet["nonce"]
          and packet["retained"]["actor_image"] == ACTOR_IMAGE, "Completed fresh unissued Qt629 preparation required")
+    M["require_stopped_reader"](source)
     pins = packet["staged"]
     need(pins["kind"] == "QT629_HOST_STAGE_UNISSUED_V1" and pins["authority"] is None
          and pins["path"] == str(Path(ref["path"]).parent / "stage")
