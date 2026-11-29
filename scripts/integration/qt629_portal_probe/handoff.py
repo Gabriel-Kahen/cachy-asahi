@@ -17,6 +17,7 @@ ATSPI = SimpleNamespace(**run_path(str(HERE.parent / "qt629_atspi_probe/run.py")
 TARGET = Path("/trial-scratch")
 DEV = Path("/dev")
 SEAT_SOCKET = Path("/run/seatd.sock")
+WESTON_SOCKET = "/run/qt629-wl/wayland-0"
 SEATD = Path("/usr/bin/seatd")
 SEATD_PIN = {"bytes": 67760, "sha256": "20fbb79ec7633f7e0db4fb571853c73a050087f594ba8a2a9e989e59bf3b2bc3"}
 BASE_DEV = {"fd", "full", "null", "random", "stderr", "stdin", "stdout", "tty", "urandom", "zero"}
@@ -50,7 +51,25 @@ def check_mounts(raw):
              "ScreenCast target mount options differ: " + path)
 
 
-def guest(nonce, width, height):
+def runtime_state(weston_socket):
+    directory = TARGET / "run"
+    entries = {p.name for p in directory.iterdir()}
+    if weston_socket is None:
+        need(not entries, "Expected fresh guest target /run")
+        return ()
+    need(weston_socket == WESTON_SOCKET and entries == {"qt629-wl"},
+         "Expected only the selected existing Weston runtime under guest /run")
+    runtime = directory / "qt629-wl"
+    socket = runtime / "wayland-0"
+    parent, endpoint = runtime.lstat(), socket.lstat()
+    need(stat.S_ISDIR(parent.st_mode) and stat.S_IMODE(parent.st_mode) == 0o700
+         and stat.S_ISSOCK(endpoint.st_mode) and
+         all(info.st_uid == info.st_gid == ATSPI.USER for info in (parent, endpoint)),
+         "Selected Weston runtime or socket differs")
+    return tuple((info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid) for info in (parent, endpoint))
+
+
+def guest(nonce, width, height, *, weston_socket=None):
     # Leave guest device and target paths untouched until the boot selection is proven.
     CAPSULE.boot_binding(Path("/proc/cmdline").read_text(), nonce, width, height, selected=True)
     need(os.getuid() == os.geteuid() == os.getgid() == os.getegid() == 0
@@ -59,8 +78,9 @@ def guest(nonce, width, height):
          "ScreenCast handoff requires root in the selected offline AArch64 16 KiB guest")
     check_mounts(Path("/proc/self/mountinfo").read_text())
     need(all(path.resolve(strict=True) == path for path in (TARGET, TARGET / "run", TARGET / "dev", DEV))
-         and {p.name for p in (TARGET / "dev").iterdir()} == BASE_DEV and not list((TARGET / "run").iterdir()),
-         "ScreenCast handoff requires fresh guest target /dev and /run")
+         and {p.name for p in (TARGET / "dev").iterdir()} == BASE_DEV,
+         "ScreenCast handoff requires fresh guest target /dev")
+    return runtime_state(weston_socket)
 
 
 def checked_chroot_path(inside):
@@ -101,11 +121,11 @@ def probe_argv(prefix, source, nonce, width, height, qt_version, pins, seat_pid,
     return argv
 
 
-def run(*, kind, nonce, width, height, qt_version, source, pins, preflight_only):
+def run(*, kind, nonce, width, height, qt_version, source, pins, preflight_only, weston_socket=None):
     """Caller supplies previously verified source bytes and pins in a root-owned target directory."""
     need(kind == CAPSULE.KIND and type(preflight_only) is bool and qt_version in ("6.12.0-3", "6.12.0-4"),
          "Explicit R132 ScreenCast checkpoint selection required")
-    guest(nonce, width, height)
+    original_runtime = guest(nonce, width, height, weston_socket=weston_socket)
     need(source == "/tmp/qt629-screencast-" + nonce and pins.keys() == {"gbm-probe", "screencast", "picker-atspi"},
          "Expected the selected ScreenCast capsule's fixed staging directory and binaries")
     source_dir = checked_chroot_path(source)
@@ -148,7 +168,7 @@ def run(*, kind, nonce, width, height, qt_version, source, pins, preflight_only)
         need(result["nonce"] == nonce and result["connector"] == connector and result["physical_m2"] == "NOT RUN"
              and result["status"] == ("PASS_DRM_GBM_PREFLIGHT" if preflight_only else "PASS")
              and seat.poll() is None, "Incomplete selected guest ScreenCast or seat evidence")
-    need({p.name for p in (TARGET / "dev").iterdir()} == BASE_DEV and not list((TARGET / "run").iterdir()),
+    need({p.name for p in (TARGET / "dev").iterdir()} == BASE_DEV and runtime_state(weston_socket) == original_runtime,
          "Guest device and seat staging did not retire")
     return {"kind": kind, "connector": connector, "private_seat": retired["seatd"], "session": result,
             "devices": [f"{n.relative}={n.major}:{n.minor}" for n in nodes]}

@@ -97,7 +97,9 @@ def guest(T, G, selected, code, nonce, checkpoint):
     need(checkpoint == CHECKPOINT and selected["nonce"] == nonce and SOURCES <= selected["code"].keys(),
          "Expected only the selected Qt replacement ScreenCast preflight")
     h = G.pinned_module(code / (LANE + "handoff.py"), selected["code"][LANE + "handoff.py"])
-    h.guest(nonce, *h.CAPSULE.MODE)
+    weston_socket = selected["qt_replacement"]["wayland_socket"]
+    need(weston_socket == h.WESTON_SOCKET, "Expected the retained Qt replacement fixture socket")
+    h.guest(nonce, *h.CAPSULE.MODE, weston_socket=weston_socket)
     suffix = "qt629-screencast-" + nonce
     base = TARGET / "tmp" / suffix
     mask = os.umask(0o022)
@@ -113,7 +115,7 @@ def guest(T, G, selected, code, nonce, checkpoint):
             binaries = build(h, base)
             proof = h.run(kind=h.CAPSULE.KIND, nonce=nonce, width=h.CAPSULE.MODE[0], height=h.CAPSULE.MODE[1],
                           qt_version=QT, source="/tmp/" + suffix,
-                          pins={name: row["sha256"] for name, row in binaries.items()}, preflight_only=True)
+                          pins={name: row["sha256"] for name, row in binaries.items()}, preflight_only=True, weston_socket=weston_socket)
         finally:
             shutil.rmtree(base)
     finally:

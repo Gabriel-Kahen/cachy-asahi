@@ -2,8 +2,10 @@
 """Model the selected argv, R132 sysfs graph and chroot boundaries without devices."""
 
 from contextlib import ExitStack
+import os
 from pathlib import Path
 from runpy import run_path
+import socket
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
@@ -151,6 +153,45 @@ class HandoffTests(unittest.TestCase):
                 H.run(**args)
             gpu.assert_not_called()
             make.assert_not_called()
+
+    def test_replacement_preserves_only_the_exact_existing_weston_runtime(self):
+        with TemporaryDirectory() as temp:
+            target = Path(temp)
+            run = target / "run"
+            run.mkdir()
+            runtime = run / "qt629-wl"
+            endpoint = runtime / "wayland-0"
+            real_lstat = Path.lstat
+
+            def owned_lstat(path):
+                info = real_lstat(path)
+                if path not in (runtime, endpoint):
+                    return info
+                fields = list(info)
+                fields[4] = fields[5] = H.ATSPI.USER
+                return os.stat_result(fields)
+
+            with patch.dict(H.runtime_state.__globals__, {"TARGET": target}), patch.object(Path, "lstat", owned_lstat):
+                self.assertEqual(H.runtime_state(None), ())
+                runtime.mkdir(mode=0o700)
+                with socket.socket(socket.AF_UNIX) as compositor:
+                    compositor.bind(str(endpoint))
+                    original = H.runtime_state(H.WESTON_SOCKET)
+                    self.assertEqual(len(original), 2)
+                    self.assertEqual(H.runtime_state(H.WESTON_SOCKET), original)
+                    with self.assertRaisesRegex(ValueError, "fresh"):
+                        H.runtime_state(None)
+                    stale = run / "seatd.sock"
+                    stale.touch()
+                    with self.assertRaisesRegex(ValueError, "selected existing Weston"):
+                        H.runtime_state(H.WESTON_SOCKET)
+                    stale.unlink()
+                    with self.assertRaisesRegex(ValueError, "selected existing Weston"):
+                        H.runtime_state("/run/unselected/wayland-0")
+                    endpoint.unlink()
+                    with socket.socket(socket.AF_UNIX) as replacement:
+                        replacement.bind(str(endpoint))
+                        self.assertNotEqual(H.runtime_state(H.WESTON_SOCKET), original)
 
     def test_partial_node_handoff_removes_only_created_nodes(self):
         with TemporaryDirectory() as temporary:

@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: MIT
 """Source and receipt controls for the unissued ARM64 ScreenCast preflight."""
 
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 from pathlib import Path
 from runpy import run_path
@@ -63,6 +65,39 @@ def run():
             with patch.dict(S.installed.__globals__, {"checked_command": command}), \
                     patch.object(S.ATSPI, "executable", return_value=S.PICKER_ARCHIVE_MEMBER):
                 self.assertEqual(S.installed(version, {}), expected)
+
+    def test_replacement_selects_the_plan_weston_socket_through_handoff(self):
+        with TemporaryDirectory() as temporary:
+            target = Path(temporary)
+            (target / "tmp").mkdir()
+            calls = []
+            mode = (1280, 800)
+            socket = M.H.WESTON_SOCKET
+            row = outcome()
+
+            def verify(nonce, width, height, *, weston_socket):
+                calls.append(("guest", nonce, (width, height), weston_socket))
+
+            def handoff(**kwargs):
+                self.assertIs(kwargs["preflight_only"], True)
+                calls.append(("run", kwargs["nonce"], (kwargs["width"], kwargs["height"]), kwargs["weston_socket"]))
+                return row["proof"]
+
+            module = SimpleNamespace(CAPSULE=SimpleNamespace(KIND="qt629-r132-mmio-screencast-v1", MODE=mode),
+                                     WESTON_SOCKET=socket, guest=verify, run=handoff)
+            selected = {"nonce": NONCE, "code": dict.fromkeys(P.SOURCES, SOURCE),
+                        "qt_replacement": {"wayland_socket": socket}}
+            source = SimpleNamespace(read=lambda *args, **options: b"selected source")
+            guest = SimpleNamespace(pinned_module=lambda *args: module)
+            uart = StringIO()
+            with patch.dict(P.guest.__globals__, {"TARGET": target, "build": lambda *_: row["binaries"]}), redirect_stdout(uart):
+                P.guest(source, guest, selected, Path("/trial-code"), NONCE, P.CHECKPOINT)
+                with self.assertRaisesRegex(ValueError, "fixture socket"):
+                    P.guest(source, guest, selected | {"qt_replacement": {"wayland_socket": None}},
+                            Path("/trial-code"), NONCE, P.CHECKPOINT)
+            self.assertEqual(calls, [("guest", NONCE, mode, socket), ("run", NONCE, mode, socket)])
+            self.assertEqual(P.from_uart(uart.getvalue().encode(), NONCE, SOURCE), row)
+            self.assertFalse(list((target / "tmp").iterdir()))
 
     def test_three_witnesses_build_as_ordinary_user_and_seal_aarch64(self):
         with TemporaryDirectory() as temporary:
