@@ -111,9 +111,14 @@ monitor retry advanced to the Portal frontend owner check. Full ScreenCast
 remains open because the pinned kernel disables FUSE, which the stock
 frontend's document service needs. The stopped run again verified vendor
 restoration and the protected platform paths.
+A separate built-only 16 KiB reference Image enables FUSE. A guest-only
+observer is source-tested for the device and Documents readiness checks.
+The private mount-authority handoff and detached-helper retirement still
+need qualification.
 [GTK/GLib evidence](workstreams/supported-composition-maintenance.md)
 · [Qt desktop evidence](../scripts/integration/qt629_desktop_trial/README.md#november-29-lower-memory-arm64-run)
 · [ScreenCast evidence](../scripts/integration/qt629_portal_probe/README.md#november-29-full-screencast-rehearsal)
+· [FUSE reference build and observer](../scripts/integration/qt629_portal_fuse_probe/README.md#november-29-fuse-enabled-reference-build)
 
 The signed updater forward and inverse passed separate database and copied
 payload checks. Its configured 16 KiB guest also passed the installed
