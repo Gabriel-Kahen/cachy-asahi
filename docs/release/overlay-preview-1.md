@@ -32,9 +32,9 @@ installing on that system.
 
 Use a disposable test system with `fish`, `zsh`, `coreutils`, `gnupg`, `pacman`
 and Python 3.11 or newer already installed. For a first trial on a physical M2
-Air running Asahi, [capture the baseline](../hardware-validation.md#prepare-the-draft-machine-evidence),
-verify access to a known-good boot or console and a recoverable backup, and use
-a throwaway user account for activation. Start with the four shell packages.
+Air running Asahi, use the [physical shell overlay trial](overlay-preview-1/m2-shell-trial.md).
+It captures the before, installed, and removed package inventories, checks the
+exact transaction plan, and exercises activation in a throwaway user account.
 
 For this first-install procedure, start with none of the four overlay packages
 installed. From the download directory in Bash, preview the transaction.
