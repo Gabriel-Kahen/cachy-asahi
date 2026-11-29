@@ -372,3 +372,25 @@ permanent compatible composition remains open.
 | --- | --- |
 | Unissued 629-package compatibility projection | `84317786d3417dac6a44acdf34aec62225dfde2c271ff1b2a3dd4a0ac12bd3be` |
 | Mechanical signature-required ALPM preparation | `6574fdb2a016b62b8d2a93edbab88a300471a703bb58f483216c238f470c0fb4` |
+
+### November 29 protected composition review
+
+Independent stopped-disk replay reproduced the temporary GLib and signed
+JBIG/TIFF result byte for byte. The candidate preserved the audited
+exports across all six GLib libraries and introduced no installed-file
+ownership collisions. The captured inventory has 91 declared reverse
+dependencies, including three that depend only on GLib SONAMEs. The
+pinned recipes, patches, and hooks were matched to the signed packages.
+
+The stock-compatible candidate changes the protected GLib row to
+`2.90.1-1` and retains the vendor JBIG and TIFF providers. Using the
+project providers would also change those two protected selections and
+requires resolving coverage for `tiffgt`. The separately retained
+decision packet binds the original, compatible, replacement and restored
+locks. The protected catalog remains unapproved for this change. Boot
+and recovery qualification of the selected successor remain open.
+
+| Retained review | SHA-256 |
+| --- | --- |
+| Composition and source audit | `69a063b7cf6c4f8f069bbe02e44a00fd1b2b2c6828c6c3a5f9f689f4084162b9` |
+| Protected composition decision input | `c9652c955c7d5325259f55683618da33a61d4322b378b97b0454c048aea89c62` |

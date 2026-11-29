@@ -84,3 +84,22 @@ before reaching desktop checkpoints. The second trial had passed a
 20-second quiet entry observation. Its stopped UART readback showed zero
 desktop checkpoints, and both owner scopes retired. Readback SHA-256
 `147ba26a05ec52537d58fbb014791a4d7ccb48a5d2e971ea45d23bcf9e08ca29`.
+
+## November 29 callback retry
+
+Nonce `3ecd71054a75387a2b96216124d49fbf` completed all three software
+desktop checkpoints in the offline AArch64 16 KiB guest. Forced EGL and
+automatic GLX passed with the vendor provider at entry and after
+restoration. The replacement auto check held because Weston did not log the
+selected X11 window's title. The retained client reported a working GLX
+context and pixel, and the trace recorded a map, serial, and callback, with
+the title-to-window proof still missing. CUPS submission and spool PDF,
+and Qt widget AT-SPI focus, passed at every checkpoint.
+
+QEMU exited naturally. The outer export held because the sparse source
+omitted the frozen ext4 reader. Independent recovery used the pinned
+reader and original read-only result disk, verified the complete Qt
+journal, reproduced the desktop report and matched the 629 restored
+package rows and 362 protected paths. The original outer HOLD is
+retained. Recovery receipt SHA-256
+`2feeb8e2f7956e8c9485c184e86f0093db4175fb846e210853cfb9e126debd30`.

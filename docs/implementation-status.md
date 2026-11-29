@@ -83,12 +83,15 @@ and the container retired cleanly. Broader desktop runtime and physical M2
 qualification remain open.
 [6.12.0-4 parity trial](../scripts/integration/qt612_r132_replacement/PARITY-TRIAL.md#verified-installed-lifecycle-on-november-28)
 
-The GTK/GLib successor completed the paired JBIG/TIFF provider swap and
-restoration under the original, updated and restored GLib on the same
-Asahi629 inventory. Independent stopped readback matched all 629 package
-rows and 362 protected paths. In the separate sealed Qt parity profile,
-AT-SPI focus and CUPS printing passed under all three provider checkpoints.
-XWayland matched the client surface and held on its compositor callback.
+The GTK/GLib successor temporarily upgraded GLib, passed the paired
+JBIG/TIFF provider swap and restoration, and downgraded GLib. Independent
+stopped readback matched all 629 package rows and 362 protected paths. In
+the separate Qt parity profile, AT-SPI focus and CUPS submission with a
+matching spool PDF passed at all three provider checkpoints. The November
+29 XWayland retry verified EGL and GLX presentations at entry and after
+vendor restoration. The replacement auto check held on the missing Weston
+window-title event. Independent recovery verified the vendor restoration
+after the sparse host exporter held.
 A separate ScreenCast preflight verified software DRM/GBM and private
 seatd with the exact R132 virtio devices. The full ScreenCast trial
 restored vendor Qt after a compositor shutdown hold. Picker and
