@@ -131,9 +131,9 @@ def derive_selected(L, base, plan):
     return derive(L, base, selected["test_review"], selected.get("glib_compat"))
 
 
-def verify_glib(L, folder, preview, *, runtime_directory=None):
+def verify_glib(L, folder, preview, manifest, *, runtime_directory=None):
     T = L.T
-    alarm = T.read(preview / "keys/alarm.gpg", I.ALARM_TRANSPORT_KEY, cap=64 << 10)
+    alarm = I.alarm_key(preview, manifest, None)
     with tempfile.TemporaryDirectory(prefix="glib-compat-verify-", dir=runtime_directory) as path:
         home = Path(path)
         (home / "alarm.gpg").write_bytes(alarm)
@@ -227,7 +227,7 @@ def prepare(L, *, preview, nonce, official_cache, project_jbig, project_tiff, te
         with signature_phase:
             host_test(L, output / "inputs/jbig-tiff", review, runtime_directory=worker.runtime if worker else None)
             if glib_media:
-                verify_glib(L, output / "inputs/jbig-tiff", preview,
+                verify_glib(L, output / "inputs/jbig-tiff", preview, media,
                             runtime_directory=worker.runtime if worker else None)
         packed = T.encoded(plan)
         put(output / PLAN, packed)
