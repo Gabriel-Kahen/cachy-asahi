@@ -394,3 +394,21 @@ and recovery qualification of the selected successor remain open.
 | --- | --- |
 | Composition and source audit | `69a063b7cf6c4f8f069bbe02e44a00fd1b2b2c6828c6c3a5f9f689f4084162b9` |
 | Protected composition decision input | `c9652c955c7d5325259f55683618da33a61d4322b378b97b0454c048aea89c62` |
+
+The [vendor candidate builder](../../scripts/integration/jbig_tiff_asahi629/vendor_glib_candidate.py)
+reproduces the candidate inventory, proposed protected inventory, and signed
+inverse from the retained inputs. The vendor providers reached the compatible
+lock both before the JBIG/TIFF swap and after their restoration. The verified
+candidate changes exactly one of the 201 protected package selections. Its
+receipt SHA-256 is
+`51772bf12f57e20a9c32dc270131444a669709893a8c70692e11d2d1d75604a9`.
+
+```sh
+python3 -I -B scripts/integration/jbig_tiff_asahi629/vendor_glib_candidate.py \
+  --evidence "$retained_evidence_root" --output "$fresh_review_directory"
+```
+
+The supported boot and recovery tests still need to retain the new GLib
+across a cold boot. The signed inverse restores the original GTK/GIO
+mismatch, so the recovery procedure must have a console path independent of
+GTK. Qualify that path on both physical M2 Air models before adoption.
