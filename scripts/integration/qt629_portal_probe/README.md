@@ -84,44 +84,47 @@ help lists `virtio-gpu-device` and `virtio-keyboard-device`. PCI GPU
 support would require a separate module and tool qualification for this
 image. [Retained device qualification](../arm16k_virtio_seat_vm/README.md#qualified-derived-tool-successor)
 
-Give a separate reviewed launch profile the two MMIO devices and
-`-global virtio-mmio.force-legacy=false`, as in the
-[seat actor](../arm16k_virtio_seat_vm/seat_actor.py). Keep TCG,
-`-display none`, `-nic none`, and the existing Asahi629 nonce. Add
-`cachy_asahi_virtual_proof=1` to that profile's kernel arguments for the
-unchanged GBM witness. Bind the selected synthetic output dimensions to
-the same profile and rederive the exact QEMU argv for stopped readback.
+[capsule.py](capsule.py) verifies the exact retained R132 kernel, config, QEMU
+executable and device-help bytes. A separate caller selects
+`qt629-r132-mmio-screencast-v1` and seals the original Qt QEMU argv digest,
+the actor image, the four artifact pins, the boot nonce and the intended
+synthetic mode. Use `derive()` for the launch and for independent stopped
+readback. It preserves the four disk operands and appends the two MMIO
+devices plus `-global virtio-mmio.force-legacy=false`. The kernel command
+line binds the GBM and ScreenCast markers and the selected width and height.
 
-The Qt chroot's private `/dev` tmpfs starts with only its fixed base
-nodes. In the disposable guest, match the guest devtmpfs DRM card and
-any required render node to the selected virtio device in sysfs before
-creating the corresponding character nodes in the target tmpfs. Give
-the test user read/write access to the selected card for the GBM witness.
-If exercising keyboard input, bind the guest's virtio keyboard event node
-and seat metadata separately. This runner uses AT-SPI for focus and
-selection and records no physical or virtual key delivery.
-
-Start the guest target's `seatd` using `SEATD_VTBOUND=0` and a private
-socket under the target's `/run`, owned by UID 65534. Record the
-root seatd PID and reap it after the test. Pin the staged session sources,
-[accessibility helper](../qt629_atspi_probe/run.py), [bounded process
-helper](../../virtual/common.py), and the three compiled probe binaries
-in the same caller selection. Preserve their relative source locations.
+[handoff.py](handoff.py) runs as guest root while the target API mounts are
+active. The caller stages the pinned source files, preserving their
+repository-relative paths, under the target's
+`/tmp/qt629-screencast-<nonce>/`, root-owned and readable by UID 65534. Include the [AT-SPI helper](../qt629_atspi_probe/run.py)
+and the [bounded process helper](../../virtual/common.py). Stage the three
+compiled ARM64 witnesses as `bin/gbm-probe`, `bin/screencast` and
+`bin/picker-atspi`. The caller supplies their SHA-256 digests and the
+selected checkpoint to `handoff.run()`.
 
 ```sh
 cc -std=c11 -O2 -Wall -Wextra -Werror scripts/virtual/gbm_probe.c -o gbm-probe \
     $(pkg-config --cflags --libs egl gbm glesv2 libdrm)
-
-python3 -I -B scripts/integration/qt629_portal_probe/session.py \
-  --nonce "$guest_nonce" --seat-socket "$seat_socket" --seat-pid "$seat_pid" \
-  --width "$width" --height "$height" --qt-version "$qt_version" \
-  --gbm-probe "$gbm_probe" --gbm-probe-sha256 "$gbm_sha256" \
-  --witness "$screencast" --witness-sha256 "$screencast_sha256" \
-  --observer "$picker_atspi" --observer-sha256 "$picker_sha256"
 ```
 
-Append `--preflight-only` to stop after the seat, installed inputs,
-synthetic connector, and DRM/GBM checks. The ScreenCast lifecycle for the
+The handoff verifies the R132 boot selection, private target mounts and
+genuine guest devtmpfs. It checks that the DRM card sits on the MMIO
+transport parent and that the sibling GPU child and keyboard negotiated
+modern virtio. It creates only the verified primary DRM, associated
+render and keyboard nodes in the target's fresh `/dev` tmpfs. The exact
+ALARM seatd daemon uses its compiled `/run/seatd.sock` path in the
+target's private `/run` tmpfs. The ordinary-user runner verifies its
+peer PID, drops every capability, then performs the selected operation.
+The keyboard identity is recorded. Picker input uses AT-SPI.
+
+Set `preflight_only=True` for the installed inputs, seat, connector and
+DRM/GBM checks. Set it to `False` to request the full private ScreenCast.
+The selected mode is 1280 × 800, the QEMU 11.1.3 default with one output.
+The adapter binds it to the guest command line, and the session checks
+the actual Hyprland monitor and PipeWire frame dimensions.
+[QEMU device defaults](https://github.com/qemu/qemu/blob/v11.1.3/include/hw/virtio/virtio-gpu.h#L162-L168)
+
+The ScreenCast lifecycle for the
 exact ARM16K guest remains **NOT RUN**. The current headless Weston
 diagnostic launch has its own separately sealed selection.
 

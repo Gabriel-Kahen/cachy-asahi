@@ -18,6 +18,7 @@ import tempfile
 from types import SimpleNamespace
 
 
+DEVICES = SimpleNamespace(**run_path(str(Path(__file__).resolve().with_name("devices.py"))))
 ATSPI = SimpleNamespace(**run_path(str(Path(__file__).resolve().parents[1] / "qt629_atspi_probe/run.py")))
 VIRTUAL = SimpleNamespace(**run_path(str(Path(__file__).resolve().parents[2] / "virtual/common.py")))
 USER = ATSPI.USER
@@ -66,21 +67,8 @@ def installed(qt_version, env):
 
 
 def virtual_output():
-    root = Path("/sys/class/drm")
-    cards = sorted(path for path in root.glob("card*") if re.fullmatch(r"card[0-9]+", path.name))
-    need(len(cards) == 1, "Expected one guest DRM card")
-    card = cards[0]
-    driver = (card / "device/driver").resolve(strict=True)
-    need(driver == Path("/sys/bus/virtio/drivers/virtio_gpu").resolve(strict=True), "Expected the virtio GPU driver")
-    connectors = [path for path in root.glob(card.name + "-*") if (path / "status").read_text() == "connected\n"]
-    need(len(connectors) == 1, "Expected one connected guest DRM output")
-    name = connectors[0].name.removeprefix(card.name + "-")
-    node = Path("/dev/dri") / card.name
-    info = node.lstat()
-    need(SCREEN.fullmatch(name) and stat.S_ISCHR(info.st_mode) and
-         (card / "dev").read_text().strip() == f"{os.major(info.st_rdev)}:{os.minor(info.st_rdev)}",
-         "DRM node or synthetic connector identity differs")
-    return node, name
+    card, connector, _render = DEVICES.gpu()
+    return card.verify(Path("/dev")), connector
 
 
 def verify_seat(path, pid):
