@@ -363,6 +363,12 @@ The current protected package catalog selects GLib `2.88.3-1`. A
 coordinated review of that protected selection and an installed
 compatibility rehearsal remain open.
 
+The scoped JBIG/TIFF lane can select a temporary vendor GLib upgrade around
+its three consumer checkpoints and restore the original GLib before sealing.
+The installed rehearsal remains pending. The scoped selection leaves the
+protected composition catalog in place.
+[GTK/GLib compatibility profile](../../scripts/integration/jbig_tiff_asahi629/README.md#temporary-gtkglib-compatibility)
+
 | Retained evidence | SHA-256 |
 | --- | --- |
 | Unissued 629-package compatibility projection | `84317786d3417dac6a44acdf34aec62225dfde2c271ff1b2a3dd4a0ac12bd3be` |

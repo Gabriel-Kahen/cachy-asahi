@@ -26,6 +26,28 @@ showed two missing required exports. The exact compatibility finding and
 stopped evidence are recorded in the
 [renewed-input transaction evidence](../../../docs/workstreams/supported-composition-maintenance.md#november-28-renewed-input-transaction-evidence).
 
+## Temporary GTK/GLib compatibility
+
+Pass `--glib-media` to stage the `GTK424_GLIB2901` profile. The directory
+must contain the pinned ALARM `glib2 2.88.3-1` and `2.90.1-1` archives and
+their adjacent detached signatures. Staging checks both archives and both
+vendor signatures. Guest admission binds the profile, archive pins, vendor
+trust root, and the original Asahi629 rollback lock.
+
+After the original rollback, the guest upgrades only GLib on the disposable
+root. It runs the full JBIG/TIFF replacement and reversal against the compatible
+GTK SDK. Then it restores GLib 2.88.3-1 from the vendor archive. The complete
+629-package lock, dependency install reason, selected GLib/GIO payloads and
+362 protected boot and mount entries must match the original baseline at
+restoration. The reader checks both signature records, all three GLib
+snapshots, and the exact upgrade and downgrade journal entries. A pair
+transaction in indeterminate state causes the clone to be discarded.
+
+The existing protected GLib selection remains in force. The temporary
+profile only qualifies the scoped consumer test in the disposable guest.
+The GTK runtime checks run with compatible GLib at all three JBIG/TIFF
+checkpoints. The original GTK/GIO mismatch still applies after restoration.
+
 ## Retained inputs
 
 | Role | Package and selection |
@@ -119,6 +141,8 @@ python3 -I -B "$lane/stage.py" \
   --test-review "$library_test_review" --test-review-sha256 "$library_test_review_sha" \
   --output "$fresh_scoped_stage"
 ```
+
+For the compatibility profile, add `--glib-media "$vendor_glib_archives"`.
 
 This command verifies the two project signatures and produces the unissued
 stage. The outer owner admits the bounded systemd worker and enforces its
@@ -236,7 +260,7 @@ python3 -I -B "$lane/readback.py" \
 ## Source controls
 
 ```sh
-for test in test_inputs.py test_jpeg_recipe.py test_runtime.py test_lane.py test_reflink.py test_host_telemetry.py test_clone_rehash.py; do
+for test in test_inputs.py test_jpeg_recipe.py test_runtime.py test_lane.py test_glib_compat.py test_reflink.py test_host_telemetry.py test_clone_rehash.py; do
   python3 -I -B -Werror::ResourceWarning "$lane/$test" || exit
 done
 ```

@@ -89,6 +89,33 @@ def read_runtime(T, row, soname, *, held=False):
         T.need(held, "Runtime checks failed in a completed checkpoint")
 
 
+def validate_glib(T, G, row, profile):
+    glib = S.GLIB
+    T.need(type(row) is dict and row.keys() == {"profile", "phases", "transactions", "trust", "failure",
+                                              "alpm", "alpm_log"}
+           and row["profile"] == profile == glib.PROFILE and row["failure"] is None,
+           "Incomplete GTK/GLib compatibility evidence")
+    phases = row["phases"]
+    T.need(phases.keys() == glib.PHASES.keys(), "All three GLib checkpoints are required")
+    for label, version in glib.PHASES.items():
+        T.need(phases[label] == dict(lock=glib.COMPATIBLE_BASELINE if label == "compatible" else S.I.BASELINE,
+                                     platform=S.I.PLATFORM, reasons={glib.PACKAGE: 1}, payloads=glib.PAYLOADS[version]),
+               "Unexpected GLib inventory, payloads or platform at " + label)
+    transactions = row["transactions"]
+    T.need(transactions.keys() == glib.TRANSACTIONS.keys(), "Both GLib preparations are required")
+    for label, (before, after) in glib.TRANSACTIONS.items():
+        record = transactions[label]
+        TX.check_prepared(record["add"], record["remove"], record["conflicts"],
+                          {glib.PACKAGE: after}, {glib.PACKAGE: before}, same_name=True)
+    T.need(row["trust"].keys() == glib.ARCHIVES.keys(), "Both ALARM GLib signatures are required")
+    for signed in row["trust"].values():
+        T.need(type(signed["observed_at"]) is int
+               and signed["proof"] == G.signature(T, signed["status"].encode("utf-8"), S.I.ALARM_FINGERPRINT),
+               "GLib ALARM signature evidence differs")
+    groups = glib.journal(T, S.ENTRY, row["alpm_log"])
+    T.need(T.encoded(groups) == T.encoded(row["alpm"]), "Guest GLib ALPM log projection differs")
+
+
 def validate(T, G, result, plan, *, held):
     I = S.I
     row = result.get("jbig_tiff_checkpoint")
@@ -113,6 +140,12 @@ def validate(T, G, result, plan, *, held):
         return row
     T.need(row["status"] == TX.PASS and row["failure"] is row["probe_failure"] is None
            and row["unsigned_control"] == "package missing required signature", "Pair replacement or unsigned refusal held")
+    profile = plan["jbig_tiff"].get("glib_compat")
+    T.need(("glib_compat" in row) == (profile is not None), "Unexpected GLib compatibility receipt")
+    locks = (I.BASELINE, I.REPLACEMENT)
+    if profile:
+        validate_glib(T, G, row["glib_compat"], profile)
+        locks = (S.GLIB.COMPATIBLE_BASELINE, S.GLIB.COMPATIBLE_REPLACEMENT)
     recipe = I.jpeg_recipe()
     T.need(row["candidate_tiff"] == dict(version=recipe["VERSION"], dependency=recipe["JPEG_DEPENDENCY"],
                                           recipe=recipe["PKGBUILD_PIN"])
@@ -143,7 +176,7 @@ def validate(T, G, result, plan, *, held):
     for name, phase in phases.items():
         project = name == "replacement"
         providers = I.PROJECT if project else I.OFFICIAL
-        T.need(phase["lock"] == (I.REPLACEMENT if project else I.BASELINE)
+        T.need(phase["lock"] == locks[project]
                and phase["platform"] == I.PLATFORM
                and phase["provider_reasons"] == dict.fromkeys(providers, 1)
                and phase["provider_files"] == {path: pin for pkg in providers for path, pin in I.PROVIDER_FILES[pkg].items()}
@@ -184,7 +217,7 @@ def independent(L, stage, disk, observation, sha256):
     T.need(T.pin(plan_bytes) == record["plan"] and plan_bytes == T.encoded(plan)
            and plan["nonce"] == record["nonce"] == observed["nonce"], "Stopped-disk nonce and plan differ")
     base = {key: plan[key] for key in ("kind", "nonce", "manifest", "media")} | {"code": S.BASE_CODE}
-    expected, _ = S.derive(L, base, plan["jbig_tiff"]["test_review"])
+    expected, _ = S.derive_selected(L, base, plan)
     T.need(plan == expected, "Reconstructed boot-selection plan differs")
     T.need(observed["disk"]["bytes"] == L.C.RESULT_SIZE, "Unexpected stopped result-disk size")
     original_identity = T.identity(disk.lstat())
@@ -203,6 +236,9 @@ def independent(L, stage, disk, observation, sha256):
         tiff = stage / "inputs/jbig-tiff" / I.PROVIDERS[I.PROJECT_TIFF]["filename"]
         T.need(I.require_qualified_tiff(tiff) == checkpoint["candidate_tiff"],
                "Reopened staged TIFF archive differs from its runtime evidence")
+        if "glib_compat" in checkpoint:
+            for relative, pin in S.GLIB.MEDIA.items():
+                T.read(stage / "inputs" / relative, pin, cap=pin["bytes"], collect=False)
     T.need(T.identity(disk.lstat()) == original_identity, "Stopped result disk changed during review")
     T.read(disk, observed["disk"], cap=L.C.RESULT_SIZE, collect=False)
     return dict(kind="ASAHI629_JBIG_TIFF_INDEPENDENT_READBACK_V1", nonce=plan["nonce"], disk=observed["disk"],

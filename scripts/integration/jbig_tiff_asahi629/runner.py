@@ -48,13 +48,14 @@ def checked_stage(L, stage, expected, nonce):
         observed[leaf] = None
     T.need(observed.keys() == wanted | directories, "Scoped stage is missing a selected file or directory")
     for leaf, pin in entries.items():
-        T.read(stage / leaf, pin, cap=2 << 20, collect=False)
+        cap = S.GLIB.MEDIA.get(leaf.removeprefix("inputs/"), {}).get("bytes", 2 << 20)
+        T.read(stage / leaf, pin, cap=cap, collect=False)
     return record, plan
 
 
 def packed_transport(L, stage, record, plan, staging, base, root):
     T = L.T
-    expected, code = S.derive(L, base, plan["jbig_tiff"]["test_review"])
+    expected, code = S.derive_selected(L, base, plan)
     T.need(expected == plan and record["base_plan"] == T.pin(T.encoded(base))
            and record["plan"]["bytes"] <= S.CAP, "Scoped plan differs from the revalidated Asahi629 binding")
     files, aliases, _ = L.copy_transport(staging, base, root)
@@ -198,9 +199,11 @@ def scoped_controller(L, stage, record, plan, *, capture_alpm_db=False):
             receipt = owned(self, actual | {"plan": record["plan"]}, plan, authority_path, authority_digest)
             if receipt["status"] == L.G.PASS:
                 start, end = (receipt["host_realtime"][key] for key in ("before", "after"))
-                T.need(all(start - 3 <= signed["observed_at"] <= end
-                           for signed in receipt["jbig_tiff_checkpoint"]["trust"]["signatures"].values()),
-                       "Pair signature observations fall outside the owned QEMU window")
+                checkpoint = receipt["jbig_tiff_checkpoint"]
+                pair_signatures = list(checkpoint["trust"]["signatures"].values())
+                glib_signatures = list(checkpoint.get("glib_compat", {}).get("trust", {}).values())
+                T.need(all(start - 3 <= signed["observed_at"] <= end for signed in pair_signatures + glib_signatures),
+                       "Signature observations fall outside the owned QEMU window")
             if capture_alpm_db:
                 receipt["restored_alpm_pending"] = capture_restored_db(
                     L, self.out, receipt, record["source"]["alpm_capture.py"], actual["tools"]["/usr/bin/debugfs"])
