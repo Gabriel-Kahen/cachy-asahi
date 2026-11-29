@@ -295,7 +295,12 @@ class CheckpointTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "terminal journal"):
             S["checkpoint_observations"](asahi | {"result.json": C.wire(owner | {"trust_retired_at_ns": 99})},
                                          qt, held=False)
-        self.assertEqual(S["checkpoint_observations"](asahi, {}, held=True), (checkpoint, 101))
+        with self.assertRaisesRegex(ValueError, "requires its terminal journal"):
+            S["checkpoint_observations"](asahi, {}, held=True)
+        partial = dict(nonce=nonce, transaction=None, runtime_probe=None)
+        partial_owner = owner | {"qt_checkpoint": partial}
+        self.assertEqual(S["checkpoint_observations"](asahi | {"result.json": C.wire(partial_owner)}, {}, held=True),
+                         (partial, 101))
 
     def test_held_parity_export_checks_the_completed_restored_report_pin(self):
         profile = {"inert": True}
@@ -322,8 +327,9 @@ class CheckpointTests(unittest.TestCase):
         for selected, raw in ((None, report), (pin, None), (pin, report + b"rebound")):
             with self.subTest(pin=selected, report=raw), self.assertRaisesRegex(ValueError, "Restored runtime evidence pin"):
                 observe(selected, raw)
-        with self.assertRaisesRegex(ValueError, "Restored runtime evidence pin"):
-            observe(pin, report, include_journal=False)
+        for selected, raw in ((pin, report), (None, None)):
+            with self.subTest(pin=selected), self.assertRaisesRegex(ValueError, "requires its terminal journal"):
+                observe(selected, raw, include_journal=False)
 
 
 class TestAdmissionSignature(unittest.TestCase):

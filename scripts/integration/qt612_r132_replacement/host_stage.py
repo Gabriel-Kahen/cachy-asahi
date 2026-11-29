@@ -326,7 +326,8 @@ def checkpoint_observations(asahi, qt, *, held, profile=None):
         need(pinned is None or C.check_pin(pinned, 2 << 20)
              and (probe is None and held or probe is not None and C.pin(probe) == pinned),
              "Checkpoint runtime evidence pin differs from the stopped disk")
-        if checkpoint["transaction"] is not None and qt.get("transaction.jsonl"):
+        if checkpoint["transaction"] is not None:
+            need(qt.get("transaction.jsonl"), "Returned Qt checkpoint requires its terminal journal")
             if profile is not None:
                 entry = C.json_body(qt["transaction.jsonl"].splitlines()[0])
                 need(entry.get("parity_profile") == C.pin(C.wire(profile)),
