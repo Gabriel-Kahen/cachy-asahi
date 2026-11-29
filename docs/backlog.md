@@ -34,8 +34,10 @@ only the Fish package and exercised staging, comparison and withdrawal.
   passed for both guests. A signed database-only Asahi629 rehearsal added
   the updater's four package records to a copy of the captured ALPM database and
   verified the exact three-package update and inverse at 633 rows. Unsigned
-  payloads and mismatched signatures were refused. The installed Asahi629
-  updater, coordinated platform update and boot recovery remain open.
+  payloads and mismatched signatures were refused. The configured Asahi629
+  updater passed the forward CLI in a disposable 16 KiB guest and the
+  inverse passed against copied signed payloads. Installed inverse CLI,
+  coordinated platform update and boot recovery remain open.
   [Build and installed Check evidence](validation/updater-native-45715088356.md)
   · [Emulated update and refusal](validation/updater-q3-emulated-arm16k-20261126.md)
   · [Asahi629 ALPM rehearsal](../scripts/update/ASAHI629_PREFLIGHT.md#database-only-update-and-recovery-rehearsal)
@@ -93,7 +95,9 @@ only the Fish package and exercised staging, comparison and withdrawal.
   task-children file. The corrected witness passed EGL and GLX in a
   private native control. The exact 16 KiB rerun matched the Qt window
   to its Weston surface at all three checkpoints and held on the
-  compositor frame callback. CUPS and AT-SPI passed again.
+  compositor frame callback. CUPS and AT-SPI passed again. The separate
+  ScreenCast software DRM/GBM and seatd preflight passed. The first full
+  ScreenCast run held during Hyprland shutdown and restored vendor Qt.
   [Full-build record](../scripts/integration/qt612_full_16k_preflight/README.md)
   · [Package evidence](../scripts/integration/qt612_full_16k_preflight/PACKAGING.md)
   · [Installed lifecycle](../scripts/integration/qt612_installed_16k_preflight/README.md#corrected-installed-trial-november-26-2026)
@@ -102,6 +106,7 @@ only the Fish package and exercised staging, comparison and withdrawal.
   · [6.12.0-3 scoped replacement](../scripts/integration/qt612_r132_replacement/README.md#corrected-scoped-guest-trial-november-27)
   · [6.12.0-4 verified parity lifecycle](../scripts/integration/qt612_r132_replacement/PARITY-TRIAL.md#verified-installed-lifecycle-on-november-28)
   · [Scoped desktop diagnostics](../scripts/integration/qt629_desktop_trial/README.md)
+  · [Full ScreenCast evidence](../scripts/integration/qt629_portal_probe/README.md#november-29-full-screencast-rehearsal)
 - The virtual desktop successor requires a terminal event after guest
   cleanup, bounded UART EOF, and outer-reader verification before accepting
   frames. The retained-input run `45731218357` authenticated all 45 tooling objects,
