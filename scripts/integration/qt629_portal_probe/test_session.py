@@ -1,9 +1,13 @@
 # SPDX-License-Identifier: MIT
 """ScreenCast refusal controls with no compositor, devices or media server."""
 
+from contextlib import ExitStack
 import json
 from pathlib import Path
 from runpy import run_path
+import select
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
@@ -16,6 +20,57 @@ DIGEST = "a" * 64
 
 
 class SessionTests(unittest.TestCase):
+    def test_session_preserves_work_failure_through_compositor_retirement(self):
+        def exercise(stack_type, primary):
+            def retirement():
+                raise ValueError("Owned process needed forced termination: compositor")
+
+            with stack_type() as stack:
+                stack.callback(retirement)
+                if primary is not None:
+                    raise primary
+
+        first = ValueError("Selected portal provider did not become ready")
+        with self.assertRaisesRegex(ValueError, "forced termination") as old:
+            exercise(ExitStack, first)
+        self.assertIs(old.exception.__context__, first)
+
+        first = ValueError("Selected portal provider did not become ready")
+        with self.assertRaisesRegex(ValueError, "provider did not become ready") as current:
+            exercise(S.session_stack, first)
+        self.assertIs(current.exception, first)
+        self.assertEqual(S.failure_text(first),
+                         "Selected portal provider did not become ready | "
+                         "Retirement also held: Owned process needed forced termination: compositor")
+        with self.assertRaisesRegex(ValueError, "forced termination"):
+            exercise(S.session_stack, None)
+
+    def test_compositor_gets_time_to_retire_without_forcing_its_group(self):
+        argv = [sys.executable, "-I", "-B", "-c", """import signal, sys, time
+def terminate(_signum, _frame):
+    time.sleep(2.35)
+    sys.exit(0)
+signal.signal(signal.SIGTERM, terminate)
+print('ready', flush=True)
+while True:
+    signal.pause()
+"""]
+
+        def ready(process):
+            readable, _, _ = select.select([process.stdout], [], [], 3)
+            self.assertTrue(readable)
+            self.assertEqual(process.stdout.readline(), b"ready\n")
+
+        with self.assertRaisesRegex(ValueError, "forced termination: compositor"):
+            with S.ATSPI.owned(argv, S.ATSPI.ENV, {}, "compositor", output=subprocess.PIPE) as process:
+                ready(process)
+
+        retired = {}
+        with S.compositor_grace(S.ATSPI.owned(argv, S.ATSPI.ENV, retired, "compositor",
+                                              output=subprocess.PIPE)) as process:
+            ready(process)
+        self.assertEqual(retired["compositor"], {"pid": process.pid, "exit": 0, "group_absent_twice": True})
+
     def test_monitor_and_frame_require_exact_source_and_mode(self):
         monitor = dict(name="Virtual-1", width=1024, height=768, x=0, y=0, transform=0, scale=1.0, disabled=False)
         body = json.dumps([monitor]).encode()

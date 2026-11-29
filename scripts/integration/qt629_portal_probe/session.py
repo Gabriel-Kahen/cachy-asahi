@@ -2,7 +2,7 @@
 """Exercise one private Hyprland ScreenCast in the selected offline Asahi629 guest."""
 
 import argparse
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import hashlib
 import json
 import os
@@ -47,6 +47,7 @@ BACKEND_CONFIG = f"""screencopy {{
 HYPRLAND_CONFIG = 'hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })\n'
 SCREEN = re.compile(r"Virtual-[1-9][0-9]*")
 HEX = re.compile(r"[0-9a-f]{64}")
+COMPOSITOR_GRACE_SECONDS = 8
 
 
 def checked_command(argv, env, *, seconds=5):
@@ -197,6 +198,40 @@ def frame(raw, nonce, portal_pid, width, height):
             "width": width, "height": height, "sha256": marker[7].decode()}
 
 
+@contextmanager
+def session_stack():
+    stack = ExitStack()
+    try:
+        yield stack
+    except BaseException as primary:
+        try:
+            stack.close()
+        except BaseException as cleanup:
+            detail = " ".join(str(cleanup).split()) or type(cleanup).__name__
+            primary.add_note("Retirement also held: " + detail[:120])
+        raise
+    else:
+        stack.close()
+
+
+@contextmanager
+def compositor_grace(owned):
+    # The shared supervisor still forces a stuck group and refuses forced retirement.
+    with owned as process:
+        try:
+            yield process
+        finally:
+            process.poll()
+            if ATSPI.group_signal(process.pid, signal.SIGTERM):
+                ATSPI.group_absent(process, COMPOSITOR_GRACE_SECONDS)
+
+
+def failure_text(error):
+    message = " ".join(str(error).split()) or type(error).__name__
+    notes = getattr(error, "__notes__", ())
+    return message[:284] + " | " + notes[-1][:144] if notes else message[:431]
+
+
 def run(args):
     ATSPI.guest(args.nonce)
     need(10 <= args.width <= 2048 and 10 <= args.height <= 2048 and args.seat_pid > 1,
@@ -208,7 +243,8 @@ def run(args):
     verify_seat(args.seat_socket, args.seat_pid)
     card, connector = virtual_output()
     retired = {}
-    with tempfile.TemporaryDirectory(dir="/tmp", prefix="qtc-") as work, ExitStack() as stack:
+    with session_stack() as stack:
+        work = stack.enter_context(tempfile.TemporaryDirectory(dir="/tmp", prefix="qtc-"))
         runtime = Path(work)
         bus = runtime / "bus"
         address = "unix:path=" + str(bus)
@@ -256,7 +292,9 @@ def run(args):
         ATSPI.wait(lambda: ATSPI.peer(pw_socket, pipewire.pid) if pw_socket.exists() else None,
                    (pipewire,), 8, "PipeWire")
         policy = start("wireplumber", ["/usr/bin/wireplumber", "--profile=policy"])
-        compositor = start("compositor", ["/usr/bin/Hyprland", "--config", str(hypr)])
+        compositor = stack.enter_context(compositor_grace(
+            ATSPI.owned(["/usr/bin/Hyprland", "--config", str(hypr)], env, retired, "compositor")
+        ))
         env.update(ATSPI.wait(lambda: sockets(runtime, compositor), (compositor, policy), 60, "compositor sockets"))
 
         def ready_monitor():
@@ -311,7 +349,7 @@ def main():
     try:
         result = run(args)
     except (ValueError, OSError, subprocess.SubprocessError) as error:
-        parser.exit(1, f"Owned ScreenCast held: {error}\n")
+        parser.exit(1, f"Owned ScreenCast held: {failure_text(error)}\n")
     except KeyboardInterrupt:
         parser.exit(1, "Owned ScreenCast was interrupted\n")
     finally:
