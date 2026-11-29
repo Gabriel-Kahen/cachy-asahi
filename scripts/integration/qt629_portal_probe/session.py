@@ -188,10 +188,22 @@ def picker_step(args, env, backend, witness, identity, label, action, state):
 
 
 def frame(raw, nonce, portal_pid, width, height):
+    need(len(raw) <= 1024, "ScreenCast witness transcript exceeded its bound")
+    lines = raw.splitlines(keepends=True)
+    need(len(lines) == 4, "Expected three ScreenCast requests followed by the closed frame")
+    request_path = b"/org/freedesktop/portal/desktop/request/"
+    caller = re.fullmatch(rb"QT629_PORTAL_REQUEST CreateSession " + request_path +
+                          rb"([0-9]{1,10}_[0-9]{1,10})/create_([0-9a-f]{32})\n", lines[0])
+    token_nonce = nonce.encode("ascii")
+    need(caller and caller[2] == token_nonce, "ScreenCast CreateSession request path differs")
+    for line, method, token in zip(lines[1:3], (b"SelectSources", b"Start"), (b"select_", b"start_")):
+        need(line == b"QT629_PORTAL_REQUEST " + method + b" " + request_path + caller[1] + b"/" +
+             token + token_nonce + b"\n", "ScreenCast request order, caller or nonce differs")
     marker = re.fullmatch(rb"QT629_PORTAL_FRAME_SESSION_CLOSED ([0-9a-f]{32}) ([1-9][0-9]{0,9}) "
                           rb"(:[0-9]{1,10}\.[0-9]{1,10}) ([1-9][0-9]{0,9}) ([1-9][0-9]{0,3})x"
-                          rb"([1-9][0-9]{0,3}) ([0-9a-f]{64})\n", raw)
+                          rb"([1-9][0-9]{0,3}) ([0-9a-f]{64})\n", lines[3])
     need(marker and marker[1].decode() == nonce and int(marker[2]) == portal_pid
+         and marker[3][1:].replace(b".", b"_") != caller[1]
          and 0 < int(marker[4]) <= (1 << 32) - 1 and (int(marker[5]), int(marker[6])) == (width, height),
          "Witness did not close the selected ScreenCast session with a complete frame")
     return {"portal_pid": portal_pid, "portal_owner": marker[3].decode(), "node": int(marker[4]),

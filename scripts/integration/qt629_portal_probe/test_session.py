@@ -71,18 +71,27 @@ while True:
             ready(process)
         self.assertEqual(retired["compositor"], {"pid": process.pid, "exit": 0, "group_absent_twice": True})
 
-    def test_monitor_and_frame_require_exact_source_and_mode(self):
+    def test_monitor_requires_exact_source_and_mode(self):
         monitor = dict(name="Virtual-1", width=1024, height=768, x=0, y=0, transform=0, scale=1.0, disabled=False)
         body = json.dumps([monitor]).encode()
         self.assertEqual(S.monitor(body, "Virtual-1", 1024, 768), "Screen 0 at 0, 0 (1024x768) (Virtual-1)")
         for bad in ([monitor, monitor], [monitor | {"scale": True}], [monitor | {"name": "HDMI-A-1"}]):
             with self.assertRaises(ValueError):
                 S.monitor(json.dumps(bad).encode(), "Virtual-1", 1024, 768)
-        raw = f"QT629_PORTAL_FRAME_SESSION_CLOSED {NONCE} 7 :1.9 42 1024x768 {DIGEST}\n".encode()
+    def test_frame_requires_correlated_request_transcript_and_closed_frame(self):
+        path = "/org/freedesktop/portal/desktop/request/1_10/"
+        requests = [f"QT629_PORTAL_REQUEST {method} {path}{token}_{NONCE}\n".encode()
+                    for method, token in (("CreateSession", "create"), ("SelectSources", "select"), ("Start", "start"))]
+        terminal = f"QT629_PORTAL_FRAME_SESSION_CLOSED {NONCE} 7 :1.9 42 1024x768 {DIGEST}\n".encode()
+        raw = b"".join(requests) + terminal
         frame = S.frame(raw, NONCE, 7, 1024, 768)
         self.assertEqual((frame["portal_pid"], frame["node"]), (7, 42))
-        for bad in (raw + raw, raw.replace(b" 7 ", b" 8 "), raw.replace(b" 1024x768 ", b" 1024x767 ")):
-            with self.assertRaises(ValueError):
+        for bad in (terminal, raw + raw, b"".join(reversed(requests)) + terminal,
+                    raw.replace(b"/1_10/start_", b"/1_11/start_"),
+                    raw.replace(b"/1_10/select_" + NONCE.encode(), b"/1_10/select_" + b"c" * 32),
+                    raw.replace(b" 7 ", b" 8 "), raw.replace(b" :1.9 ", b" :1.10 "),
+                    raw.replace(b" 1024x768 ", b" 1024x767 "), b"x" * 1025):
+            with self.subTest(bad=bad[:160]), self.assertRaises(ValueError):
                 S.frame(bad, NONCE, 7, 1024, 768)
 
     def test_gbm_requires_real_allocator_evidence_before_portal(self):

@@ -22,7 +22,9 @@ monitor with no persistence, and connects to the returned PipeWire node
 using the portal's descriptor. It waits up to eight seconds for a complete
 CPU-mappable packed RGB frame of the selected size. The receipt includes
 the node ID, dimensions and SHA-256 of the pixel rows. It closes the session
-and retains only the digest.
+and retains only the digest. The session runner checks that the witness
+reports all three request paths in order with the same caller and nonce
+before accepting the closed-frame marker.
 
 Hyprland 1.4.1 launches its picker during `SelectSources`. After verifying
 the executable and process ancestry, observe its real accessibility
