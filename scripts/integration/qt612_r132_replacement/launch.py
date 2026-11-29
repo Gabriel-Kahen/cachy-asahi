@@ -10,6 +10,7 @@ named cachy-qt629-run-<nonce>. This program never issues authority or signs.
 """
 
 import argparse
+import hashlib
 from contextlib import contextmanager
 import json
 import os
@@ -21,7 +22,7 @@ import stat
 import subprocess
 import sys
 import time
-from types import FunctionType
+from types import FunctionType, SimpleNamespace
 
 
 HERE = Path(__file__).resolve().parent
@@ -140,8 +141,67 @@ def legacy_actor():
 
 def adapted(function, **bindings):
     """Reuse pinned runner control flow with only the named Qt seams replaced."""
-    return FunctionType(function.__code__, function.__globals__ | bindings,
-                        function.__name__, function.__defaults__, function.__closure__)
+    scoped = FunctionType(function.__code__, function.__globals__ | bindings,
+                          function.__name__, function.__defaults__, function.__closure__)
+    scoped.__kwdefaults__ = function.__kwdefaults__
+    return scoped
+
+
+def cache_bounded_image(T, path, expected):
+    """Rehash one selected exact image with bounded clean file-cache residency."""
+    path = T.ordinary(path)
+    size = expected["bytes"]
+    chunk = 1 << 20
+    page = os.sysconf("SC_PAGE_SIZE")
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+    with os.fdopen(os.open(path, flags), "rb", buffering=0) as stream:
+        fd = stream.fileno()
+        before = os.fstat(fd)
+        need(stat.S_ISREG(before.st_mode) and before.st_nlink == 1 and before.st_size == size > 0
+             and size % page == chunk % page == 0, "Expected the pinned page-aligned image: " + path.name)
+        os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_RANDOM)
+        digest = hashlib.sha256()
+        for offset in range(0, size, chunk):
+            length = min(chunk, size - offset)
+            data = stream.read(length)
+            need(len(data) == length, "Short pinned image read: " + path.name)
+            digest.update(data)
+            os.posix_fadvise(fd, offset, length, os.POSIX_FADV_DONTNEED)
+        need(not stream.read(1) and digest.hexdigest() == expected["sha256"]
+             and T.identity(before) == T.identity(os.fstat(fd)) == T.identity(path.lstat()),
+             "Changed pinned image bytes or identity: " + path.name)
+    return expected
+
+
+def desktop_image_reads(legacy, references, *, owned=None):
+    T = legacy["T"]
+    images = {ACTOR_PATHS["control"] / legacy["CONTROL_FILES"] / "guest.raw": references["baseline"],
+              ACTOR_PATHS["seed"]: references["seed"]}
+    if owned is not None:
+        images |= {owned / "reference.raw": references["baseline"], owned / "scratch.raw": references["seed"]}
+
+    def read(path, expected=None, *, cap=T.MAX_MEMBER, collect=True, observed=None, allowed_links=(1,)):
+        selected = images.get(Path(path))
+        if selected is None:
+            return T.read(path, expected, cap=cap, collect=collect, observed=observed, allowed_links=allowed_links)
+        need(expected == selected and cap == selected["bytes"] and collect is False and observed is None
+             and allowed_links == (1,), "Unexpected pinned image check: " + str(path))
+        return cache_bounded_image(T, path, selected)
+
+    scoped = SimpleNamespace(**(vars(T) | {"read": read}))
+    return dict(T=scoped, control_refs=adapted(legacy["control_refs"], T=scoped))
+
+
+def desktop_clone(legacy, out, label, name, args):
+    operands = {"clone-control-root": (ACTOR_PATHS["control"] / legacy["CONTROL_FILES"] / "guest.raw",
+                                        out / "reference.raw"),
+                "clone-asahi-target": (ACTOR_PATHS["seed"], out / "scratch.raw")}
+    if label not in operands:
+        return args
+    source, destination = operands[label]
+    need(name == "cp" and args == ["--sparse=always", "--reflink=never", source, destination],
+         "Unexpected pinned Qt desktop clone command: " + label)
+    return ["--sparse=auto", "--reflink=always", source, destination]
 
 
 def verify_derivation(legacy, packet, plan):
@@ -173,7 +233,11 @@ def actor(authority_path, digest):
     profile = parity_profile(packet)
     profile_arg = {"profile": profile} if profile is not None else {}
     nonce = authority["nonce"]
-    actual, base_plan = legacy["binding"](**ACTOR_PATHS, nonce=nonce, issuer="Root",
+    desktop = H["GUEST_ENTRY"]["diagnostic_scope"](packet["qt_source"])
+    binding = legacy["binding"]
+    if desktop:
+        binding = adapted(binding, **desktop_image_reads(legacy, predecessor["references"]))
+    actual, base_plan = binding(**ACTOR_PATHS, nonce=nonce, issuer="Root",
                                          media_digest=packet["preview"]["manifest"]["sha256"],
                                          control_receipt_sha256=predecessor["control"]["receipt"]["sha256"],
                                          control_boot_receipt_sha256=predecessor["control_boot"]["receipt"]["sha256"])
@@ -201,6 +265,11 @@ def actor(authority_path, digest):
     base = legacy["Controller"]
 
     class QtActor(base):
+        def command(self, label, name, args, seconds, deadline):
+            if desktop:
+                args = desktop_clone(legacy, self.out, label, name, args)
+            return super().command(label, name, args, seconds, deadline)
+
         def rehearse(self, actual, chosen, path, sha):
             command = self.runtime.command
 
@@ -216,7 +285,8 @@ def actor(authority_path, digest):
 
             self.runtime.command = observe
             try:
-                execute = adapted(base.rehearse, init_bytes=stage_pid1, copy_transport=packed, export=export)
+                reads = desktop_image_reads(legacy, actual["references"], owned=self.out) if desktop else {}
+                execute = adapted(base.rehearse, init_bytes=stage_pid1, copy_transport=packed, export=export, **reads)
                 return execute(self, actual, chosen, path, sha)
             finally:
                 self.runtime.command = command
