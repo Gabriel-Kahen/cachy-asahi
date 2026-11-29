@@ -22,7 +22,9 @@ ACCESS = run_path(str(HERE.parent / "qt629_atspi_probe/run.py"))
 SCOPE = run_path(str(HERE / "witness.py"))
 BASE, need = SCOPE["BASE"], SCOPE["need"]
 X11 = Path("/tmp/.X11-unix")
+XWAYLAND = Path("/usr/bin/Xwayland")
 USER = 65534
+PROC_TASK_CAP = 1024
 
 
 def directory_identity(path):
@@ -68,34 +70,57 @@ def read_trace(file):
     return body[:body.rfind(b"\n") + 1]
 
 
-def xwayland_process(process, display):
-    children = Path(f"/proc/{process.pid}/task/{process.pid}/children").read_text().split()
+def process_identity(folder):
+    with (folder / "stat").open("rb") as stream:
+        body = stream.read(4097)
+    header, boundary, fields = body.rpartition(b")")
+    values = fields.split()
+    need(0 < len(body) <= 4096 and boundary and header.startswith(folder.name.encode() + b" (")
+         and len(values) >= 20, "Unexpected proc stat for owned XWayland discovery")
+    return int(values[1]), int(values[19])
+
+
+def direct_children(proc, parent):
+    children = []
+    # The R132 kernel exposes stat without the optional per-task children file.
+    for count, folder in enumerate((item for item in proc.iterdir() if item.name.isdecimal()), 1):
+        need(count <= PROC_TASK_CAP, "Too many processes for the owned XWayland census")
+        try:
+            ppid, started = process_identity(folder)
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+        if ppid == parent:
+            children.append((folder, started))
+    return children
+
+
+def xwayland_process(process, display, proc=Path("/proc")):
+    children = direct_children(proc, process.pid)
     if not children:
         return None
-    need(len(children) == 1 and re.fullmatch(r"[1-9][0-9]*", children[0]), "Unexpected Weston process children")
-    pid = int(children[0])
-    folder = Path(f"/proc/{pid}")
+    need(len(children) == 1, "Unexpected Weston process children")
+    folder, started = children[0]
+    pid = int(folder.name)
     command = (folder / "cmdline").read_bytes().rstrip(b"\0").split(b"\0")
-    if not command or command[0] != b"/usr/bin/Xwayland":
+    if command[0] != os.fsencode(XWAYLAND):
         return None  # The owned child can still be before exec.
-    need((folder / "exe").resolve() == Path("/usr/bin/Xwayland").resolve(strict=True)
+    need((folder / "exe").resolve(strict=True) == XWAYLAND.resolve(strict=True)
          and len(command) == 12 and command[1:3] == [display.encode(), b"-rootless"]
          and command[3:10:2] in ([b"-listenfd", b"-listenfd", b"-displayfd", b"-wm"],
                                  [b"-listen", b"-listen", b"-displayfd", b"-wm"])
          and all(re.fullmatch(rb"[1-9][0-9]*", fd) for fd in command[4:11:2])
          and command[-1] == b"-terminate", "Weston launched an unexpected XWayland child")
     port = 6000 + int(display[1:])
-    for table in (Path("/proc/net/tcp"), Path("/proc/net/tcp6")):
+    for table in (proc / "net/tcp", proc / "net/tcp6"):
         if table.exists():
             listeners = {row.split()[1] for row in table.read_text().splitlines()[1:] if row.split()[3] == "0A"}
             need(not any(int(address.rsplit(":", 1)[1], 16) == port for address in listeners),
                  "Selected XWayland display acquired an unexpected TCP listener")
-    fields = (folder / "stat").read_bytes().rsplit(b")", 1)[1].split()
     expected_ids = ("Uid:\t65534\t65534\t65534\t65534", "Gid:\t65534\t65534\t65534\t65534")
     ids = (folder / "status").read_text().splitlines()
-    need(int(fields[1]) == process.pid and all(value in ids for value in expected_ids),
+    need(started > 0 and process_identity(folder) == (process.pid, started) and all(value in ids for value in expected_ids),
          "XWayland child identity changed")
-    return dict(pid=pid, start_ticks=int(fields[19]))
+    return dict(pid=pid, start_ticks=started)
 
 
 def x11_endpoint(process, trace, wayland):
