@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Source controls for the scoped updater worker; never dispatches QEMU."""
+
+from pathlib import Path
+from runpy import run_path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+
+
+N = SimpleNamespace(**run_path(str(Path(__file__).with_name("asahi629_guest_runner.py"))))
+L = N.J.S.legacy()
+T, E = L.T, N.E
+
+
+class GuestExtensionTests(unittest.TestCase):
+    def test_retained_seam_compiles_and_only_selected_media_is_added(self):
+        paths, _ = L.selection()
+        raw = {name: path.read_bytes() for name, path in paths.items()}
+        checkpoint = E.SCOPE + E.MANIFEST
+        worker, operands = N.extend(T, raw["asahi-guest.py"], raw["operands.py"], {checkpoint: T.pin(b"record")})
+        self.assertLess(worker.index(b'phase = "updater-checkpoint"'), worker.index(b'phase = "seal"'))
+        self.assertIn(b'query(stage)\n\n            phase = "updater-checkpoint"', worker)
+        self.assertIn(b'["updater_checkpoint"] = updater', worker)
+        self.assertIn(checkpoint.encode(), operands)
+        self.assertIn(b"and not files.keys() & updater.keys()", operands)
+
+    def test_drifted_insertion_seam_is_refused(self):
+        paths, _ = L.selection()
+        with self.assertRaisesRegex(ValueError, "insertion seam"):
+            N.extend(T, paths["asahi-guest.py"].read_bytes().replace(b"query(stage)", b"status(stage)"),
+                     paths["operands.py"].read_bytes(), {})
+
+    def test_prepared_target_requires_exact_name_version_archive_and_hash(self):
+        checksum = "a" * 64
+        selected = {"python": ("3.14.8-1", "candidate/python-3.14.8-1-aarch64.pkg.tar.xz", checksum)}
+        good = f"TARGET python 3.14.8-1 {checksum} file://{E.MEDIA}/candidate/python-3.14.8-1-aarch64.pkg.tar.xz\n".encode()
+        E.preview_rows(T, selected, good)
+        for changed in (good * 2, good.replace(b"3.14.8", b"3.14.7"), good.replace(b"file://", b"https://"),
+                        good.replace(checksum.encode(), b"b" * 64)):
+            with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, "exact selected file-only"):
+                E.preview_rows(T, selected, changed)
+
+    def test_python_provider_match_does_not_hide_an_unrelated_record(self):
+        initial = {"python-3.14.7-1/desc": T.pin(b"old"), "python-gobject-1-1/desc": T.pin(b"retained")}
+        changed = {"python-3.14.8-1/desc": T.pin(b"new"), "python-gobject-1-1/desc": T.pin(b"retained")}
+        old, new = {"python": "3.14.7-1"}, {"python": "3.14.8-1"}
+        E.same_unselected(T, T.encoded(initial), T.encoded(changed), old, new, old.keys())
+        changed["python-gobject-1-1/desc"] = T.pin(b"drift")
+        with self.assertRaisesRegex(ValueError, "outside the exact transaction"):
+            E.same_unselected(T, T.encoded(initial), T.encoded(changed), old, new, old.keys())
+
+    def test_transaction_ledger_checks_the_scope_at_each_step(self):
+        rows = E.expected_actions(L.O)
+        def journal(groups):
+            body = []
+            for group in groups:
+                body += ["transaction started", *group, "transaction completed"]
+            return "".join("[ALPM] " + row + "\n" for row in body).encode()
+        self.assertEqual(E.verify_alpm_actions(T, L.O, journal(rows)), rows)
+        for changed in ([*rows, ["removed glib2 (2.88.3-1)"]], [rows[1], rows[0], rows[2]]):
+            with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, "Unselected ALPM"):
+                E.verify_alpm_actions(T, L.O, journal(changed))
+        with self.assertRaisesRegex(ValueError, "outside a committed transaction"):
+            E.verify_alpm_actions(T, L.O, b"[ALPM] upgraded python (3.14.7-1 -> 3.14.8-1)\n")
+
+    def test_sudo_rule_and_user_wrappers_keep_one_exact_elevation(self):
+        rule = E.sudo_rule().decode()
+        self.assertEqual(rule.splitlines()[1], "alarm ALL=(root) NOPASSWD: " + " ".join(E.UPGRADE))
+        with TemporaryDirectory() as directory:
+            work = Path(directory)
+            E.wrappers(work, b"python 3.14.7-1 -> 3.14.8-1\n")
+            sudo = (work / "bin/sudo").read_text()
+            self.assertIn("set -o noclobber", sudo)
+            self.assertEqual(sudo.count("exec /usr/bin/sudo"), 1)
+            self.assertIn("pacman --color never -Syu", sudo)
+            self.assertEqual((work / "bin").stat().st_mode & 0o777, 0o755)
+
+
+if __name__ == "__main__":
+    unittest.main()

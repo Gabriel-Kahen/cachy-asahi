@@ -217,3 +217,34 @@ from public keys. The stage manifest SHA-256 is
 `eae0ae7bbaf7896aa30509ce0a28748c75048f63f9d3cc6d43276a7566c23c21`.
 The stage remains `PREPARED_UNISSUED` until the guest adapter and launch
 have separate selection and execution evidence.
+
+Derive the updater-only extension from the staged manifest and the fresh
+nonce selected for the original Asahi629 actor. This operation reads and
+rehashes the 30 public inputs, compiles the exact retained worker seam,
+and prints an unissued extension record.
+
+```sh
+python3 -I -B scripts/update/asahi629_guest_runner.py prepare \
+  --preview "$REVIEWED_FRESH_PREVIEW" --stage "$FRESH_UPDATER_STAGE" \
+  --stage-sha "$UPDATER_STAGE_SHA256" --nonce "$ASAHI629_GUEST_NONCE"
+```
+
+The separate canonical selection has kind
+`ROOT_ASAHI629_INSTALLED_UPDATER_SELECTION_V1`, issuer `Root`, approval
+status `UNAPPROVED`, the exact original Asahi629 authority pin in
+`authority`, and the complete independently reviewed output above in
+`extension`. Keep the original authority and extension nonce, source
+and input selections identical. Invoke the `run` mode within the
+original controller's owned offline actor with the original authority,
+the updater selection, both independent SHA-256 pins, and the public
+stage. The original controller still owns media packing, image clones,
+boot, supervision, readback and retirement.
+
+The reviewed source fixture compiles the worker and tests refusal of a
+drifted insertion point, ambiguous repository rows, an altered archive
+hash, an unrelated ALPM edit, and an unexpected transaction event. A
+separate host ALPM print-only test against the signed stage produced all
+three exact expected package hashes and file URLs. The installed adapter
+itself still needs its first booted ARM16K run. Its configured CLI path,
+preflight refusal, explicit inverse, protected-path restoration and
+actual hook behavior remain **NOT RUN**.
