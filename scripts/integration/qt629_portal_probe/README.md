@@ -266,3 +266,17 @@ to exit after SIGTERM before the existing retirement supervisor takes
 over. Forced termination still holds the result. All 24 focused
 controls passed, including a live child that exits after the previous
 two-second grace. Guest verification of the correction remains open.
+
+The exact cleanup retry `4729b1308e0379522951deec55430049` passed cold
+and warm preboot denials under the original limits. QEMU then booted
+and resized the private root during the guarded live attempt. Host-wide
+full memory pressure stopped the run before the Qt checkpoint. The
+actor peaked at 5,069,819,904 bytes with no actor swap, memory-limit,
+or OOM events in the recorded samples. The highest logged full-pressure
+sample was 3.30%.
+
+Independent stopped readback verified the source authority, empty
+result disk, absent scope, container and QEMU, and retired the three
+remaining disposable images after the forced stop. No picker or frame
+checkpoint was produced. The stopped receipt SHA-256 is
+`922b1a3aaecee29885285f66a3bd0376ebc70e2caf56a3b8f0277cf4350112cd`.
