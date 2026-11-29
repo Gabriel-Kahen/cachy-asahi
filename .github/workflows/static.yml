@@ -458,6 +458,7 @@ jobs:
           python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_cups_probe/test_custody.py
           python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_xwayland_probe/test_weston_fixture.py
           python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_xwayland_probe/test_namespace.py
+          python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_xwayland_probe/test_process.py
           python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_xwayland_probe/test_witness.py
           python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_desktop_trial/test_readback.py
           python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_portal_probe/test_session.py
