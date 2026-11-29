@@ -27,8 +27,10 @@ python3 -I -B run.py --guest-nonce "$guest_nonce" --checkpoint vendor \
 
 The private Unix scheduler accepts jobs on a paused `file:/dev/null`
 queue. The independent observer checks the exact queue, submitter, title,
-ID and job state. The supervisor validates the PDF spool and retires the
-daemon. Repeat on fresh fixtures at replacement and restoration.
+ID and job state. The supervisor verifies custody of the compiled programs
+and the PDF through their open descriptors. Reading may advance access time
+on the target filesystem. It retires the daemon before inspecting the
+programs again. Repeat on fresh fixtures at replacement and restoration.
 
 A November 28 isolated x86_64 control submitted a real job using Qt 6.11.2
 and CUPS 2.4.20-2. It verified pending job 1 as `nobody`, an 8,315-byte PDF

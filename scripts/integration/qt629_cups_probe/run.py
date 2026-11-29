@@ -23,6 +23,7 @@ SOCKET = FIXTURE / "cups.sock"
 QUEUE = "qt629-private"
 USER = 65534
 MAX_SPOOL = 2 << 20
+READ_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
 CHECKPOINTS = ("vendor", "replacement", "restoration")
 ENV = {"PATH": "/usr/bin:/bin", "CUPS_SERVER": str(SOCKET), "HOME": str(FIXTURE / "home"),
        "XDG_RUNTIME_DIR": str(FIXTURE / "runtime"), "LC_ALL": "C", "TZ": "UTC"}
@@ -83,15 +84,22 @@ def check_guest(nonce):
             "Expected a protected /run in the disposable guest")
 
 
+def identity(info):
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid, info.st_nlink,
+            info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
 def binary(path):
     require(path.is_absolute() and path.resolve(strict=True) == path, "Expected a canonical fixture executable")
-    info = path.lstat()
-    require(stat.S_ISREG(info.st_mode) and info.st_uid == 0 and info.st_mode & 0o111
-            and not info.st_mode & 0o6022 and info.st_nlink == 1 and 0 < info.st_size <= 2 << 20,
-            "Expected a bounded root-owned fixture executable")
-    with path.open("rb") as stream:
-        data = stream.read((2 << 20) + 1)
-    require(data.startswith(b"\x7fELF") and info == path.lstat(), "Fixture executable changed or is not ELF")
+    with os.fdopen(os.open(path, READ_FLAGS), "rb") as stream:
+        info = os.fstat(stream.fileno())
+        require(stat.S_ISREG(info.st_mode) and info.st_uid == 0 and info.st_mode & 0o111
+                and not info.st_mode & 0o6022 and info.st_nlink == 1 and 0 < info.st_size <= 2 << 20,
+                "Expected a bounded root-owned fixture executable")
+        data = stream.read(info.st_size + 1)
+        require(len(data) == info.st_size and data.startswith(b"\x7fELF")
+                and identity(info) == identity(os.fstat(stream.fileno())) == identity(path.lstat()),
+                "Fixture executable changed or is not ELF")
     return dict(bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
 
 
@@ -148,16 +156,14 @@ def retire(process):
 
 def spool(job_id, destination=None):
     leaf = FIXTURE / "spool" / f"d{job_id:05d}-001"
-    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
-    with os.fdopen(os.open(leaf, flags), "rb") as stream:
+    with os.fdopen(os.open(leaf, READ_FLAGS), "rb") as stream:
         info = os.fstat(stream.fileno())
         require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and 64 < info.st_size <= MAX_SPOOL,
                 "Expected a bounded ordinary CUPS spool payload")
         body = stream.read(info.st_size + 1)
-        after = os.fstat(stream.fileno())
-    require(info == after == leaf.lstat() and len(body) == info.st_size
-            and body.startswith(b"%PDF-") and body.rstrip().endswith(b"%%EOF"),
-            "Private spool payload changed or is not a complete PDF")
+        require(identity(info) == identity(os.fstat(stream.fileno())) == identity(leaf.lstat())
+                and len(body) == info.st_size and body.startswith(b"%PDF-") and body.rstrip().endswith(b"%%EOF"),
+                "Private spool payload changed or is not a complete PDF")
     require(sorted(path.name for path in leaf.parent.glob("d*")) == [leaf.name],
             "Private spool contains an unexpected document")
     if destination is not None:
