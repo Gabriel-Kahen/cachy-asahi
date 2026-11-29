@@ -36,6 +36,12 @@ def once(body, before, after):
 def guest(body):
     additions = "".join("    " + repr(name) + ",\n" for name in sorted(P["SOURCES"]))
     body = once(body, "\nSOURCES = frozenset({\n", "\nSOURCES = frozenset({\n" + additions)
+    body = once(body, """    selected = DESKTOP_SOURCES & pins.keys()
+    if selected and selected != DESKTOP_SOURCES:
+""", """    optional = DESKTOP_SOURCES - SOURCES
+    selected = optional & pins.keys()
+    if selected and selected != optional:
+""")
     return once(body, "    def desktop(phase):\n", '''    def desktop(phase):
         if phase == "replacement":
             leaf = "scripts/integration/qt629_portal_probe/preflight.py"

@@ -34,11 +34,18 @@ def outcome():
 
 
 class PreflightTests(unittest.TestCase):
-    def test_render_changes_only_the_exact_plain_source_declaration(self):
+    def test_render_keeps_shared_helper_separate_from_optional_desktop_selection(self):
         retained = """SOURCES = frozenset({
 })
 DESKTOP_SOURCES = frozenset({
+    'scripts/integration/qt629_atspi_probe/run.py', 'optional-one', 'optional-two',
 })
+def diagnostic_scope(pins):
+    selected = DESKTOP_SOURCES & pins.keys()
+    if selected and selected != DESKTOP_SOURCES:
+        raise ValueError("Incomplete Qt desktop diagnostic source selection")
+    return bool(selected)
+
 def run():
     def desktop(phase):
         return None
@@ -46,8 +53,13 @@ def run():
         rendered = A.guest("\n" + retained)
         self.assertIn("    'scripts/integration/qt629_portal_probe/preflight.py',", rendered)
         self.assertEqual(rendered.count("portal.guest(T, G, selected, CODE, nonce, phase)"), 1)
-        self.assertIn("DESKTOP_SOURCES = frozenset({\n})", rendered)
-        compile(rendered, "guest_entry.py", "exec")
+        namespace = {}
+        exec(compile(rendered, "guest_entry.py", "exec"), namespace)
+        scope = namespace["diagnostic_scope"]
+        self.assertFalse(scope(dict.fromkeys(P.SOURCES)))
+        self.assertTrue(scope(dict.fromkeys(P.SOURCES | {"optional-one", "optional-two"})))
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            scope(dict.fromkeys(P.SOURCES | {"optional-one"}))
         with self.assertRaises(ValueError):
             A.guest("\n" + retained.replace("    def desktop(phase):", "    def changed(phase):"))
 
