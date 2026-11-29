@@ -1,0 +1,48 @@
+name: Native ARM4K preview shell lifecycle
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/native-arm-preview-shell-lifecycle.yml
+      - scripts/ci/preview-shell-arm64/**
+      - scripts/ci/first-login-v4-native-pair/supplement.sha256
+      - docs/release/overlay-preview-1/SHA256SUMS
+permissions:
+  contents: read
+concurrency:
+  group: native-arm-preview-shell-lifecycle
+  cancel-in-progress: false
+jobs:
+  trial:
+    if: >-
+      github.repository == 'Gabriel-Kahen/cachy-asahi' && github.event.repository.private == false &&
+      (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci/preview-shell-arm64
+            scripts/ci/first-login-v4-native-pair/supplement.sha256
+            docs/release/overlay-preview-1/SHA256SUMS
+          sparse-checkout-cone-mode: false
+      - name: Run the exact four public shell archives under required TEST signatures
+        timeout-minutes: 14
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash -n scripts/ci/preview-shell-arm64/hosted.sh
+          bash -n scripts/ci/preview-shell-arm64/trial.sh
+          bash scripts/ci/preview-shell-arm64/hosted.sh "$RUNNER_TEMP/preview-shell-arm64"
+      - name: Retain lifecycle, signature and resource evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        timeout-minutes: 3
+        with:
+          name: preview-shell-arm64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/preview-shell-arm64/evidence/
+          if-no-files-found: ignore
+          retention-days: 14
