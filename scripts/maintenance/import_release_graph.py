@@ -107,13 +107,14 @@ def pkginfo(metadata, checksum, buildinfo=None, members=None):
 
 def archive_metadata(raw):
     """Inspect metadata members only; no payload extraction or execution."""
-    metadata, buildinfo, members, expanded = None, None, [], 0
+    metadata, buildinfo, expanded = None, None, 0
+    members = {}
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r|*") as archive:
         for member in archive:
             need(len(members) < MAX_MEMBERS, "archive member count bound")
             name = c.clean_name(member.name)
             need(name not in members, "duplicate archive member")
-            members.append(name)
+            members[name] = None
             need(member.size >= 0, "negative archive size")
             expanded += member.size
             need(expanded <= c.MAX_TOTAL, "archive declared byte bound")
@@ -123,7 +124,7 @@ def archive_metadata(raw):
                 if name == ".PKGINFO": metadata = value
                 else: buildinfo = value
     need(metadata is not None, "archive PKGINFO missing")
-    return pkginfo(metadata, a.pin(raw)["sha256"], buildinfo, members)
+    return pkginfo(metadata, a.pin(raw)["sha256"], buildinfo, list(members))
 
 
 def validate_metadata(row):
