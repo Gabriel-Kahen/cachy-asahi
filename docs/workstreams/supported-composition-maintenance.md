@@ -323,7 +323,7 @@ inventory provides GIO 2.88.3. The retained GTK archive also requires
 `g_timeout_source_new_ns` through strong AArch64 relocations. The
 authenticated GLib 2.88.3 archive lacks both exports. A compatible
 GTK/GLib pair is required for full consumer qualification. Both scoped
-provider transactions remain unrun. QEMU powered off normally and both
+provider transactions were unrun in that guest. QEMU powered off normally and both
 retirement scans were empty.
 [JBIG/TIFF trial](../../scripts/integration/jbig_tiff_asahi629/README.md)
 · [GLib markup API](https://docs.gtk.org/glib/method.MarkupParseContext.get_attribute_position.html)
@@ -359,15 +359,14 @@ private copy of the observed database. The signed inverse passed on a
 separately projected candidate database. Both preparations left their
 private databases unchanged and issued no commits.
 
-The current protected package catalog selects GLib `2.88.3-1`. A
-coordinated review of that protected selection and an installed
-compatibility rehearsal remain open.
-
-The scoped JBIG/TIFF lane can select a temporary vendor GLib upgrade around
-its three consumer checkpoints and restore the original GLib before sealing.
-The installed rehearsal remains pending. The scoped selection leaves the
-protected composition catalog in place.
-[GTK/GLib compatibility profile](../../scripts/integration/jbig_tiff_asahi629/README.md#temporary-gtkglib-compatibility)
+The current protected package catalog selects GLib `2.88.3-1`. A later
+offline AArch64 16 KiB guest temporarily installed the signed vendor
+`2.90.1-1`, passed both signed JBIG/TIFF transactions and all three GTK
+consumer checkpoints, and restored the signed `2.88.3-1` archive. The exact
+629-package original lock and all 362 protected paths matched after
+downgrade. Independent stopped-ext4 readback verified the result. The
+permanent compatible composition remains open.
+[Installed GTK/GLib lifecycle](../../scripts/integration/jbig_tiff_asahi629/README.md#november-28-verified-lifecycle)
 
 | Retained evidence | SHA-256 |
 | --- | --- |
