@@ -132,3 +132,49 @@ diagnostic launch has its own separately sealed selection.
 · [Hyprland 1.4.1 backend](https://github.com/hyprwm/xdg-desktop-portal-hyprland/blob/v1.4.1/src/portals/Screencopy.cpp)
 · [Portal routing configuration](https://flatpak.github.io/xdg-desktop-portal/docs/portals.conf.html)
 · [PipeWire stream API](https://docs.pipewire.org/group__pw__stream.html)
+
+## Unissued replacement GBM and seat capsule
+
+[prepare_checkpoint.py](prepare_checkpoint.py) renders the reviewed Qt
+launcher and guest checkpoint into a separate source overlay. It checks
+both original source hashes and the exact QEMU device-help bytes first.
+Use a fresh checkout of the reviewed Qt source with this portal directory.
+Apply the rendered overlay only to that checkout.
+
+```sh
+portal="$checkout/scripts/integration/qt629_portal_probe"
+python3 -I -B "$portal/prepare_checkpoint.py" render \
+  --source "$checkout" --device-help "$retained_device_help" --output "$overlay"
+cp -a "$overlay"/. "$checkout"/
+```
+
+Use that checkout for the standard [Qt parity preparation](../qt612_r132_replacement/PARITY-TRIAL.md#stage-and-independently-verify-a-fresh-trial).
+Generate the reviewed source map from its `controller.py` after applying the
+overlay. Select the normal parity and Weston inputs. Omit the two optional
+desktop diagnostic selections. After preparing the exact stage, seal a
+distinct continuation beside it.
+
+```sh
+python3 -I -B "$portal/prepare_checkpoint.py" seal \
+  --source "$checkout" --preparation "$preparation" \
+  --preparation-sha256 "$preparation_sha256"
+```
+
+The output names the unissued preparation and its digest. The separate
+one-use Qt authority selects those bytes and the rendered launcher. Launch
+and stopped readback both derive modern MMIO argv from the same independently
+sealed base command. The actor verifies the exact kernel, config, executable
+and device-help bytes. The existing disposable-clone, offline and resource
+bounds apply.
+
+The guest builds all three witnesses as UID 65534 with the exact SDK packages
+already installed on the target, checks their AArch64 ELF headers, and pins
+the emitted binaries. At the replacement checkpoint it runs only the
+ordinary-user DRM/GBM probe and guest-private seat checks. The retained Qt
+transaction restores the official provider if the additional probe holds.
+The guest emits a single, nonce-bound UART frame. Stopped readback verifies
+that frame against the actor's UART pin, exact reaped QEMU argv, stopped
+result disk and independently checked Qt parity receipt. The resulting
+`screencast_preflight` records DRM/GBM and seat coverage. The full portal
+request, picker selection, PipeWire frame and physical M2 remain **NOT RUN**
+for this profile.

@@ -29,6 +29,7 @@ PACKAGES = {
     "pipewire": "1:1.6.9-1", "qt6-declarative": "6.12.0-1", "seatd": "0.9.3-1",
     "wireplumber": "0.5.18-1", "xdg-desktop-portal": "1.22.1-2", "xdg-desktop-portal-hyprland": "1.4.1-2",
 }
+QT_PROVIDER = {"6.12.0-3": "qt6-base", "6.12.0-4": "cachy-asahi-qt612-gui-server-source-reference"}
 PICKER = "/usr/bin/hyprland-share-picker"
 PICKER_ARCHIVE_MEMBER = {
     "bytes": 133640, "sha256": "861e5f73c1c497bc70137004d5ba8574526094a876bd1e08b5f8dda270e4cf64",
@@ -55,7 +56,7 @@ def checked_command(argv, env, *, seconds=5):
 
 
 def installed(qt_version, env):
-    expected = PACKAGES | {"qt6-base": qt_version}
+    expected = PACKAGES | {QT_PROVIDER[qt_version]: qt_version}
     body = checked_command(["/usr/bin/pacman", "-Q", "--", *expected], env)
     rows = body.decode("ascii").splitlines()
     need(len(rows) == len(expected) and all(len(row.split()) == 2 for row in rows)
