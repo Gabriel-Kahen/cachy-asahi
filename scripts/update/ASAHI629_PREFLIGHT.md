@@ -244,10 +244,8 @@ The reviewed source fixture compiles the worker and tests refusal of a
 drifted insertion point, ambiguous repository rows, an altered archive
 hash, an unrelated ALPM edit, and an unexpected transaction event. A
 separate host ALPM print-only test against the signed stage produced all
-three exact expected package hashes and file URLs. The installed adapter
-itself still needs its first booted ARM16K run. Its configured CLI path,
-preflight refusal, explicit inverse, protected-path restoration and
-actual hook behavior remain **NOT RUN**.
+three exact expected package hashes and file URLs. The booted results
+are recorded below.
 
 ### First installed guest result
 
@@ -292,3 +290,29 @@ the actor and QEMU absent. No natural guest result exists for this
 attempt, and it exercised neither the scoped initramfs correction nor
 the installed updater inverse. The stopped-custody receipt is
 `df66aed6874c511b51c601932a551ce4003bb7fb5977061e0275e6ab00b0b77f`.
+
+The quiet-window retry requalified both hard-deny preboot controls with
+at least 1.70 GiB of headroom. It then met the same entry limits across
+20 seconds, booted, and mounted its cloned Asahi filesystem. The
+unchanged pressure guard stopped it on 3.52%, 3.52%, and 3.43% host full
+memory PSI. Concurrent host swap-out increments were 557, 1,279, and
+104 pages. The actor had zero swap, limit or OOM events. Those host-wide
+counters establish concurrent reclaim, without identifying a process or
+a cause. Both custody scans were empty. No installed updater checkpoint or
+scoped ALPM ledger was exported by either pressure-stopped successor.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Quiet retry cold and warm preboot proof | `584f4e7e1e3e90ed335ecb381c2f49b1a678110dc9d34b376fe8cc8b174c2853` |
+| Quiet entry observation | `f61ceaf8a04251dad8ff969fc075c2485754fe4f40a80f045de04817140cd119` |
+| Quiet retry independent stopped custody | `02bd5f6537042aaeda014f1e4460ab0a8e52ec717d513767a98619ec09558ed1` |
+| Exact retained initramfs fixture | `2130c214f29c280fc5bbd6f7e7e667c337e9ded0c22f2b33f2414c366b372866` |
+
+The offline initramfs control used the exact retained stock image, the
+retained generated image, and the genuine successful mkinitcpio output.
+The corrected helper accepted an unchanged stock image without a rebuild,
+refused metadata-only and payload drift without a verified hook, and
+restored the original exactly after the verified regeneration. The
+configured installed updater CLI returned zero in the first guest.
+The full installed inverse and post-recovery boot/session observation
+remain open.
