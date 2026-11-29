@@ -1665,16 +1665,18 @@ def phase_capture(development, deadline):
 def phase_public_privacy(files, value, adapter, deadline):
     policy = public_policy()
     export = ['--batch','--no-options','--export',value['signer']]
-    key_logs = [row['stdout'] for row in value['commands']
-                if Path(row['argv'][0]).name == 'gpg' and row['argv'][1:] == export]
+    key_exports = [row for row in value['commands']
+                   if Path(row['argv'][0]).name == 'gpg' and row['argv'][1:] == export]
     public_key = files.get('public-key.gpg')
-    require(len(key_logs) == 1 and public_key and files.get(key_logs[0]) == public_key,
+    require(len(key_exports) == 1 and key_exports[0]['expected'] == key_exports[0]['exit_code'] == 0
+            and public_key and files.get(key_exports[0]['stdout']) == public_key,
             'phase-public-key-export-refused')
+    key_log = key_exports[0]['stdout']
     for name,raw in files.items():
         within(deadline)
         if name in ('result.json','bundle/evidence/lineage.json'):continue  # Strict typed validation above.
         if name.endswith('.json'):phase_json_privacy(adapter.decode(raw),deadline=deadline)
-        elif (name.startswith('logs/') and name != key_logs[0]) or name.endswith('.txt'):
+        elif (name.startswith('logs/') and name != key_log) or name.endswith('.txt'):
             text = raw.decode('utf-8');require(not policy.PRIVATE_CONTENT.search(text) and
                 all(ord(char) >= 32 or char in '\n\r\t' for char in text),'phase-public-privacy-refused')
         else:require(not re.search(rb'-----BEGIN (?:PGP PRIVATE KEY BLOCK|(?:[A-Z0-9 ]* )?PRIVATE KEY)-----|\((?:protected-|shadowed-)?private-key',raw),

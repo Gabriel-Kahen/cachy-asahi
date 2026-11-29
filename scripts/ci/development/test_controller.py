@@ -1267,13 +1267,14 @@ class PhaseSchemaTests(unittest.TestCase):
         deadline = time.monotonic() + 30
         controller.phase_public_privacy(self.files,self.value,self.a,deadline)
 
-        for kind in ('key mismatch','foreign signer','foreign tool','rebound stdout','duplicate export'):
+        for kind in ('key mismatch','foreign signer','foreign tool','rebound stdout','failed export','duplicate export'):
             files,value = self.files.copy(),self.copy(self.value)
             export = value['commands'][-1]
             if kind == 'key mismatch':files['public-key.gpg'] += b' drift'
             elif kind == 'foreign signer':export['argv'][-1] = 'B'*40
             elif kind == 'foreign tool':export['argv'][0] = '/usr/bin/python3'
             elif kind == 'rebound stdout':export['stdout'] = value['commands'][1]['stdout']
+            elif kind == 'failed export':export.update(expected='nonzero',exit_code=1)
             else:value['commands'].append(export.copy())
             with self.subTest(kind=kind),self.assertRaisesRegex(ValueError,'phase-public-key-export-refused'):
                 controller.phase_public_privacy(files,value,self.a,deadline)
