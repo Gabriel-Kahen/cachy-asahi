@@ -1798,7 +1798,7 @@
     },
     "scripts/ci/development/repository_authority.py": {
       "mode": 420,
-      "sha256": "177f630cbd2a6dca05495a59a5ca982971842b4f685502b2adf694468a8e2c83"
+      "sha256": "04c785aee8d5e4fdde6a6d0be63a48e9493719dadcb215596ec5b5c29327a200"
     },
     "scripts/ci/development/repository_handoff.py": {
       "mode": 420,
@@ -1826,11 +1826,11 @@
     },
     "scripts/ci/development/test_repository_authority.py": {
       "mode": 420,
-      "sha256": "16f3365b49a5c4c808d627a5c17e8ab67938f551f954049f3f648d27b9f6bf1c"
+      "sha256": "ae3f9a30754c91ec3a7baec758bb68a6b6a23ef2b8fc346a031c3a6ad75f0b2f"
     },
     "scripts/ci/development/test_repository_handoff.py": {
       "mode": 420,
-      "sha256": "40a45ca2727d4f28fab696985d136f86fa74e59e5f5b1ad14785808a58cf951f"
+      "sha256": "fe369e36ddc3e435a53e9b92b2600e08c00e4c5b1adc2fa2694da6776582f99c"
     },
     "scripts/ci/development/test_virtual_stage.py": {
       "mode": 420,
