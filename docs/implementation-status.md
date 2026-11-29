@@ -102,9 +102,12 @@ produce a full picker and PipeWire frame receipt. Later attempts with the
 mapped-title XWayland and step-labeled ScreenCast fixes stopped on host
 memory pressure before reaching Qt. Separate isolated x86_64 controls
 verified mapped-title EGL and GLX with both normal and delayed
-acknowledgments.
+acknowledgments. The 3,072 MiB ARM64 successor completed under the
+original host guard. Independent stopped readback verified EGL and GLX
+compositor presentation, AT-SPI focus, and CUPS spool PDFs for the vendor,
+replacement and restored providers.
 [GTK/GLib evidence](workstreams/supported-composition-maintenance.md)
-· [Qt desktop evidence](../scripts/integration/qt629_desktop_trial/README.md#november-28-installed-checkpoints)
+· [Qt desktop evidence](../scripts/integration/qt629_desktop_trial/README.md#november-29-lower-memory-arm64-run)
 · [ScreenCast evidence](../scripts/integration/qt629_portal_probe/README.md#november-29-full-screencast-rehearsal)
 
 The signed updater forward and inverse passed separate database and copied

@@ -118,5 +118,26 @@ Independent replay verified all four post-map title and callback traces.
 Both container runs exited zero and restored their private X11 namespaces.
 The combined native readback SHA-256 is
 `6c5247686058e5bfa2b26c3d1b83e720ce87ea30f4c69af65b133d58bd0d2e22`.
-The mapped-title checks across all three AArch64 16 KiB checkpoints remain
-open.
+
+## November 29 lower-memory ARM64 run
+
+Nonce `5827e35f027f5b2737e2f2f5fa422022` completed all three Asahi629
+checkpoints in emulated AArch64 with 16 KiB pages. The selected QEMU
+profile used 3,072 MiB of guest RAM and `cache=none` on writable scratch.
+The original host guard stayed in force. The actor peaked at
+4,284,878,848 bytes with zero actor swap, limit and OOM events.
+
+Independent stopped readback verified forced EGL and automatic GLX
+against six post-map Weston title and frame callback traces. AT-SPI focus
+passed at all three checkpoints. CUPS accepted every job and the pinned
+spool PDFs measured 8,114, 8,207 and 8,172 bytes in checkpoint order.
+The stopped provider receipt verified the original 629 package rows and
+362 protected paths. QEMU exited naturally and both retirement scans
+found the container and guest absent.
+
+| Retained evidence | SHA-256 |
+| --- | --- |
+| Independent desktop readback | `0ce0fe64cb6af37e42e7c9d180ffef4a5a027dfc852450ba66279cdab8eb5804` |
+| Stopped provider receipt | `45215a97a58ff2b8a1d832a629c087d9ca1642a5d99d56d6c60debe12b4e1c8c` |
+| Owned terminal | `0f9d94188cb5361297ca5c97c0306fef96dd0e8708d520fd4173ea858c54e414` |
+| UART | `0c9a80920cf2d8aee9d568ebe2b43440e771402104ee2386907adbb84491b6df` |

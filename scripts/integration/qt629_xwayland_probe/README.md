@@ -110,9 +110,10 @@ The November 28 isolated x86_64 run passed forced EGL and automatic GLX
 and Weston callbacks were verified. On November 29 the acknowledgment
 retry passed both routes on the vendor and restored Qt providers. Its
 replacement GLX client produced a frame and a bound surface callback,
-but the trace had no selected title notification. That checkpoint remains
-held. The V2 mapped-title correction still needs its own Asahi629 run.
+but the trace had no selected title notification. The later 3,072 MiB
+Asahi629 run verified both V2 presentations at all three checkpoints.
 Physical acceleration remains open.
+[Stopped ARM64 readback](../qt629_desktop_trial/README.md#november-29-lower-memory-arm64-run)
 
 ```sh
 python3 -I -B test_witness.py

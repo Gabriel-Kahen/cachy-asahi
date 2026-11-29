@@ -207,13 +207,15 @@ Record fresh comparison and ALPM transcript pins. Replacement adds project
    PARTIAL report. The stopped exporter checks that pin on held trials.
    The historical `QT612_ASAHI629_REPLACEMENT_RECEIPT_V1` uses its original
    vendor and replacement runtime reports.
-6. Broader runtime parity still requires bounded ordinary-user probes for
+6. Broader runtime parity uses bounded ordinary-user probes for
    the Hyprland screen-sharing picker's portal and AT-SPI roles and focus,
    a private CUPS queue that receives a print job, a rendered XWayland
    frame with forced EGL, and automatic XCB selection with GLX available.
 
-The broader installed runtime checks in step 6 and validation on both
-physical M2 Air sizes remain open.
+The [ARM64 desktop run](../qt629_desktop_trial/README.md#november-29-lower-memory-arm64-run)
+verified XWayland EGL and GLX, ordinary-user Qt accessibility focus, and
+private CUPS printing at all three checkpoints. The full Hyprland
+ScreenCast workflow and validation on both physical M2 Air sizes remain open.
 
 ## Additional desktop diagnostics
 
@@ -224,8 +226,8 @@ Hyprland ScreenCast request and picker remain a separate acceptance check.
 
 The [XWayland diagnostic](../qt629_xwayland_probe/README.md) has a verified
 seven-file Weston fixture and a Qt client that requires an actual current
-EGL context in forced mode and GLX in automatic mode. The guest must still
-exercise both modes and bind the client frames to compositor presentations.
+EGL context in forced mode and GLX in automatic mode. Stopped ARM64
+readback matched the client frames to all six compositor presentations.
 
 The [CUPS print client](../qt629_cups_probe/README.md) paints through a
 named private native queue. Its job acceptance depends on the scheduler

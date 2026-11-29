@@ -136,6 +136,8 @@ client library. Force `QT_XCB_GL_INTEGRATION=xcb_egl`
 in XWayland and show a rendered frame using the EGL context and loaded plugin.
 Check the automatic XCB selection with GLX still present. Restore the
 official Qt package and recheck inventory, install reason, protected state,
-and scoped runtime behavior. A headless Weston check alone cannot qualify
-the Hyprland picker. Package build, candidate installation, runtime parity
-and physical M2 qualification are pending.
+and scoped runtime behavior. The later 6.12.0-4 parity trial records the
+[built archive and installed lifecycle](../qt612_r132_replacement/PARITY-TRIAL.md)
+and the [ARM64 desktop checks](../qt629_desktop_trial/README.md#november-29-lower-memory-arm64-run).
+Qualifying the Hyprland picker requires a separate ScreenCast run.
+Physical M2 qualification remains open.
