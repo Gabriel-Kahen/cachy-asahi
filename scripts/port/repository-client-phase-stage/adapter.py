@@ -97,11 +97,13 @@ def read(path, limit=FILE_LIMIT):
         os.close(fd)
 
 
-def put(path, data, *, dir_fd=None):
+def put(path, data, *, dir_fd=None, public=False):
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=dir_fd)
     with os.fdopen(fd, 'wb') as stream:
         stream.write(data)
         stream.flush()
+        if public:
+            os.fchmod(stream.fileno(), 0o644)
         os.fsync(stream.fileno())
 
 
@@ -536,7 +538,7 @@ class Publication:
                     pass
                 child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
                 os.close(parent); parent = child
-            put(Path(parts[-1]), data, dir_fd=parent)
+            put(Path(parts[-1]), data, dir_fd=parent, public=True)
             os.fsync(parent)
             self.current()
         finally:

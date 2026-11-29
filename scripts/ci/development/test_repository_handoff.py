@@ -370,7 +370,8 @@ class WiringModels(unittest.TestCase):
 class TerminalModels(unittest.TestCase):
     """Cross-receipt wiring using modeled gates; no cryptographic/native acceptance."""
     def run_case(self,*,mutate_issued=False,late_cancel=False,poison_capture=False,
-                 substitute_candidate=False,candidate_count=None,staged_count=None,injected=None,authority=None):
+                 substitute_candidate=False,candidate_count=None,staged_count=None,injected=None,authority=None,
+                 restage_receipt=None):
         state=patch.object(adapter,'authority_state',return_value=None)
         state.start();self.addCleanup(state.stop)
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup)
@@ -384,6 +385,14 @@ class TerminalModels(unittest.TestCase):
         session=adapter.Session(source,output,job_deadline=time.monotonic()+1200,cancelled=lambda:cancel[0])
         session.end=session.job_deadline;session.work_end=session.end-60;session.private=private
         session.pending_capture={};session.controller=object();session.job={};session.supervise=object()
+        runtime = None
+        if restage_receipt is not None:
+            path = ROOT/adapter.PREFIXES['runtime']/'supervisor.py'
+            runtime = types.ModuleType('terminal_model_supervisor')
+            runtime.__file__ = str(path)
+            exec(compile(path.read_bytes(),str(path),'exec'),vars(runtime))
+            session.supervise = object.__new__(runtime.RoleSupervisor)
+            session.supervise.receipts = []
         session.collected={'components':{'status':'PASS'}}
         (private/'pending/custody').mkdir(parents=True)
         (private/'pending/custody/launch.json').write_bytes(b'{}')
@@ -398,7 +407,11 @@ class TerminalModels(unittest.TestCase):
         if substitute_candidate:
             candidate['files']['raw/substituted']=candidate['files'].pop('raw/modeled-0')
         def at(phase, value=None):
-            if injected is not None and injected[0] == phase:raise injected[1]
+            if injected is not None and injected[0] == phase:
+                injected_error = injected[1]
+                if callable(injected_error):
+                    injected_error = injected_error(runtime,restage_receipt,session.supervise)
+                raise injected_error
             return value
         def stage(captured,receipt,controller,destination,**kwargs):
             events.append('terminal-inputs')
@@ -416,7 +429,11 @@ class TerminalModels(unittest.TestCase):
             self.assertNotEqual(target,kwargs['crypto_root'])
         def seal(*args,**kwargs):events.append('independent-seal');return {'status':'PASS-input-acceptance'}
         def restage(*args,**kwargs):
-            events.append('independent-restage');destination=Path(args[11]);destination.mkdir(mode=0o700)
+            events.append('independent-restage')
+            if runtime is not None:
+                session.supervise.receipts.append(restage_receipt)
+            at('broker-restage')
+            destination=Path(args[11]);destination.mkdir(mode=0o700)
             value={'status':'PASS','cleanup':{'status':'PASS'},'public_files':{}}
             (destination/'result.json').write_bytes(adapter.encoded(value));return value
         def crypto_request(*args, public_prefix, **kwargs):
@@ -439,10 +456,12 @@ class TerminalModels(unittest.TestCase):
             issued=private/'issued.json';issued.write_bytes(adapter.encoded(value));issued.chmod(0o600)
             if late_cancel:cancel[0]=True
             return {'path':str(issued),'sha256':adapter.digest(issued.read_bytes())}
-        collector={'common':types.SimpleNamespace(mapped=lambda *a:events.append('exact-public-map'))}
+        def mapped(*args):
+            at('verify-public-map');events.append('exact-public-map')
+        collector={'common':types.SimpleNamespace(mapped=mapped)}
         callbacks={'public_receiver':receiver,'authority_provider':issuer if authority is None else authority}
         try:
-            session.terminal_consumer(0,{'pending':pending},{'broker':broker,'capture':capture},collector,{},callbacks)
+            session.terminal_consumer(0,{'pending':pending},{'broker':broker,'capture':capture,'supervisor':runtime},collector,{},callbacks)
         except BaseException as error:return session,events,error,external
         return session,events,None,external
 
@@ -500,6 +519,57 @@ class TerminalModels(unittest.TestCase):
         self.assertNotIn('PRIVATE',adapter.encoded(value).decode())
         self.assertLessEqual(len(adapter.encoded(value)),1024)
         return value
+
+    def test_restaging_refusal_exposes_only_the_captured_stage(self):
+        for stage in ('broker-restage','verify-public-map'):
+            with self.subTest(stage=stage):
+                original = ValueError('PRIVATE refusal input')
+                session,_,error,_ = self.run_case(injected=(stage,original))
+                self.assertIs(error,original)
+                self.assertEqual(session.result['input_acceptance'],'PASS')
+                self.assertEqual(session.result['restage'],'NOT RUN')
+                session.startup_phase,session.native_hook_entered = 'original-returned',True
+                session.startup_failed(error)
+                session.startup_failed(KeyboardInterrupt('PRIVATE late detail'))
+                session.result.update(status='FAIL',cleanup='PASS',error_code='restage-failed')
+                refusal = session.startup_projection()
+                self.assertEqual(refusal['schema_version'],6)
+                self.assertEqual(refusal['restage'],{'stage':stage,'last_retired_role':None,'role_status':None,
+                                                       'supervisor_reason':None})
+                self.assertNotIn('PRIVATE',adapter.encoded(refusal).decode())
+                for update in ({'cancelled':True},{'cleanup':'FAIL'}):
+                    with patch.dict(session.result,**update):
+                        self.assertNotIn('restage',session.startup_projection())
+                session.startup_failure['restage']['last_retired_role'] = 'PRIVATE'
+                with self.assertRaises(adapter.Refused):
+                    session.startup_projection()
+
+    def test_restaging_only_attributes_an_owned_reaped_role(self):
+        receipt = {'role':'phase-restage','status':'FAIL',
+                   'cleanup':{'status':'PASS','group_absent':True,'reaped':True},
+                   'stderr':b'PRIVATE worker text'}
+        for retired,bound in ((True,True),(False,True),(True,False)):
+            with self.subTest(retired=retired,bound=bound):
+                model = copy.deepcopy(receipt)
+                model['cleanup']['reaped'] = retired
+                def failure(runtime, selected, supervisor):
+                    if not bound:
+                        return runtime.Refused('role-insufficient-cleanup-budget',selected)
+                    exec(compile("def owned_call(self, role):\n    receipt = self.receipts[-1]\n"
+                                 "    raise Refused('role-descendant-bound',receipt)\n",
+                                 runtime.__file__,'exec'),vars(runtime))
+                    runtime.RoleSupervisor._call = runtime.owned_call
+                    supervisor._call('phase-restage')
+                session,_,error,_ = self.run_case(injected=('broker-restage',failure),restage_receipt=model)
+                session.startup_phase,session.native_hook_entered = 'original-returned',True
+                session.startup_failed(error)
+                session.result.update(status='FAIL',cleanup='PASS',error_code='restage-failed')
+                observed = session.startup_projection()
+                verified = retired and bound
+                self.assertEqual(observed['restage'],{'stage':'broker-restage',
+                    'last_retired_role':'phase-restage' if verified else None,'role_status':'FAIL' if verified else None,
+                    'supervisor_reason':'role-descendant-bound' if verified else None})
+                self.assertNotIn('PRIVATE',adapter.encoded(observed).decode())
 
     def test_authority_broker_and_return_boundaries_preserve_the_first_failure(self):
         for phase in ('broker-input-capture','broker-candidate'):

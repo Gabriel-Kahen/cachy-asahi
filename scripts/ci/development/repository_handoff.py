@@ -50,6 +50,11 @@ AUTHORITY_PARENT_STAGES = ('broker-input-capture','broker-candidate','candidate-
                            'provider-dispatch','return-validation')
 AUTHORITY_PROVIDER_STAGES = ('provider-precondition','provider-private-stage','provider-child-setup',
                              'provider-child','provider-post-validation')
+RESTAGE_STAGES = ('encode-metadata-inputs','broker-restage','adapter-outcome','read-receipt',
+                  'verify-receipt','verify-public-map','seal-public-map')
+RESTAGE_ROLES = ('bind-metadata','phase-restage')
+RESTAGE_SUPERVISOR_REASONS = ('role-descendant-bound','role-output-bound','role-natural-exit-required',
+                              'role-callback-source','role-insufficient-cleanup-budget')
 CLASS_STATE_STAGES = {
     ('public_receiver','before'):'PUBLIC_RECEIVER_BEFORE',
     ('public_receiver','callback'):'PUBLIC_RECEIVER_CALLBACK',
@@ -1717,6 +1722,53 @@ class Session:
                 receipt.get('cleanup') == {'status':'PASS','group_absent':True,'reaped':True} and
                 type(pid) is int and pid > 0 and {'pid':pid,'status':1 << 8} in receipt.get('reaped',()))
 
+    def restage_role_failure(self, error, runtime, receipt):
+        if type(error) is not runtime.Refused or error.receipt is not receipt:
+            return False
+        code = runtime.RoleSupervisor._call.__code__
+        trace = error.__traceback__
+        for _ in range(32):
+            if trace is None:
+                return False
+            frame = trace.tb_frame
+            if frame.f_code is code and frame.f_globals is vars(runtime):
+                local = frame.f_locals
+                if (local.get('self') is self.supervise and local.get('role') == receipt['role']
+                        and local.get('receipt') is receipt):
+                    return True
+            trace = trace.tb_next
+        return False
+
+    def restage_attribution(self, error):
+        traceback = error.__traceback__
+        for _ in range(24):
+            if traceback is None:
+                return None
+            frame = traceback.tb_frame
+            local = frame.f_locals
+            if (frame.f_code is self.terminal_consumer.__code__ and frame.f_globals is globals()
+                    and local.get('self') is self):
+                stage = local.get('restage_stage')
+                if type(stage) is not str or stage not in RESTAGE_STAGES:
+                    return None
+                role = role_status = supervisor_reason = None
+                runtime = local['modules'].get('supervisor')
+                if type(runtime) is types.ModuleType and type(self.supervise) is runtime.RoleSupervisor:
+                    receipts = self.supervise.receipts
+                    if type(receipts) is list and receipts and type(receipts[-1]) is dict:
+                        selected = receipts[-1]
+                        if (type(selected.get('role')) is str and selected['role'] in RESTAGE_ROLES
+                                and type(selected.get('status')) is str and selected['status'] in ('PASS','FAIL')
+                                and selected.get('cleanup') == {'status':'PASS','group_absent':True,'reaped':True}
+                                and (selected['status'] == 'PASS' or self.restage_role_failure(error,runtime,selected))):
+                            role, role_status = selected['role'], selected['status']
+                            if (role_status == 'FAIL' and len(error.args) == 1 and type(error.args[0]) is str
+                                    and error.args[0] in RESTAGE_SUPERVISOR_REASONS):
+                                supervisor_reason = error.args[0]
+                return {'stage':stage,'last_retired_role':role,'role_status':role_status,
+                        'supervisor_reason':supervisor_reason}
+            traceback = traceback.tb_next
+
     def startup_failed(self, error):
         """Keep the first finite observation without changing the exception/cause."""
         if self.startup_failure is not None:return
@@ -1749,6 +1801,13 @@ class Session:
             try:
                 attribution = self.authority_attribution(error)
                 if attribution is not None:self.startup_failure['authority'] = attribution
+            except BaseException:pass  # Optional attribution never replaces the first cause.
+
+        if (self.startup_phase == 'original-returned' and self.native_hook_entered is True
+                and self.operation == 'restage-failed' and 'class_state' not in self.startup_failure):
+            try:
+                attribution = self.restage_attribution(error)
+                if attribution is not None:self.startup_failure['restage'] = attribution
             except BaseException:pass  # Optional attribution never replaces the first cause.
 
     def startup_projection(self):
@@ -1786,7 +1845,7 @@ class Session:
         failure = self.startup_failure
         need(type(self.startup_phase) is str and self.startup_phase in phases and
              type(self.native_hook_entered) is bool and type(failure) is dict and
-             set(failure) in (fields, fields | {'baseline'}, fields | {'class_state'}, fields | {'authority'}) and
+             set(failure) in (fields, fields | {'baseline'}, fields | {'class_state'}, fields | {'authority'}, fields | {'restage'}) and
              all(type(failure[key]) is str for key in fields) and
              failure['phase'] in phases and failure['kind'] in kinds and failure['site'] in sites and
              failure['object_clause'] in ('FUNCTION_TYPE','MODULE_TYPE','GLOBALS','OTHER') and
@@ -1830,6 +1889,20 @@ class Session:
                  'status-persistence-failed')
             observed_child = authority['verified_child_refusal'] and status['cleanup'] == 'PASS' and not status['cancelled']
             result.update(schema_version=5,authority={'phase':authority['phase'],'verified_child_refusal':observed_child})
+        if 'restage' in failure and status['error_code'] == 'restage-failed':
+            restage = failure['restage']
+            need(failure['phase'] == 'original-returned' and self.native_hook_entered and
+                 type(restage) is dict and set(restage) == {'stage','last_retired_role','role_status','supervisor_reason'} and
+                 type(restage['stage']) is str and restage['stage'] in RESTAGE_STAGES and
+                 ((restage['last_retired_role'] is None and restage['role_status'] is None) or
+                  (type(restage['last_retired_role']) is str and restage['last_retired_role'] in RESTAGE_ROLES and
+                   type(restage['role_status']) is str and restage['role_status'] in ('PASS','FAIL'))) and
+                 (restage['supervisor_reason'] is None or (restage['role_status'] == 'FAIL'
+                  and type(restage['supervisor_reason']) is str
+                  and restage['supervisor_reason'] in RESTAGE_SUPERVISOR_REASONS)),
+                 'status-persistence-failed')
+            if status['cleanup'] == 'PASS' and not status['cancelled']:
+                result.update(schema_version=6,restage=dict(restage))
         return result
 
     def emit_startup_refusal(self, deadline):
@@ -2304,20 +2377,27 @@ class Session:
         self.result['input_acceptance'] = 'PASS'
         self.tick()
         self.operation = 'restage-failed'
+        restage_stage = 'encode-metadata-inputs'
         components_raw = capture.encoded(self.collected['components'])
+        restage_stage = 'broker-restage'
         with self.step('restage-failed'):
             outcome = broker.restage(phase,collector,self.private/'authority-inputs',authority_raw,authority_pin,
                 components_raw,digest(components_raw),self.sources.raw[self.sources.grant['policy_path']],POLICY,
                 self.sources.raw[self.sources.grant['license_path']],LICENSE,self.output/'phase-public',
                 terminal=terminal,repo_root=self.sources.root,deadline=self.work_end,
                 supervise=self.supervise,cancelled=self.cancelled)
+        restage_stage = 'adapter-outcome'
         need(outcome.get('status') == 'PASS' and outcome.get('cleanup',{}).get('status') == 'PASS', 'restage-failed')
         self.tick()
         # Only the phase adapter's closed approved map is eligible for root export.
+        restage_stage = 'read-receipt'
         raw = capture.read(self.output/'phase-public/result.json',deadline=self.work_end)
+        restage_stage = 'verify-receipt'
         need(capture.decode(raw) == outcome, 'restage-failed')
+        restage_stage = 'verify-public-map'
         collector['common'].mapped(self.output/'phase-public',{
             **outcome['public_files'], 'result.json':{'sha256':digest(raw),'bytes':len(raw)}})
+        restage_stage = 'seal-public-map'
         self.phase_export_raw = encoded({'path':str(self.output/'phase-public'),
             'receipt_sha256':digest(raw),'receipt_bytes':len(raw),
             'public_files':{**outcome['public_files'],'result.json':{'sha256':digest(raw),'bytes':len(raw)}}})

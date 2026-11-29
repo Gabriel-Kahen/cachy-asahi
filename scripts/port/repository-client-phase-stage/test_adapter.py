@@ -317,6 +317,25 @@ class AdapterTests(unittest.TestCase):
                 self.assertEqual((sentinel / 'keep').read_bytes(), b'USER OWNED\n')
                 self.assertEqual(sorted(p.name for p in sentinel.iterdir()), ['keep'])
 
+    def test_publication_modes_survive_restrictive_umask(self):
+        publication = self.adapter.Publication(self.output)
+        self.addCleanup(publication.close)
+        private = self.root / 'private.json'
+        original_umask = os.umask(0o077)
+        try:
+            self.adapter.put(private, b'{}\n')
+            publication.create()
+            publication.write('result.json', b'{}\n')
+            publication.write('bundle/public.json', b'{}\n')
+        finally:
+            os.umask(original_umask)
+        self.assertEqual(stat.S_IMODE(private.stat().st_mode), 0o600)
+        for directory in (self.output, self.output / 'bundle'):
+            self.assertEqual(stat.S_IMODE(directory.stat().st_mode), 0o700)
+        for path in (self.output / 'result.json', self.output / 'bundle/public.json'):
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o644)
+            self.assertEqual(path.read_bytes(), b'{}\n')
+
     def test_real_restaging_checks_all_archives_and_seven_client_cases(self):
         original = {row['name']: row['path'].read_bytes() for row in self.archives}
         result = self.execute()
@@ -377,7 +396,7 @@ class AdapterTests(unittest.TestCase):
             self.assertFalse(stat.S_ISSOCK(path.lstat().st_mode))
             self.assertNotIn(path.name, {'signing-home', 'state', 'private-keys-v1.d', 'trustdb.gpg'})
             if path.is_file():
-                self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+                self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o644)
                 self.assertNotIn(b'-----BEGIN PGP PRIVATE KEY BLOCK-----', path.read_bytes())
                 self.assertNotIn(b'(protected-private-key', path.read_bytes())
 

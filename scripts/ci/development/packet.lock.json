@@ -1171,7 +1171,7 @@
     "scripts/port/refreshed-desktop/proposed-builder-inventory.lock": "fc853bd6890b76f05178eba69436da434dd6b99daf166301f692b725d7c39e25",
     "scripts/port/repository-client-native/source-map.json": "a80bf55bf3b33ac77820ecfa2976cd9fe0cb52fd1e346e8bd60e16bb82219341",
     "scripts/port/repository-client-phase-stage/dependencies.py": "8eb8d18900366149abb56d50a652f21f05cfc791dc7a1c0af5e34a79a8461f75",
-    "scripts/port/repository-client-phase-stage/source-map.json": "a2d25922a8f018232222cb5decd6356bf08e2dbf4f3405af0b966b6d20cfe977",
+    "scripts/port/repository-client-phase-stage/source-map.json": "06140990facecc71879bdd6f01bf9486f75cf49a6325823c21ad81d37a5cdfd0",
     "scripts/port/repository-native-handoff/source-map.json": "1b6749b95f5287905f820a43e7bcb21fcb0c125ca3a6135e406c049e00967b6c",
     "scripts/virtual/tooling-audit.json": "d3289a52f3269ba44f1437b69a112dcbd2086ee16ebe8d44658e65e7fb8e2095",
     "scripts/virtual/tooling.lock.json": "c18afc5bde9868594d41bd576a956960a7b01b190d148ba03ca4c41d4394e1b0"
@@ -1798,11 +1798,11 @@
     },
     "scripts/ci/development/repository_authority.py": {
       "mode": 420,
-      "sha256": "b263fc034a099550c68471dddb8b1146eea4b47b4fd6e0d6daf810f3723e63ec"
+      "sha256": "9562865313893107abc7f9c77acd3ee5c0c8fca30660bfe01b35798028a96fc7"
     },
     "scripts/ci/development/repository_handoff.py": {
       "mode": 420,
-      "sha256": "06093735c2bacf29d11f714193bd0d16b622df8af8351fa25f58cb2d917b0821"
+      "sha256": "285568ae93b7deb52634b07e53255a4f5d3eff3ffae38981cc4a58e8d10b1dfc"
     },
     "scripts/ci/development/test_base_stages.py": {
       "mode": 420,
@@ -1830,7 +1830,7 @@
     },
     "scripts/ci/development/test_repository_handoff.py": {
       "mode": 420,
-      "sha256": "1a0fa6f875b008a594a2e1fcc89a60a5f1833c33d343e59bf53824859d6e38ac"
+      "sha256": "b72c439ff45829101f6ee20f44d3792d3571ff47ce97813682a27f2184f03d63"
     },
     "scripts/ci/development/test_virtual_stage.py": {
       "mode": 420,
@@ -2078,7 +2078,7 @@
     },
     "scripts/port/repository-client-phase-stage/adapter.py": {
       "mode": 420,
-      "sha256": "99eda232317c992024e8aa2fe8ea96a146085161677f009bf6a7587e9df26f24"
+      "sha256": "b1fac3c4e19cf911b39a67c3c5983b7ecda5514cc4c1b4d2cfe0a15cbf823c3e"
     },
     "scripts/port/repository-client-phase-stage/dependencies.py": {
       "mode": 420,
@@ -2102,7 +2102,7 @@
     },
     "scripts/port/repository-client-phase-stage/source-map.json": {
       "mode": 420,
-      "sha256": "a2d25922a8f018232222cb5decd6356bf08e2dbf4f3405af0b966b6d20cfe977"
+      "sha256": "06140990facecc71879bdd6f01bf9486f75cf49a6325823c21ad81d37a5cdfd0"
     },
     "scripts/port/repository-client-stage/adapter.py": {
       "mode": 420,
