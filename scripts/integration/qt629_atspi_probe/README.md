@@ -66,4 +66,24 @@ Add `--modules="$fixture/qt629-keyboard.so"` to the owned headless
 Weston with the kiosk shell and Pixman. The module supplies one virtual
 keyboard seat for ordinary Qt focus. The November 28 isolated x86_64
 control passed the dialog and focus transition under Weston 15.0.1 and
-Qt 6.11.2. Exact Asahi629 AArch64 16 KiB provider coverage remains open.
+Qt 6.11.2.
+
+## Asahi629 provider checks on November 28
+
+The retired emulated AArch64 guest with 16 KiB pages recorded
+`PASS_ATSPI_BRIDGE_ONLY` with vendor Qt 6.12.0-3, the TEST-signed
+Qt 6.12.0-4 replacement, and vendor Qt 6.12.0-3 after restoration.
+Independent UART readback verified the same dialog and two accessible
+objects before and after each focus transition. The widget, registry and
+session bus retired at each checkpoint.
+
+| Retained evidence for nonce `de0ce3f4ba2879e3288abb5e9a71e72a` | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Guest UART | 19,735 | `15ba303b376723afefd798ac89c188783c47728a1663264a34386e2cb6f295bd` |
+| Independent desktop readback | 7,217 | `b0c91eac4e5e68e702202b5aba657de45a5fd3e29fdb527989af3240d9bc8a7b` |
+| Recovered provider receipt | 8,111 | `fcb1c6e0887fb8b830cfff0225ae3e0ae81afbcdf8ddd6e176392889db8d7117` |
+
+The desktop report also retains the XWayland and CUPS holds from that run.
+The complete provider receipt was recovered from the stopped disk after
+restoring the original source pins and correcting the CUPS media check.
+The Hyprland ScreenCast picker remains a separate diagnostic.
