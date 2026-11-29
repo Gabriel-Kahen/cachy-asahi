@@ -456,6 +456,7 @@ jobs:
           done
           python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_atspi_probe/test_probe.py
           python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_xwayland_probe/test_weston_fixture.py
+          python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_xwayland_probe/test_witness.py
       - name: Check offline Asahi629 JBIG and TIFF integration
         if: ${{ !cancelled() && (matrix.shard == 'all' || matrix.shard == 'foundation') && steps.static_checkout.outcome == 'success' && steps.static_prerequisites.outcome == 'success' }}
         run: |
@@ -855,6 +856,7 @@ jobs:
           python3 -I -B -Werror::ResourceWarning scripts/update/test_platform_policy.py
           python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_preflight.py
           python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_recovery_rehearsal.py
+          python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_guest_policy.py
       - name: Verify live native updater workflow bootstrap pins
         if: ${{ matrix.shard == 'all' || matrix.shard == 'foundation' }}
         run: python3 -I -B -Werror::ResourceWarning scripts/port/updater-native-stage/test_stage.py WorkflowBootstrapTests -v
