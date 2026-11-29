@@ -54,6 +54,33 @@ class GateTests(unittest.TestCase):
         self.assertTrue(all(row['certificate_sha256'] in {value['certificate_sha256']
                         for value in result['signer_roles'].values()} for row in result['lineage']))
 
+    def test_operation_projection_requires_executable_screenshot(self):
+        fixture = self.fixture
+        path = 'usr/bin/cachy-asahi-screenshot'
+        pin = '5a920a5dd7a40463417a9b15e64a6620acfe7b2328960bf7014c9f587c4b69a8'
+        contract = json.loads(fixture.get(fixture.refs['repository_contract']))
+        row = next(row for row in contract['baseline'] if row['name'] == 'cachy-asahi-hyprland-settings')
+        row['payload_sha256'][path] = pin
+        reset = json.loads(fixture.get(fixture.refs['reset']))
+        projected_prefix = str(Path(fixture.refs['projected_repository']).parent) + '/'
+
+        def projection(mode):
+            for name in ('revoked-A-repository-rejected-after', 'revoked-A-sync-cache-reset-before',
+                         'revoked-A-sync-cache-reset-after'):
+                filename = 'raw/' + name + '-snapshot.json'
+                snapshot = json.loads(fixture.get(filename))
+                snapshot['files'][path] = {'type': 'regular', 'uid': 0, 'gid': 0, 'mode': mode, 'sha256': pin}
+                fixture.put(filename, encoded(snapshot))
+            fixture.bind_native()
+            fixture.project()
+            fixture.refresh()
+            return fixture.gate.operation_projection(fixture.repository, contract, fixture.base, reset,
+                                                     'raw/', projected_prefix, fixture.files, fixture.get)
+
+        self.assertEqual(len(projection(0o755)), 15)
+        with self.assertRaisesRegex(fixture.gate.Refused, 'operation baseline snapshot differs'):
+            projection(0o644)
+
     def test_frozen_v1_external_flags_acceptance_cannot_enter_successor(self):
         # The v1 gate's data-only authority is demonstrated on its original
         # complete modeled fixture, then refused by schema2 before phase tools.

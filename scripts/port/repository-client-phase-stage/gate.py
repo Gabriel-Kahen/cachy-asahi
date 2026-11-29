@@ -110,7 +110,8 @@ def operation_projection(repository, contract, base, reset, raw_prefix, projecte
         for name, pin in row['payload_sha256'].items():
             relative(name)
             need(name not in payload and isinstance(pin, str) and HASH.fullmatch(pin), 'operation payload hash differs')
-            payload[name] = {'type': 'regular', 'uid': 0, 'gid': 0, 'mode': 0o755 if name == 'usr/bin/cachy-asahi-setup' else 0o644, 'sha256': pin}
+            mode = 0o755 if name in {'usr/bin/cachy-asahi-setup', 'usr/bin/cachy-asahi-screenshot'} else 0o644
+            payload[name] = {'type': 'regular', 'uid': 0, 'gid': 0, 'mode': mode, 'sha256': pin}
     payload['usr/share/cachy-asahi-repository-TEST/fixture.txt'] = {'type': 'regular', 'uid': 0, 'gid': 0, 'mode': 0o644,
                                                              'sha256': digest(b'SYNTHETIC TEST fixture version 1\n')}
     snapshot = {'inventory': inventory_data.decode(), 'files': payload}
