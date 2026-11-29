@@ -261,6 +261,21 @@ receipt SHA-256 is
 `f977afcf9fa12b96352a8c22a9f079944d1b9f26fba142f0ef3ab85793100e29`.
 The adapter suite passed 29 checks and the authority suite passed 19.
 
+Hosted run `46231188323` passed original integration, repository input
+acceptance, signed TEST restage and cleanup. Its digest-checked status
+SHA-256 is
+`bd97e8624a6bedeb5c957e871b69a197e4608f472aee5ac4e9bf903ce1cd9a60`.
+The overall workflow still held at outer evidence publication with a
+`Refused` error. The approved phase archive was absent from the log.
+
+A source-only replay reproduced a publication refusal from the exact
+phase gate and adapter. The dependency loader deliberately keeps their
+module objects private. The exporter used a verifier that expected each
+function's module to occupy its general import name. The corrected
+exporter authenticates the loaded phase graph with the existing namespace
+verifier. A replay accepted the exact private modules without registering
+them and refused a same-code function transplanted into foreign globals.
+
 [Hosted retry](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46214303547)
 · [Receiver correction](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46216519152)
 · [Canonical path trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46217915236)
@@ -272,3 +287,4 @@ The adapter suite passed 29 checks and the authority suite passed 19.
 · [Hosted adapter-outcome refusal](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46227964064)
 · [Hosted source-map refusal](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46229613234)
 · [Hosted evidence-collection refusal](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46229898695)
+· [Hosted restage and outer-publication hold](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46231188323)
