@@ -102,7 +102,9 @@ fish_config="$HOME/.config/fish/config.fish"
 zsh_config="$HOME/.zshrc"
 (
   set -euo pipefail
+  umask 077
   test "$(id -u)" -ne 0
+  [[ ! -L "$HOME/.config" && ! -L "$HOME/.config/fish" ]]
   [[ ! -e "$fish_config" && ! -L "$fish_config" ]]
   [[ ! -e "$zsh_config" && ! -L "$zsh_config" ]]
   mkdir -p "$HOME/.config/fish"
