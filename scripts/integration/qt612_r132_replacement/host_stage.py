@@ -219,8 +219,12 @@ def stage(*, retained_source, retained_init, qt_source, qt_source_pins, baseline
     need(wayland_socket is None or type(wayland_socket) is str and len(wayland_socket) <= 107
          and re.fullmatch(r"/run/(?:[A-Za-z0-9_.-]+/)*wayland-[0-9]+", wayland_socket)
          and not {".", ".."}.intersection(wayland_socket.split("/")), "Invalid selected Wayland socket")
-    need(type(qt_source_pins) is dict and qt_source_pins.keys() == GUEST_ENTRY["SOURCES"],
-         "Exact reviewed Qt source allowlist required")
+    need(type(qt_source_pins) is dict, "Exact reviewed Qt source allowlist required")
+    desktop = GUEST_ENTRY["diagnostic_scope"](qt_source_pins)
+    expected_sources = GUEST_ENTRY["SOURCES"] | (GUEST_ENTRY["DESKTOP_SOURCES"] if desktop else set())
+    need(qt_source_pins.keys() == expected_sources, "Exact reviewed Qt source allowlist required")
+    need(not desktop or profile is not None and weston is not None,
+         "Desktop diagnostics require the complete selected parity and Weston sources")
     base = {name: C.read(retained_source / relative, MAX_SOURCE, base_pins[name])[0]
             for name, (relative, _, _) in BASE.items()}
     qt = {name: C.read(qt_source / name, MAX_SOURCE, pin)[0] for name, pin in qt_source_pins.items()}

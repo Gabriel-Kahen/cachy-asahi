@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 from runpy import run_path
+import signal
 import socket
 import stat
 import subprocess
@@ -189,15 +190,24 @@ def run(args):
                 probe=probe_pin, retirement=retirement)
 
 
+def interrupted(_signum, _frame):
+    raise KeyboardInterrupt
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--guest-nonce", required=True)
     for name in ("weston-root", "probe", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
+    previous = signal.signal(signal.SIGTERM, interrupted)
     try:
         print(json.dumps(run(parser.parse_args()), sort_keys=True))
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         parser.exit(1, f"Qt XWayland diagnostic refused: {error}\n")
+    except KeyboardInterrupt:
+        parser.exit(1, "Qt XWayland diagnostic interrupted\n")
+    finally:
+        signal.signal(signal.SIGTERM, previous)
 
 
 if __name__ == "__main__":

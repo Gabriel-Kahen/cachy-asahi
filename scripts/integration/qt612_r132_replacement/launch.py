@@ -86,8 +86,10 @@ def prepared(authority, path, stage, source, *, current=True):
     need(pins["kind"] == "QT629_HOST_STAGE_UNISSUED_V1" and pins["authority"] is None
          and pins["path"] == str(Path(ref["path"]).parent / "stage")
          and pins["plan"] == pins["files"]["code/plan.json"], "Staged guest plan pin differs")
+    desktop = H["GUEST_ENTRY"]["diagnostic_scope"](packet["qt_source"])
     need(packet["source"].keys() == {"controller.py", "host_stage.py", "export.py", "readback.py"}
-         and packet["qt_source"].keys() == H["GUEST_ENTRY"]["SOURCES"], "Exact reviewed Qt source closure required")
+         and packet["qt_source"].keys() == H["GUEST_ENTRY"]["source_names"](desktop_diagnostics=desktop)
+         and (not desktop or parity_profile(packet) is not None), "Exact reviewed Qt source closure required")
     for name, expected in packet["source"].items():
         C.read(source / LANE / name, CAP, expected, collect=False)
     for name, expected in packet["qt_source"].items():

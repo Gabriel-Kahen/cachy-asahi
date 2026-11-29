@@ -159,6 +159,18 @@ class StageTests(unittest.TestCase):
             self.assertEqual(plan["qt_media"]["qt-replacement/" + name], pin)
             self.assertEqual(C.pin((tree / "inputs/qt-replacement" / name).read_bytes()), pin)
 
+    def test_desktop_sources_are_opt_in_complete_and_parity_only(self):
+        entry = S["GUEST_ENTRY"]
+        extension = {name: C.pin((ROOT / name).read_bytes()) for name in entry["DESKTOP_SOURCES"]}
+        with self.assertRaisesRegex(ValueError, "Incomplete Qt desktop diagnostic source selection"):
+            self.stage(qt_source_pins=self.addon | dict(list(extension.items())[:1]))
+        with self.assertRaisesRegex(ValueError, "Desktop diagnostics require"):
+            self.stage(qt_source_pins=self.addon | extension)
+        self.assertFalse((self.root / "stage").exists())
+        original = self.stage()
+        observed = C.json_body((Path(original["path"]) / "code/plan.json").read_bytes())["code"]
+        self.assertFalse(entry["diagnostic_scope"](observed))
+
     def test_refuses_changed_pid1_and_missing_source_seam(self):
         self.init.write_bytes(INIT.replace(b"umask 077", b"umask 022"))
         with self.assertRaisesRegex(ValueError, "Exact original file pin"):
