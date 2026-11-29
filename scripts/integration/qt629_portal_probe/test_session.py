@@ -24,7 +24,8 @@ class SessionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 S.monitor(json.dumps(bad).encode(), "Virtual-1", 1024, 768)
         raw = f"QT629_PORTAL_FRAME_SESSION_CLOSED {NONCE} 7 :1.9 42 1024x768 {DIGEST}\n".encode()
-        self.assertEqual(S.frame(raw, NONCE, 7, 1024, 768)["node"], 42)
+        frame = S.frame(raw, NONCE, 7, 1024, 768)
+        self.assertEqual((frame["portal_pid"], frame["node"]), (7, 42))
         for bad in (raw + raw, raw.replace(b" 7 ", b" 8 "), raw.replace(b" 1024x768 ", b" 1024x767 ")):
             with self.assertRaises(ValueError):
                 S.frame(bad, NONCE, 7, 1024, 768)

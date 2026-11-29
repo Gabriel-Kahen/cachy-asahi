@@ -193,8 +193,8 @@ def frame(raw, nonce, portal_pid, width, height):
     need(marker and marker[1].decode() == nonce and int(marker[2]) == portal_pid
          and 0 < int(marker[4]) <= (1 << 32) - 1 and (int(marker[5]), int(marker[6])) == (width, height),
          "Witness did not close the selected ScreenCast session with a complete frame")
-    return {"portal_owner": marker[3].decode(), "node": int(marker[4]), "width": width, "height": height,
-            "sha256": marker[7].decode()}
+    return {"portal_pid": portal_pid, "portal_owner": marker[3].decode(), "node": int(marker[4]),
+            "width": width, "height": height, "sha256": marker[7].decode()}
 
 
 def run(args):

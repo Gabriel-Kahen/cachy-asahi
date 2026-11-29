@@ -11,6 +11,7 @@ import stat
 
 KIND = "qt629-r132-mmio-screencast-v1"
 MARKERS = ("cachy_asahi_virtual_proof=1", "cachy_asahi_qt629_screencast=1")
+REQUEST = "cachy_asahi_qt629_screencast_request=1"
 QEMU = "/usr/bin/qemu-system-aarch64"
 ACTOR_IMAGE = "sha256:52958d534193d739aeb6d3c9239ed31b97f8fb357a618e14391293068b28cd2a"
 PINS = {
@@ -45,7 +46,14 @@ def mode_marker(width, height):
     return f"cachy_asahi_qt629_screencast_mode={width}x{height}"
 
 
-def boot_binding(cmdline, nonce, width, height, *, selected):
+def request_enabled(cmdline):
+    key = REQUEST.partition("=")[0]
+    matches = [word for word in cmdline.split() if word.partition("=")[0] == key]
+    need(matches in ([], [REQUEST]), "ScreenCast request boot marker differs")
+    return bool(matches)
+
+
+def boot_binding(cmdline, nonce, width, height, *, selected, full_request=False):
     tokens = cmdline.split()
     need(re.fullmatch("[0-9a-f]{32}", nonce) and
          [t for t in tokens if t == "cachy_overlay583_nonce" or t.startswith("cachy_overlay583_nonce=")] == ["cachy_overlay583_nonce=" + nonce],
@@ -54,9 +62,11 @@ def boot_binding(cmdline, nonce, width, height, *, selected):
         key = marker.split("=")[0]
         need([t for t in tokens if t == key or t.startswith(key + "=")] == ([marker] if selected else []),
              "ScreenCast boot marker differs: " + key)
+    need(type(full_request) is bool and request_enabled(cmdline) is (selected and full_request),
+         "ScreenCast request mode differs from the selected boot")
 
 
-def derive(base, *, kind, nonce, width, height, base_sha256, actor_image, pins):
+def derive(base, *, kind, nonce, width, height, base_sha256, actor_image, pins, full_request=False):
     """Apply the same pure derivation in launch and stopped readback."""
     need(kind == KIND and actor_image == ACTOR_IMAGE and pins == PINS, "Exact R132 MMIO actor selection required")
     resolution = mode_marker(width, height)
@@ -74,13 +84,15 @@ def derive(base, *, kind, nonce, width, height, base_sha256, actor_image, pins):
         expected += ["-drive", f"if=none,id={disk},file={out}/{disk}.raw,format=raw,readonly={mode}",
                      "-device", f"virtio-blk-device,drive={disk}"]
     need(base[32:] == expected, "Base QEMU disk operands differ")
-    boot_binding(base[25], nonce, width, height, selected=False)
+    boot_binding(base[25], nonce, width, height, selected=False, full_request=full_request)
     need(re.fullmatch(r"root=PARTUUID=[0-9a-f]{8}-01 rootfstype=ext4 rootflags=noload ro rootwait "
                       r"console=ttyAMA0,115200n8 init=/overlay583-init cachy_overlay583_nonce=[0-9a-f]{32} "
                       r"cachy_overlay583_plan=[0-9a-f]{64} cachy_overlay583_worker=[0-9a-f]{64}", base[25]),
          "Base QEMU kernel arguments differ")
     argv = base.copy()
     argv[25] += " " + " ".join((*MARKERS, resolution))
+    if full_request:
+        argv[25] += " " + REQUEST
     return argv + ["-global", "virtio-mmio.force-legacy=false",
                    "-device", DEVICES[0], "-device", DEVICES[1]]
 

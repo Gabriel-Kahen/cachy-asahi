@@ -21,8 +21,8 @@ NONCE = M.NONCE
 SOURCE = {"bytes": 7123, "sha256": M.PLAN}
 
 
-def outcome():
-    return {"kind": P.PROFILE, "nonce": NONCE, "checkpoint": P.CHECKPOINT, "source": SOURCE,
+def outcome(*, full_request=False):
+    row = {"kind": P.PROFILE, "nonce": NONCE, "checkpoint": P.CHECKPOINT, "source": SOURCE,
             "binaries": dict.fromkeys(P.WITNESSES, {"bytes": 1024, "sha256": M.WORKER}), "sdk": P.SDK,
             "proof": {"kind": "qt629-r132-mmio-screencast-v1", "connector": "Virtual-1",
                       "devices": ["dri/card0=226:0", "dri/renderD128=226:128", "input/event0=13:64"],
@@ -31,6 +31,21 @@ def outcome():
                                   "packages": {P.PROVIDER: P.QT}, "screencast": "NOT RUN", "physical_m2": "NOT RUN",
                                   "allocator": {"renderer": "llvmpipe", "prime_caps": 3,
                                                 "modifier": 0, "verified_pixels": 4096}}}}
+    if full_request:
+        row["kind"] = P.FULL_PROFILE
+        session = row["proof"]["session"]
+        session.pop("screencast")
+        session.update(status="PASS", monitor_label="Screen 0 at 0, 0 (1280x800) (Virtual-1)",
+                       packages=S.PACKAGES | {P.PROVIDER: P.QT})
+        session["picker"] = [
+            "QT629_PICKER 111 frame push-button check-box " + item
+            for item in ("unfocused inspect", "unfocused focus", "focused inspect", "focused select")
+        ]
+        session["retired"] = {name: {"pid": pid, "exit": 0, "group_absent_twice": True}
+                              for pid, name in enumerate(sorted(P.SESSION_ROLES), 200)}
+        session["frame"] = {"portal_pid": session["retired"]["portal"]["pid"], "portal_owner": ":1.9",
+                            "node": 42, "width": 1280, "height": 800, "sha256": M.WORKER}
+    return row
 
 
 class PreflightTests(unittest.TestCase):
@@ -78,38 +93,42 @@ def run():
                     patch.object(S.ATSPI, "executable", return_value=S.PICKER_ARCHIVE_MEMBER):
                 self.assertEqual(S.installed(version, {}), expected)
 
-    def test_replacement_selects_the_plan_weston_socket_through_handoff(self):
-        with TemporaryDirectory() as temporary:
-            target = Path(temporary)
-            (target / "tmp").mkdir()
-            calls = []
-            mode = (1280, 800)
-            socket = M.H.WESTON_SOCKET
-            row = outcome()
+    def test_replacement_selects_the_boot_profile_and_plan_weston_socket(self):
+        for full_request in (False, True):
+            with self.subTest(full_request=full_request), TemporaryDirectory() as temporary:
+                target = Path(temporary)
+                (target / "tmp").mkdir()
+                calls = []
+                mode = (1280, 800)
+                socket = M.H.WESTON_SOCKET
+                row = outcome(full_request=full_request)
 
-            def verify(nonce, width, height, *, weston_socket):
-                calls.append(("guest", nonce, (width, height), weston_socket))
+                def verify(nonce, width, height, *, weston_socket, full_request):
+                    calls.append(("guest", nonce, (width, height), weston_socket, full_request))
 
-            def handoff(**kwargs):
-                self.assertIs(kwargs["preflight_only"], True)
-                calls.append(("run", kwargs["nonce"], (kwargs["width"], kwargs["height"]), kwargs["weston_socket"]))
-                return row["proof"]
+                def handoff(**kwargs):
+                    calls.append(("run", kwargs["nonce"], (kwargs["width"], kwargs["height"]),
+                                  kwargs["weston_socket"], not kwargs["preflight_only"]))
+                    return row["proof"]
 
-            module = SimpleNamespace(CAPSULE=SimpleNamespace(KIND="qt629-r132-mmio-screencast-v1", MODE=mode),
-                                     WESTON_SOCKET=socket, guest=verify, run=handoff)
-            selected = {"nonce": NONCE, "code": dict.fromkeys(P.SOURCES, SOURCE),
-                        "qt_replacement": {"wayland_socket": socket}}
-            source = SimpleNamespace(read=lambda *args, **options: b"selected source")
-            guest = SimpleNamespace(pinned_module=lambda *args: module)
-            uart = StringIO()
-            with patch.dict(P.guest.__globals__, {"TARGET": target, "build": lambda *_: row["binaries"]}), redirect_stdout(uart):
-                P.guest(source, guest, selected, Path("/trial-code"), NONCE, P.CHECKPOINT)
-                with self.assertRaisesRegex(ValueError, "fixture socket"):
-                    P.guest(source, guest, selected | {"qt_replacement": {"wayland_socket": None}},
-                            Path("/trial-code"), NONCE, P.CHECKPOINT)
-            self.assertEqual(calls, [("guest", NONCE, mode, socket), ("run", NONCE, mode, socket)])
-            self.assertEqual(P.from_uart(uart.getvalue().encode(), NONCE, SOURCE), row)
-            self.assertFalse(list((target / "tmp").iterdir()))
+                capsule = SimpleNamespace(KIND="qt629-r132-mmio-screencast-v1", MODE=mode,
+                                          request_enabled=lambda _cmdline: full_request)
+                module = SimpleNamespace(CAPSULE=capsule, WESTON_SOCKET=socket, guest=verify, run=handoff)
+                selected = {"nonce": NONCE, "code": dict.fromkeys(P.SOURCES, SOURCE),
+                            "qt_replacement": {"wayland_socket": socket}}
+                source = SimpleNamespace(read=lambda *args, **options: b"selected source")
+                guest = SimpleNamespace(pinned_module=lambda *args: module)
+                uart = StringIO()
+                with (patch.dict(P.guest.__globals__, {"TARGET": target, "build": lambda *_: row["binaries"]}),
+                      patch.object(Path, "read_text", return_value="modeled guest cmdline"), redirect_stdout(uart)):
+                    P.guest(source, guest, selected, Path("/trial-code"), NONCE, P.CHECKPOINT)
+                    with self.assertRaisesRegex(ValueError, "fixture socket"):
+                        P.guest(source, guest, selected | {"qt_replacement": {"wayland_socket": None}},
+                                Path("/trial-code"), NONCE, P.CHECKPOINT)
+                self.assertEqual(calls, [("guest", NONCE, mode, socket, full_request),
+                                         ("run", NONCE, mode, socket, full_request)])
+                self.assertEqual(P.from_uart(uart.getvalue().encode(), NONCE, SOURCE, kind=row["kind"]), row)
+                self.assertFalse(list((target / "tmp").iterdir()))
 
     def test_three_witnesses_build_as_ordinary_user_and_seal_aarch64(self):
         with TemporaryDirectory() as temporary:
@@ -160,6 +179,23 @@ def run():
         with self.assertRaises(ValueError):
             P.from_uart(frame, NONCE, SOURCE | {"sha256": M.WORKER})
 
+    def test_full_receipt_requires_ordered_picker_frame_and_retirement(self):
+        row = outcome(full_request=True)
+        full = P.FULL_PREFIX + P.wire(row) + b"\n"
+        preflight = P.PREFIX + P.wire(outcome()) + b"\n"
+        self.assertEqual(P.from_uart(full, NONCE, SOURCE, kind=P.FULL_PROFILE), row)
+        with self.assertRaises(ValueError):
+            P.from_uart(full, NONCE, SOURCE)
+        without_render = outcome(full_request=True)
+        without_render["proof"]["devices"].pop(1)
+        for invalid in (preflight, full + preflight, P.FULL_PREFIX + P.wire(without_render),
+                        full.replace(b'"width":1280', b'"width":1024'),
+                        full.replace(b'"portal_pid":', b'"foreign_pid":'),
+                        full.replace(b'focused select', b'unfocused select'),
+                        full.replace(b'"group_absent_twice":true', b'"group_absent_twice":false')):
+            with self.assertRaises(ValueError):
+                P.from_uart(invalid, NONCE, SOURCE, kind=P.FULL_PROFILE)
+
     def test_seal_checks_exact_original_argv_and_remains_unissued(self):
         packet = {"kind": "QT629_CONTROLLER_PREPARATION_UNISSUED_V1", "authority": None,
                   "preparation": "GUEST_FRAGMENT_STAGED", "pending": [], "execution": "NOT RUN",
@@ -173,6 +209,12 @@ def run():
         self.assertNotIn("screencast", packet)
         choice = P.profile(sealed, A.C)
         self.assertEqual(P.argv(base, choice, A.C)[-1], "virtio-keyboard-device")
+        full = A.sealed_packet(packet, lambda *_args: base, Path("/out/qt629"), full_request=True)
+        full_choice = P.profile(full, A.C)
+        self.assertEqual(full_choice["kind"], P.FULL_PROFILE)
+        self.assertIsNone(full["authority"])
+        self.assertEqual(full["execution"], "NOT RUN")
+        self.assertEqual(P.argv(base, full_choice, A.C)[25], P.argv(base, choice, A.C)[25] + " " + A.C["REQUEST"])
         with self.assertRaises(ValueError):
             A.sealed_packet(packet | {"authority": "issued"}, lambda *_args: base, Path("/out/qt629"))
         with self.assertRaises(ValueError):
@@ -191,12 +233,22 @@ def run():
             return body, P.pin(body)
 
         codec = SimpleNamespace(read=read, json_body=lambda body, **_unused: json.loads(body))
-        packet = {"qt_source": {P.LANE + "preflight.py": SOURCE}, "staged": {"plan": SOURCE}}
+        packet = {"qt_source": {P.LANE + "preflight.py": SOURCE}, "staged": {"plan": SOURCE},
+                  "screencast": {"kind": P.PROFILE}}
         exported = {"nonce": NONCE, "result_disk": SOURCE, "receipt": SOURCE, "stopped_observation": SOURCE}
         inner = {"qemu": P.pin(qemu), "serial": P.pin(uart), "result_disk": SOURCE}
         result = P.stopped(codec, Path("/modeled"), NONCE, packet, inner, argv, exported)
         self.assertEqual(result["status"], "PASS_DRM_GBM_PREFLIGHT")
         self.assertEqual(result["receipt"], outcome())
+        full = packet | {"screencast": {"kind": P.FULL_PROFILE}}
+        with self.assertRaises(ValueError):
+            P.stopped(codec, Path("/modeled"), NONCE, full, inner, argv, exported)
+        full_uart = P.FULL_PREFIX + P.wire(outcome(full_request=True)) + uart[uart.index(b"\r\n"):]
+        artifacts["qemu.stdout"] = full_uart
+        full_result = P.stopped(codec, Path("/modeled"), NONCE, full,
+                                inner | {"serial": P.pin(full_uart)}, argv, exported)
+        self.assertEqual(full_result["status"], "PASS_SCREENCAST_FRAME_SESSION_CLOSED")
+        artifacts["qemu.stdout"] = uart
         with self.assertRaises(ValueError):
             P.stopped(codec, Path("/modeled"), NONCE, packet, inner, ["other command"], exported)
         artifacts["qemu.stdout"] = uart.replace(b"PASS 16384", b"HOLD lifecycle")

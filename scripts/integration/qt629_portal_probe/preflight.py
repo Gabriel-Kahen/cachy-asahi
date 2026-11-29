@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Build the signed-target witness sources and bind a replacement GBM/seat receipt."""
+"""Build signed-target witnesses and bind a selected replacement ScreenCast receipt."""
 
 import hashlib
 import json
@@ -30,10 +30,15 @@ SDK = {
 }
 TARGET = Path("/trial-scratch")
 PROFILE = "QT629_R132_SCREENCAST_GBM_SEAT_ONLY_V1"
+FULL_PROFILE = "QT629_R132_SCREENCAST_FULL_REQUEST_V1"
 CHECKPOINT = "replacement"
 PROVIDER = "cachy-asahi-qt612-gui-server-source-reference"
 QT = "6.12.0-4"
 PREFIX = b"QT629_SCREENCAST_DRM_PREFLIGHT_V1 "
+FULL_PREFIX = b"QT629_SCREENCAST_FULL_FRAME_V1 "
+PREFIXES = {PROFILE: PREFIX, FULL_PROFILE: FULL_PREFIX}
+STATUS = {PROFILE: "PASS_DRM_GBM_PREFLIGHT", FULL_PROFILE: "PASS_SCREENCAST_FRAME_SESSION_CLOSED"}
+SESSION_ROLES = {"bus", "registry", "permissions", "pipewire", "wireplumber", "compositor", "backend", "portal", "witness"}
 HEX = re.compile(r"[a-f0-9]{64}")
 
 
@@ -99,7 +104,9 @@ def guest(T, G, selected, code, nonce, checkpoint):
     h = G.pinned_module(code / (LANE + "handoff.py"), selected["code"][LANE + "handoff.py"])
     weston_socket = selected["qt_replacement"]["wayland_socket"]
     need(weston_socket == h.WESTON_SOCKET, "Expected the retained Qt replacement fixture socket")
-    h.guest(nonce, *h.CAPSULE.MODE, weston_socket=weston_socket)
+    full_request = h.CAPSULE.request_enabled(Path("/proc/cmdline").read_text())
+    kind = FULL_PROFILE if full_request else PROFILE
+    h.guest(nonce, *h.CAPSULE.MODE, weston_socket=weston_socket, full_request=full_request)
     suffix = "qt629-screencast-" + nonce
     base = TARGET / "tmp" / suffix
     mask = os.umask(0o022)
@@ -115,20 +122,50 @@ def guest(T, G, selected, code, nonce, checkpoint):
             binaries = build(h, base)
             proof = h.run(kind=h.CAPSULE.KIND, nonce=nonce, width=h.CAPSULE.MODE[0], height=h.CAPSULE.MODE[1],
                           qt_version=QT, source="/tmp/" + suffix,
-                          pins={name: row["sha256"] for name, row in binaries.items()}, preflight_only=True, weston_socket=weston_socket)
+                          pins={name: row["sha256"] for name, row in binaries.items()},
+                          preflight_only=not full_request, weston_socket=weston_socket)
         finally:
             shutil.rmtree(base)
     finally:
         os.umask(mask)
-    row = {"kind": PROFILE, "nonce": nonce, "checkpoint": checkpoint, "source": selected["code"][LANE + "preflight.py"],
+    row = {"kind": kind, "nonce": nonce, "checkpoint": checkpoint, "source": selected["code"][LANE + "preflight.py"],
            "binaries": binaries, "sdk": SDK, "proof": proof}
-    validate(row, nonce, selected["code"][LANE + "preflight.py"])
-    print((PREFIX + wire(row)).decode("ascii"), flush=True)
+    validate(row, nonce, selected["code"][LANE + "preflight.py"], kind=kind)
+    print((PREFIXES[kind] + wire(row)).decode("ascii"), flush=True)
 
 
-def validate(row, nonce, source):
+def validate_full_session(session, seat_pid):
+    width, height = 1280, 800
+    label = f"Screen 0 at 0, 0 ({width}x{height}) ({session['connector']})"
+    need(session["monitor_label"] == label, "ScreenCast monitor label differs")
+    retired = session["retired"]
+    need(type(retired) is dict and retired.keys() == SESSION_ROLES
+         and all(type(row) is dict and row.keys() == {"pid", "exit", "group_absent_twice"}
+                 and type(row["pid"]) is int and row["pid"] > 1 and type(row["exit"]) is int
+                 and row["exit"] in (0, -15) and row["group_absent_twice"] is True for row in retired.values())
+         and retired["witness"]["exit"] == 0, "Selected ScreenCast services did not retire cleanly")
+    pids = {row["pid"] for row in retired.values()}
+    need(len(pids) == len(SESSION_ROLES) and seat_pid not in pids, "ScreenCast service identities overlap")
+    picker = session["picker"]
+    need(type(picker) is list and len(picker) == 4 and all(type(row) is str for row in picker),
+         "Expected the ordered ScreenCast picker observations")
+    first = re.fullmatch(r"QT629_PICKER ([1-9][0-9]{0,9}) frame push-button check-box unfocused inspect", picker[0])
+    need(first and int(first[1]) > 1 and int(first[1]) not in pids | {seat_pid}, "ScreenCast picker identity differs")
+    prefix = f"QT629_PICKER {first[1]} frame push-button check-box "
+    need(picker == [prefix + action for action in ("unfocused inspect", "unfocused focus", "focused inspect", "focused select")],
+         "ScreenCast picker focus and selection differ")
+    frame = session["frame"]
+    need(type(frame) is dict and frame.keys() == {"portal_pid", "portal_owner", "node", "width", "height", "sha256"}
+         and type(frame["portal_pid"]) is int and frame["portal_pid"] == retired["portal"]["pid"]
+         and type(frame["portal_owner"]) is str and re.fullmatch(r":[0-9]{1,10}\.[0-9]{1,10}", frame["portal_owner"])
+         and type(frame["node"]) is int and 0 < frame["node"] <= (1 << 32) - 1
+         and type(frame["width"]) is type(frame["height"]) is int and (frame["width"], frame["height"]) == (width, height)
+         and type(frame["sha256"]) is str and HEX.fullmatch(frame["sha256"]), "ScreenCast closed frame evidence differs")
+
+
+def validate(row, nonce, source, *, kind=PROFILE):
     need(type(row) is dict and row.keys() == {"kind", "nonce", "checkpoint", "source", "binaries", "sdk", "proof"}
-         and row["kind"] == PROFILE and row["nonce"] == nonce and row["checkpoint"] == CHECKPOINT
+         and kind in PREFIXES and row["kind"] == kind and row["nonce"] == nonce and row["checkpoint"] == CHECKPOINT
          and row["source"] == source and row["sdk"] == SDK
          and type(row["binaries"]) is dict and row["binaries"].keys() == WITNESSES.keys(),
          "ScreenCast receipt disagrees with the selected nonce, sources or SDK")
@@ -140,7 +177,8 @@ def validate(row, nonce, source):
     proof = row["proof"]
     need(type(proof) is dict and proof.keys() == {"kind", "connector", "private_seat", "session", "devices"}
          and proof["kind"] == "qt629-r132-mmio-screencast-v1" and proof["connector"] == "Virtual-1"
-         and type(proof["devices"]) is list and 2 <= len(proof["devices"]) <= 3
+         and type(proof["devices"]) is list
+         and len(proof["devices"]) in ((3,) if kind == FULL_PROFILE else (2, 3))
          and all(type(value) is str for value in proof["devices"]),
          "Unexpected ScreenCast device handoff")
     devices = proof["devices"]
@@ -153,12 +191,18 @@ def validate(row, nonce, source):
          and type(seat["exit"]) is int and seat["exit"] in (0, -15) and seat["group_absent_twice"] is True,
          "Exact owned seatd retirement required")
     session = proof["session"]
-    need(type(session) is dict and session.keys() == {"status", "nonce", "packages", "connector", "allocator", "screencast", "physical_m2"}
-         and session["status"] == "PASS_DRM_GBM_PREFLIGHT" and session["nonce"] == nonce
-         and session["connector"] == proof["connector"] and type(session["packages"]) is dict
-         and session["packages"].get(PROVIDER) == QT
-         and "qt6-base" not in session["packages"] and session["screencast"] == session["physical_m2"] == "NOT RUN",
-         "Unexpected selected GBM/seat or Qt replacement observation")
+    common = {"status", "nonce", "packages", "connector", "allocator", "physical_m2"}
+    if kind == FULL_PROFILE:
+        need(type(session) is dict and session.keys() == common | {"monitor_label", "picker", "frame", "retired"}
+             and session["status"] == "PASS", "Expected a completed full ScreenCast session")
+        validate_full_session(session, seat["pid"])
+    else:
+        need(type(session) is dict and session.keys() == common | {"screencast"}
+             and session["status"] == STATUS[PROFILE] and session["screencast"] == "NOT RUN",
+             "Expected only a completed DRM/GBM preflight")
+    need(session["nonce"] == nonce and session["connector"] == proof["connector"] and type(session["packages"]) is dict
+         and session["packages"].get(PROVIDER) == QT and "qt6-base" not in session["packages"]
+         and session["physical_m2"] == "NOT RUN", "Unexpected selected Qt replacement observation")
     gbm = session["allocator"]
     need(type(gbm) is dict and gbm.keys() == {"renderer", "prime_caps", "modifier", "verified_pixels"}
          and type(gbm["renderer"]) is str and gbm["renderer"].startswith(("llvmpipe", "softpipe")) and type(gbm["prime_caps"]) is int
@@ -167,19 +211,22 @@ def validate(row, nonce, source):
     return row
 
 
-def from_uart(raw, nonce, source):
-    frames = [line[len(PREFIX):] for line in raw.splitlines() if line.startswith(PREFIX)]
-    need(len(frames) == 1 and 0 < len(frames[0]) <= 8192, "Expected one bounded ScreenCast replacement frame")
-    row = json.loads(frames[0])
-    need(wire(row) == frames[0], "Noncanonical ScreenCast UART frame")
-    return validate(row, nonce, source)
+def from_uart(raw, nonce, source, *, kind=PROFILE):
+    selected = PREFIXES[kind]
+    frames = [line for line in raw.splitlines() if line.startswith(tuple(PREFIXES.values()))]
+    need(len(frames) == 1 and frames[0].startswith(selected) and len(selected) < len(frames[0]) <= len(selected) + 8192,
+         "Expected one bounded selected ScreenCast replacement frame")
+    body = frames[0][len(selected):]
+    row = json.loads(body)
+    need(wire(row) == body, "Noncanonical ScreenCast UART frame")
+    return validate(row, nonce, source, kind=kind)
 
 
 def profile(packet, capsule):
     choice = packet["screencast"]
     size, digest = capsule["PINS"]["device_help"]
     need(choice.keys() == {"kind", "nonce", "base_argv_sha256", "device_help"}
-         and choice["kind"] == PROFILE and choice["nonce"] == packet["nonce"]
+         and choice["kind"] in PREFIXES and choice["nonce"] == packet["nonce"]
          and HEX.fullmatch(choice["base_argv_sha256"]) and choice["device_help"] == {"bytes": size, "sha256": digest}
          and packet["parity_profile"]["project_version"] == QT and SOURCES <= packet["qt_source"].keys(),
          "Exact unissued ScreenCast profile and source closure required")
@@ -187,9 +234,11 @@ def profile(packet, capsule):
 
 
 def argv(base, choice, capsule):
+    need(choice["kind"] in PREFIXES, "Expected a selected ScreenCast execution profile")
     return capsule["derive"](base, kind=capsule["KIND"], nonce=choice["nonce"], width=capsule["MODE"][0],
                              height=capsule["MODE"][1], base_sha256=choice["base_argv_sha256"],
-                             actor_image=capsule["ACTOR_IMAGE"], pins=capsule["PINS"])
+                             actor_image=capsule["ACTOR_IMAGE"], pins=capsule["PINS"],
+                             full_request=choice["kind"] == FULL_PROFILE)
 
 
 def stopped(C, out, nonce, packet, inner, expected_argv, exported):
@@ -203,12 +252,13 @@ def stopped(C, out, nonce, packet, inner, expected_argv, exported):
          and type(qemu["exit"]) is int and qemu["exit"] == 0,
          "Stopped ScreenCast argv or output custody differs")
     raw, serial_pin = C.read(actor / "qemu.stdout", 1 << 20, inner["serial"])
+    kind = packet["screencast"]["kind"]
     lines = raw.splitlines()
     terminals = [i for i, line in enumerate(lines) if line.startswith(b"OVERLAY583 ")]
-    frames = [i for i, line in enumerate(lines) if line.startswith(PREFIX)]
+    frames = [i for i, line in enumerate(lines) if line.startswith(tuple(PREFIXES.values()))]
     need(len(terminals) == len(frames) == 1 and frames[0] < terminals[0]
          and lines[terminals[0]] == f"OVERLAY583 {nonce} PASS 16384".encode("ascii"), "Exact retired guest terminal required")
-    receipt = from_uart(raw, nonce, packet["qt_source"][LANE + "preflight.py"])
-    return {"status": "PASS_DRM_GBM_PREFLIGHT", "plan": packet["staged"]["plan"], "qemu": qemu_pin,
+    receipt = from_uart(raw, nonce, packet["qt_source"][LANE + "preflight.py"], kind=kind)
+    return {"status": STATUS[kind], "plan": packet["staged"]["plan"], "qemu": qemu_pin,
             "serial": serial_pin, "qt_receipt": exported["receipt"], "stopped_observation": exported["stopped_observation"],
             "result_disk": exported["result_disk"], "receipt": receipt}

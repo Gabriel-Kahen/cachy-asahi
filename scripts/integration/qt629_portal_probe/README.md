@@ -124,9 +124,8 @@ The adapter binds it to the guest command line, and the session checks
 the actual Hyprland monitor and PipeWire frame dimensions.
 [QEMU device defaults](https://github.com/qemu/qemu/blob/v11.1.3/include/hw/virtio/virtio-gpu.h#L162-L168)
 
-The ScreenCast lifecycle for the
-exact ARM16K guest remains **NOT RUN**. The current headless Weston
-diagnostic launch has its own separately sealed selection.
+The full ScreenCast lifecycle for the exact ARM16K guest remains **NOT RUN**.
+The headless Weston diagnostic launch has its own sealed selection.
 
 [ScreenCast API](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.ScreenCast.html)
 · [Hyprland 1.4.1 backend](https://github.com/hyprwm/xdg-desktop-portal-hyprland/blob/v1.4.1/src/portals/Screencopy.cpp)
@@ -183,6 +182,37 @@ result disk and independently checked Qt parity receipt. The resulting
 `screencast_preflight` records DRM/GBM and seat coverage. The full portal
 request, picker selection, PipeWire frame and physical M2 remain **NOT RUN**
 for this profile.
+
+## Unissued full ScreenCast request
+
+For the full request, use the same source-render procedure and a fresh Qt
+parity preparation with its own nonce. Include the exact frozen reader at
+`scripts/integration/arm16k_perl5423_vm/frozen/independent_readback.py`
+in the sparse host source. Its SHA-256 is
+`8fb8c2c32dc5a40998bf31cc5727768f88ce51e423b7090cfb702116bdc9b5d3`.
+
+```sh
+python3 -I -B "$portal/prepare_checkpoint.py" seal \
+  --source "$checkout" --preparation "$preparation" \
+  --preparation-sha256 "$preparation_sha256" --full-request
+```
+
+The authority selects `screencast-full-request.UNISSUED.json` and the rendered
+launcher for that nonce. The full profile adds one boot marker to the shared
+MMIO command and retains the original DRM/GBM and seat checks. It requires
+the selected GPU's render node and creates a disposable `/dev/shm` directory
+inside the guest target's existing private `/dev` tmpfs. The XDPH 1.4.1 forced
+SHM capture path opens its frame buffers with POSIX `shm_open`. The directory
+must be empty when retired with the launched services and the private seat.
+[Hyprland 1.4.1 shared-memory allocation](https://github.com/hyprwm/xdg-desktop-portal-hyprland/blob/v1.4.1/src/shared/ScreencopyShared.cpp)
+
+Require the one full-profile UART frame before the nonce-bound guest PASS.
+The stopped `screencast` section binds it to the reaped QEMU argv, result disk,
+Qt parity receipt and stopped observation. The receipt checks the four
+ordered picker observations, the frontend PID, one 1280 × 800 PipeWire frame
+digest, session closure and retirement of the private processes. The
+separate GBM/seat profile retains its previous UART frame and stopped
+`screencast_preflight` section. Physical M2 remains **NOT RUN**.
 
 ## November 28 stopped rehearsal
 

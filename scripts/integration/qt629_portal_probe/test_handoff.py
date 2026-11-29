@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from runpy import run_path
 import socket
+import stat
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
@@ -111,6 +112,44 @@ class HandoffTests(unittest.TestCase):
             drift[index] = item
             with self.assertRaises(ValueError):
                 C.derive(drift, **(profile | {"base_sha256": C.argv_digest(drift)}))
+
+    def test_full_request_boot_marker_is_separately_selected(self):
+        base = legacy_argv()
+        profile = dict(kind=C.KIND, nonce=NONCE, width=1280, height=800, actor_image=C.ACTOR_IMAGE,
+                       base_sha256=C.argv_digest(base), pins=C.PINS)
+        preflight = C.derive(base, **profile)
+        full = C.derive(base, **profile, full_request=True)
+        self.assertEqual(full[25], preflight[25] + " " + C.REQUEST)
+        self.assertEqual(full[:25] + full[26:], preflight[:25] + preflight[26:])
+        self.assertTrue(C.request_enabled(full[25]))
+        self.assertFalse(C.request_enabled(preflight[25]))
+        C.boot_binding(full[25], NONCE, 1280, 800, selected=True, full_request=True)
+        for line, full_request in ((preflight[25], True), (full[25], False),
+                                   (full[25] + " " + C.REQUEST, True),
+                                   (full[25].replace(C.REQUEST, C.REQUEST[:-1] + "0"), True)):
+            with self.assertRaisesRegex(ValueError, "request"):
+                C.boot_binding(line, NONCE, 1280, 800, selected=True, full_request=full_request)
+        foreign_base = base.copy()
+        foreign_base[25] += " " + C.REQUEST
+        with self.assertRaisesRegex(ValueError, "request"):
+            C.derive(foreign_base, **(profile | {"base_sha256": C.argv_digest(foreign_base)}), full_request=True)
+
+    def test_full_request_shm_is_fresh_private_tmpfs_child_and_retires(self):
+        with TemporaryDirectory() as temporary:
+            target = Path(temporary)
+            (target / "dev").mkdir()
+            shm = target / "dev/shm"
+            with patch.dict(H.add_shm.__globals__, {"TARGET": target}):
+                with ExitStack() as stack:
+                    H.add_shm(stack)
+                    self.assertEqual(stat.S_IMODE(shm.stat().st_mode), 0o1777)
+                    self.assertEqual(shm.stat().st_dev, (target / "dev").stat().st_dev)
+                    self.assertEqual(list(shm.iterdir()), [])
+                self.assertFalse(shm.exists())
+                shm.symlink_to("foreign")
+                with self.assertRaises(FileExistsError), ExitStack() as stack:
+                    H.add_shm(stack)
+                self.assertTrue(shm.is_symlink())
 
     def test_real_mmio_shape_and_no_legacy_or_physical_device_substitution(self):
         with TemporaryDirectory() as directory:

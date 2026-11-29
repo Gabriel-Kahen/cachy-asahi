@@ -68,9 +68,10 @@ def runtime_state(weston_socket):
     return tuple((info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid) for info in (parent, endpoint))
 
 
-def guest(nonce, width, height, *, weston_socket=None):
+def guest(nonce, width, height, *, weston_socket=None, full_request=False):
     # Leave guest device and target paths untouched until the boot selection is proven.
-    CAPSULE.boot_binding(Path("/proc/cmdline").read_text(), nonce, width, height, selected=True)
+    CAPSULE.boot_binding(Path("/proc/cmdline").read_text(), nonce, width, height,
+                         selected=True, full_request=full_request)
     need(os.getuid() == os.geteuid() == os.getgid() == os.getegid() == 0
          and os.uname().machine == "aarch64" and os.sysconf("SC_PAGE_SIZE") == 16384
          and {p.name for p in Path("/sys/class/net").iterdir()} == {"lo"},
@@ -105,6 +106,14 @@ def add_nodes(stack, nodes):
         need(node.verify(DEV) == original and node.verify(target_dev) == path, "Guest device handoff changed")
 
 
+def add_shm(stack):
+    # The Hyprland backend uses POSIX shm_open for the forced-SHM buffers.
+    path = TARGET / "dev/shm"
+    path.mkdir(mode=0o700)
+    stack.callback(path.rmdir)
+    path.chmod(0o1777)
+
+
 def probe_argv(prefix, source, nonce, width, height, qt_version, pins, seat_pid, preflight_only):
     argv = prefix + [
         "/usr/bin/setpriv", "--reuid=65534", "--regid=65534", "--clear-groups", "--no-new-privs",
@@ -124,7 +133,7 @@ def run(*, kind, nonce, width, height, qt_version, source, pins, preflight_only,
     """Caller supplies previously verified source bytes and pins in a root-owned target directory."""
     need(kind == CAPSULE.KIND and type(preflight_only) is bool and qt_version in ("6.12.0-3", "6.12.0-4"),
          "Explicit R132 ScreenCast checkpoint selection required")
-    original_runtime = guest(nonce, width, height, weston_socket=weston_socket)
+    original_runtime = guest(nonce, width, height, weston_socket=weston_socket, full_request=not preflight_only)
     need(source == "/tmp/qt629-screencast-" + nonce and pins.keys() == {"gbm-probe", "screencast", "picker-atspi"},
          "Expected the selected ScreenCast capsule's fixed staging directory and binaries")
     source_dir = checked_chroot_path(source)
@@ -137,6 +146,7 @@ def run(*, kind, nonce, width, height, qt_version, source, pins, preflight_only,
     checked_chroot_path(source + "/scripts/integration/qt629_portal_probe/session.py")
     need(ATSPI.executable(checked_chroot_path(str(SEATD))) == SEATD_PIN, "Selected ALARM seatd differs")
     card, connector, render = DEVICES.gpu()
+    need(preflight_only or len(render) == 1, "Full ScreenCast needs the selected DRM render node")
     keyboard = DEVICES.keyboard()
     nodes = (card, *render, keyboard)
     for node in nodes:
@@ -146,6 +156,8 @@ def run(*, kind, nonce, width, height, qt_version, source, pins, preflight_only,
     path = TARGET / str(SEAT_SOCKET).lstrip("/")
     with ExitStack() as stack:
         add_nodes(stack, nodes)
+        if not preflight_only:
+            add_shm(stack)
         # seatd 0.9.3 has a compiled socket path, private to the target's /run mount.
         stack.callback(path.unlink, missing_ok=True)
         seat = stack.enter_context(ATSPI.owned(prefix + [str(SEATD), "-u", "nobody", "-g", "nobody"],

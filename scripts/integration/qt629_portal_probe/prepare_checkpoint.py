@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Render and seal the unissued GBM/seat-only Qt replacement profile."""
+"""Render and seal an unissued Qt replacement ScreenCast profile."""
 
 import argparse
 import hashlib
@@ -99,7 +99,8 @@ def legacy_actor():
     return once(body, '''            if host_pass:
                 report["status"] = "PASS_QT629_OWNED_REPLACEMENT_AND_RESTORATION"
 ''', '''            if host_pass:
-                report["screencast_preflight"] = portal["stopped"](C, out, nonce, packet, inner, argv, exported)
+                section = "screencast" if choice["kind"] == portal["FULL_PROFILE"] else "screencast_preflight"
+                report[section] = portal["stopped"](C, out, nonce, packet, inner, argv, exported)
                 report["status"] = "PASS_QT629_OWNED_REPLACEMENT_AND_RESTORATION"
 ''')
 
@@ -125,7 +126,8 @@ def render(source, device_help, output):
             "files": {leaf: P["pin"](raw) for leaf, raw in patches.items()}}
 
 
-def sealed_packet(packet, legacy_qemu, actor_out):
+def sealed_packet(packet, legacy_qemu, actor_out, *, full_request=False):
+    need(type(full_request) is bool, "Expected an explicit ScreenCast selection")
     need(packet["kind"] == "QT629_CONTROLLER_PREPARATION_UNISSUED_V1" and packet["authority"] is None
          and packet["preparation"] == "GUEST_FRAGMENT_STAGED" and packet["pending"] == []
          and packet["execution"] == "NOT RUN" and "screencast" not in packet
@@ -135,7 +137,8 @@ def sealed_packet(packet, legacy_qemu, actor_out):
     part = f"{int(nonce[:8], 16) or 1:08x}-01"
     base = legacy_qemu(actor_out, nonce, part, stage["plan"]["sha256"], stage["worker"]["sha256"])
     size, digest = C["PINS"]["device_help"]
-    choice = {"kind": P["PROFILE"], "nonce": nonce, "base_argv_sha256": C["argv_digest"](base),
+    kind = P["FULL_PROFILE"] if full_request else P["PROFILE"]
+    choice = {"kind": kind, "nonce": nonce, "base_argv_sha256": C["argv_digest"](base),
               "device_help": {"bytes": size, "sha256": digest}}
     new = packet | {"screencast": choice}
     P["profile"](new, C)
@@ -143,7 +146,7 @@ def sealed_packet(packet, legacy_qemu, actor_out):
     return new
 
 
-def seal(source, preparation, digest):
+def seal(source, preparation, digest, *, full_request=False):
     owner = run_path(str(source / QT / "controller.py"))
     raw = read(preparation, digest)
     packet = owner["C"].json_body(raw, canonical=True)
@@ -152,8 +155,9 @@ def seal(source, preparation, digest):
     need(len(read(source / P["HELP"], help_digest, size)) == size, "Exact shadow actor help bytes required")
     retained = Path(packet["originals"]["owned_terminal"]["path"]).parent
     legacy, _, _ = owner["retained_controller"](retained)
-    selected = sealed_packet(packet, legacy["C"].qemu_argv, Path("/out/qt629"))
-    path = preparation.with_name("screencast-preflight.UNISSUED.json")
+    selected = sealed_packet(packet, legacy["C"].qemu_argv, Path("/out/qt629"), full_request=full_request)
+    name = "screencast-full-request" if full_request else "screencast-preflight"
+    path = preparation.with_name(name + ".UNISSUED.json")
     result = owner["put"](path, owner["C"].wire(selected))
     return {"authority": None, "execution": "NOT RUN", "nonce": selected["nonce"], "path": str(path), **result}
 
@@ -169,10 +173,11 @@ def main():
     s.add_argument("--source", required=True, type=Path)
     s.add_argument("--preparation", required=True, type=Path)
     s.add_argument("--preparation-sha256", required=True)
+    s.add_argument("--full-request", action="store_true", help="Select the full private portal lifecycle")
     args = parser.parse_args()
     try:
         receipt = (render(args.source, args.device_help, args.output) if args.command == "render"
-                   else seal(args.source, args.preparation, args.preparation_sha256))
+                   else seal(args.source, args.preparation, args.preparation_sha256, full_request=args.full_request))
     except (OSError, TypeError, KeyError, ValueError) as error:
         parser.exit(1, f"ScreenCast preparation refused: {error}\n")
     print(json.dumps(receipt, sort_keys=True))
