@@ -15,14 +15,46 @@ jobs:
     if: github.repository == 'Gabriel-Kahen/cachy-asahi' && github.event_name == 'push' && github.ref == 'refs/heads/codex/maintained-desktop-v2-retained-inputs-20261125' && github.event.repository.private == false
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 200
-    env:
-      PYTHONDONTWRITEBYTECODE: '1'
-      ROOT_REGISTERED_MAINTAINED_DESKTOP_V2_RETAINED_PLAN_B64: ${{ vars.MAINTAINED_DESKTOP_V2_RETAINED_ROOT_PLAN_B64 }}
-      ROOT_REGISTERED_MAINTAINED_DESKTOP_V2_RETAINED_PLAN_SHA256: ${{ vars.MAINTAINED_DESKTOP_V2_RETAINED_ROOT_PLAN_SHA256 }}
     steps:
+      - name: Prepare TEST restage tools on the disposable runner
+        timeout-minutes: 4
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH=/usr/bin:/bin
+          packages=()
+          if ! command -v repo-add >/dev/null; then packages+=(pacman-package-manager=6.0.2-6ubuntu2); fi
+          if ! command -v vercmp >/dev/null || ! test -r /usr/share/makepkg/util/compress.sh; then
+            packages+=(makepkg=6.0.2-6ubuntu2)
+          fi
+          if ! command -v bsdtar >/dev/null; then packages+=(libarchive-tools); fi
+          if ! command -v gettext >/dev/null; then packages+=(gettext-base); fi
+          if (( ${#packages[@]} > 0 )); then
+            apt=(
+              /usr/bin/apt-get
+              -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+              -o Dir::Etc::sourceparts=-
+              -o Acquire::Retries=2
+            )
+            sudo -n "${apt[@]}" -o APT::Update::Error-Mode=any update
+            sudo -n /usr/bin/env DEBIAN_FRONTEND=noninteractive "${apt[@]}" install --yes --no-install-recommends "${packages[@]}"
+          fi
+          for tool in repo-add vercmp bsdtar gettext; do
+            /usr/bin/sha256sum "$(type -P "$tool")"
+          done
+          repo-add --version
+          bsdtar --version
+          test "$(vercmp 1.0 2.0)" = -1
+          test -r /usr/share/makepkg/util/compress.sh
+          test -r /usr/share/makepkg/util/message.sh
+
       - name: Stage retained native248 inputs and invoke the maintained desktop composition
         timeout-minutes: 195
         shell: bash
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+          ROOT_REGISTERED_MAINTAINED_DESKTOP_V2_RETAINED_PLAN_B64: ${{ vars.MAINTAINED_DESKTOP_V2_RETAINED_ROOT_PLAN_B64 }}
+          ROOT_REGISTERED_MAINTAINED_DESKTOP_V2_RETAINED_PLAN_SHA256: ${{ vars.MAINTAINED_DESKTOP_V2_RETAINED_ROOT_PLAN_SHA256 }}
         run: |
           set -euo pipefail
           python3 -I -B - <<'PYTHON'
@@ -50,7 +82,7 @@ jobs:
           ISSUER_SHA = '9e3271b8cb21e7be1940c2aa9f17f84357d0a438ed45a19ad34ae226ec9d4581'
           EXECUTION_REF = 'refs/heads/codex/maintained-desktop-v2-retained-inputs-20261125'
           COMPOSITION = 'repository-svg-maintained-v1'
-          PACKET_SHA = 'b8dcce55c6b94a15859a65a66bf38963dd5addd6895c35c8a35aff8f8a4f8029'
+          PACKET_SHA = '042642892cf0e33904315507744fb46da843f9a98688e6c7d76aa0105a292d70'
           PACKET_PATH = 'scripts/ci/development/packet.lock.json'
           PACKET_BYTES = 94736
           INPUTS_PATH = 'scripts/ci/inputs.lock.json'

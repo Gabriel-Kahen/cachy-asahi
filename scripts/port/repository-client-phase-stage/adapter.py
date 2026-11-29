@@ -342,8 +342,8 @@ def restage(accepted, metadata, authority_pin, metadata_pin, sources, work, comm
                       '--detach-sign', '--output', str(path) + '.sig', path])
     for package in packages:
         sign(bundle / 'repo' / package['filename'])
-    commands.run(['repo-add', '--include-sigs', '--sign', '--key', signer,
-                  bundle / 'repo' / 'test-restage.db.tar.gz', *[bundle / 'repo' / p['filename'] for p in packages]])
+    release.add_database(bundle / 'repo' / 'test-restage.db.tar.gz',
+                         [bundle / 'repo' / p['filename'] for p in packages], signer, commands.env)
     if not (bundle / 'repo' / 'test-restage.files.tar.gz.sig').exists():
         sign(bundle / 'repo' / 'test-restage.files.tar.gz')
     for path in (bundle / 'repo').iterdir():

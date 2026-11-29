@@ -366,7 +366,10 @@ class AdapterTests(unittest.TestCase):
             self.assertEqual(sha(files[row['stdout']].read_bytes()), row['stdout_sha256'])
             self.assertEqual(sha(files[row['stderr']].read_bytes()), row['stderr_sha256'])
         self.assertTrue(any(Path(row['argv'][0]).name.startswith('gpg') for row in result['commands']))
-        self.assertTrue(any(Path(row['argv'][0]).name == 'repo-add' for row in result['commands']))
+        repo_add = [row['argv'][1:] for row in result['commands'] if Path(row['argv'][0]).name == 'repo-add']
+        self.assertEqual(len(repo_add), 3)
+        self.assertEqual(repo_add[:2], [['--version'], ['--help']])
+        self.assertIn('--sign', repo_add[2])
         self.assertTrue(any('verify' in row['argv'] and any(p.endswith('/client.py') for p in row['argv'])
                             for row in result['commands']))
         for path in self.output.rglob('*'):

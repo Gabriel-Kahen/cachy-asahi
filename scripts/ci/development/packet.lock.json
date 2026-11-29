@@ -1171,7 +1171,7 @@
     "scripts/port/refreshed-desktop/proposed-builder-inventory.lock": "fc853bd6890b76f05178eba69436da434dd6b99daf166301f692b725d7c39e25",
     "scripts/port/repository-client-native/source-map.json": "a80bf55bf3b33ac77820ecfa2976cd9fe0cb52fd1e346e8bd60e16bb82219341",
     "scripts/port/repository-client-phase-stage/dependencies.py": "8eb8d18900366149abb56d50a652f21f05cfc791dc7a1c0af5e34a79a8461f75",
-    "scripts/port/repository-client-phase-stage/source-map.json": "c8fc022c1e70fb7d20fc67a61d278020c129865a65e217c241975e699438b169",
+    "scripts/port/repository-client-phase-stage/source-map.json": "a2d25922a8f018232222cb5decd6356bf08e2dbf4f3405af0b966b6d20cfe977",
     "scripts/port/repository-native-handoff/source-map.json": "1b6749b95f5287905f820a43e7bcb21fcb0c125ca3a6135e406c049e00967b6c",
     "scripts/virtual/tooling-audit.json": "d3289a52f3269ba44f1437b69a112dcbd2086ee16ebe8d44658e65e7fb8e2095",
     "scripts/virtual/tooling.lock.json": "c18afc5bde9868594d41bd576a956960a7b01b190d148ba03ca4c41d4394e1b0"
@@ -1798,7 +1798,7 @@
     },
     "scripts/ci/development/repository_authority.py": {
       "mode": 420,
-      "sha256": "dcf78d2606b82dcac85c0efee5a3c65a0306d6f3749794dd6dd7972ae8eeb2aa"
+      "sha256": "b263fc034a099550c68471dddb8b1146eea4b47b4fd6e0d6daf810f3723e63ec"
     },
     "scripts/ci/development/repository_handoff.py": {
       "mode": 420,
@@ -2078,7 +2078,7 @@
     },
     "scripts/port/repository-client-phase-stage/adapter.py": {
       "mode": 420,
-      "sha256": "14c2465f7f48acc10606670f2e080bd54f7e57a14e4def1ae144e5e5cb6a8c2f"
+      "sha256": "99eda232317c992024e8aa2fe8ea96a146085161677f009bf6a7587e9df26f24"
     },
     "scripts/port/repository-client-phase-stage/dependencies.py": {
       "mode": 420,
@@ -2102,7 +2102,7 @@
     },
     "scripts/port/repository-client-phase-stage/source-map.json": {
       "mode": 420,
-      "sha256": "c8fc022c1e70fb7d20fc67a61d278020c129865a65e217c241975e699438b169"
+      "sha256": "a2d25922a8f018232222cb5decd6356bf08e2dbf4f3405af0b966b6d20cfe977"
     },
     "scripts/port/repository-client-stage/adapter.py": {
       "mode": 420,
