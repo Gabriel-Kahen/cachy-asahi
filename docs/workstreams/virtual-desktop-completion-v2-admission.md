@@ -205,6 +205,15 @@ the dedicated disposable runner verified its tools before the composed
 check. The test restage, accelerated graphics and physical M2 evidence
 remain open.
 
+The next hosted run confirmed signed Ubuntu tool provisioning and
+reported `VALUE_ERROR` during restage. The follow-up run `46226309831`
+located that failure inside the retired `phase-restage` worker and
+recorded the exact `role-descendant-bound` refusal. Cleanup passed.
+The 128-entry cumulative census had charged finished helper processes
+against the same bound as live processes. A separate offline control
+also verified that the publication reader accepts exact `0644` public
+files after the writer correction under a restrictive umask.
+
 [Hosted retry](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46214303547)
 · [Receiver correction](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46216519152)
 · [Canonical path trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46217915236)
@@ -212,3 +221,4 @@ remain open.
 · [Acceptance-worker diagnosis](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46221032021)
 · [Hosted repository input acceptance](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46222983987)
 · [Runner tool provisioning and restage trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46224653472)
+· [Hosted restage refusal](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46226309831)
