@@ -2900,6 +2900,7 @@ finally:
  for n,handler in originals.items():signal.signal(n,handler)
 '''
         selected=set(json.loads((ROOT/'scripts/ci/development/packet.lock.json').read_bytes())['source_files'])
+        selected.update(InstallerGraphFixtures.ADDITIONAL_SOURCES)
         selected.update(('scripts/ci/development/packet.lock.json','scripts/ci/development/test_repository_handoff.py'))
         for corrected,body in ((False,previous),(True,current)):
             with self.subTest(corrected=corrected),tempfile.TemporaryDirectory(prefix='genuine-signal-bootstrap-') as temporary:

@@ -1830,7 +1830,7 @@
     },
     "scripts/ci/development/test_repository_handoff.py": {
       "mode": 420,
-      "sha256": "33204e67fe7b2c12aa7f406de253c085074156c984ae16286abcf7a4b6c097b4"
+      "sha256": "40a45ca2727d4f28fab696985d136f86fa74e59e5f5b1ad14785808a58cf951f"
     },
     "scripts/ci/development/test_virtual_stage.py": {
       "mode": 420,
