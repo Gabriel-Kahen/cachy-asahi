@@ -190,11 +190,16 @@ objects with real GnuPG. A separate replay against the published snapshots
 reproduced the refusal earlier in the acceptance gate. It expected the
 retained `usr/bin/cachy-asahi-screenshot` payload to be `0644`. The native
 packaging and installed evidence both require `0755`. The corrected gate
-requires that exact mode and still refuses `0644` for this path. The
-restage and accelerated graphics and M2 evidence remain open.
+requires that exact mode and still refuses `0644` for this path.
+
+The corrected hosted run `46222983987` verified repository input
+acceptance. Its digest-checked status recorded initial exit 0,
+`input_acceptance=PASS`, `restage-failed` and cleanup PASS.
+The test restage, accelerated graphics and physical M2 evidence remain open.
 
 [Hosted retry](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46214303547)
 · [Receiver correction](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46216519152)
 · [Canonical path trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46217915236)
 · [Authority file-map trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46219360840)
 · [Acceptance-worker diagnosis](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46221032021)
+· [Hosted repository input acceptance](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46222983987)
