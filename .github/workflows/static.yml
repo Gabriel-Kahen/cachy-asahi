@@ -857,6 +857,7 @@ jobs:
           python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_preflight.py
           python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_recovery_rehearsal.py
           python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_guest_policy.py
+          python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_guest_runner.py
       - name: Verify live native updater workflow bootstrap pins
         if: ${{ matrix.shard == 'all' || matrix.shard == 'foundation' }}
         run: python3 -I -B -Werror::ResourceWarning scripts/port/updater-native-stage/test_stage.py WorkflowBootstrapTests -v

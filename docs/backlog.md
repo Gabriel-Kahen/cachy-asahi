@@ -57,8 +57,11 @@ only the Fish package and exercised staging, comparison and withdrawal.
   transport passed independent public verification of all 767 payload pins.
   The refreshed inputs also completed both base transactions and restored
   all 629 package rows and 362 protected paths on November 28. The scoped
-  JBIG/TIFF trial held before replacement on the installed GTK SDK/GIO
-  version requirement. Composition approval remains open.
+  JBIG/TIFF trial initially held on the installed GTK SDK/GIO version
+  requirement. A follow-up temporarily installed signed GLib 2.90.1-1,
+  exercised the JBIG/TIFF consumer swap and inverse at all three checkpoints,
+  and restored the original GLib, package lock and protected entries.
+  Composition approval remains open.
   [November 27 rehearsal](workstreams/supported-composition-maintenance.md#november-27-offline-installation-and-reversal)
   · [Renewed-input transaction evidence](workstreams/supported-composition-maintenance.md#november-28-renewed-input-transaction-evidence)
 - The Q3 Qtbase 6.12 build completed `all` in the replacement 8 GiB emulated
