@@ -120,6 +120,7 @@ class Commands:
     def __init__(self, work):
         bind_common(_COMMON_ROOT)
         self.work, self.started, self.records = work, time.monotonic(), []
+        self.restage_phase = 'read-archives'
         self.teardown_started = None
         self.paths, self.pins = {}, {}
         for name in TOOLS:
@@ -325,10 +326,12 @@ def restage(accepted, metadata, authority_pin, metadata_pin, sources, work, comm
             'packages': [{'artifact': {'path': 'repo/' + p['filename'], 'sha256': p['sha256']},
                           'provenance': {'path': p['provenance'], 'sha256': release.sha(bundle / p['provenance'])}} for p in packages]}
     # Perform complete dependency/provenance checks before any key generation.
+    commands.restage_phase = 'check-dependencies-and-provenance'
     release.dependency_check(spec, packages, metadata['base'])
     for package in packages:
         release.provenance_check(package, metadata['provenance'][package['name']], package['sha256'], spec)
     put(bundle / 'spec.json', encoded(spec))
+    commands.restage_phase = 'sign-test-packages'
     home = work / 'signing-home'; home.mkdir(mode=0o700)
     commands.run(['gpg', '--batch', '--no-options', '--pinentry-mode', 'loopback', '--passphrase', '',
                   '--quick-generate-key', 'TEST ONLY separate repository-client restage <restage@test.invalid>',
@@ -344,6 +347,7 @@ def restage(accepted, metadata, authority_pin, metadata_pin, sources, work, comm
                       '--detach-sign', '--output', str(path) + '.sig', path])
     for package in packages:
         sign(bundle / 'repo' / package['filename'])
+    commands.restage_phase = 'assemble-database'
     release.add_database(bundle / 'repo' / 'test-restage.db.tar.gz',
                          [bundle / 'repo' / p['filename'] for p in packages], signer, commands.env)
     if not (bundle / 'repo' / 'test-restage.files.tar.gz.sig').exists():
@@ -354,6 +358,7 @@ def restage(accepted, metadata, authority_pin, metadata_pin, sources, work, comm
             need('/' not in target and not (path.parent / target).is_symlink(), 'unexpected repo-add alias')
             data = read(path.parent / target)
             path.unlink(); put(path, data)
+    commands.restage_phase = 'verify-release'
     manifest = {'schema_version': 1, 'release_id': spec['release_id'], 'signer': signer,
                 'created_utc': datetime.now(timezone.utc).isoformat(), 'packages': packages,
                 'files': release.payload_files(bundle), 'symlinks': {}}
@@ -380,6 +385,7 @@ def checkpoint(work):
 
 
 def client_cases(work, signer, pin, commands, sign):
+    commands.restage_phase = 'build-client-metadata'
     (work / 'state').mkdir(mode=0o700)
     namespace = 'test-restage.' + pin[:16]
     now = datetime.now(timezone.utc).replace(microsecond=0)
@@ -401,6 +407,7 @@ def client_cases(work, signer, pin, commands, sign):
             ('wrong-namespace-rejected', '2', True, 'metadata namespace/signer differs from external pin')]
     rows = []
     for name, envelope, apply, rejection in plan:
+        commands.restage_phase = 'client-' + name
         before = checkpoint(work)
         argv = prefix + ['verify', '--bundle', work / 'bundle', '--namespace', namespace + ('.wrong' if rejection and name == 'wrong-namespace-rejected' else ''),
                          '--signer', signer, '--metadata', work / f'envelope-{envelope}.json',
@@ -614,6 +621,7 @@ def execute(input_root, authority_raw, authority_sha256, metadata_raw, metadata_
                'blockers': [], 'cleanup': {'status': 'NOT RUN'}}
     publication = None
     private_work = None
+    phase, first_failure_phase = 'verify-inputs', None
     try:
         need(threading.current_thread() is threading.main_thread(), 'bounded stage requires main-thread signal handling')
         bind_common(repo_root)
@@ -628,7 +636,9 @@ def execute(input_root, authority_raw, authority_sha256, metadata_raw, metadata_
                                    'missing reviewed generic protected/coordinated policy',
                                    'missing receipt-bound four-package provenance/source/license records']
             return receipt
+        phase = 'check-metadata'
         metadata = metadata_check(metadata_raw, metadata_sha256, authority_sha256, accepted)
+        phase = 'prepare-output'
         sources = {name: read(Path(repo_root) / name) for name in SOURCES}
         need(all(digest(sources[name]) == pin for name, pin in SOURCES.items()), 'frozen release/client source drift')
         output = Path(output).absolute()
@@ -640,19 +650,27 @@ def execute(input_root, authority_raw, authority_sha256, metadata_raw, metadata_
         work = Path(temporary.name); work.chmod(0o700)
         private_work, commands = work, None
         try:
+            phase = 'prepare-tools'
             commands = Commands(work)
+            phase = 'run-restage'
             receipt.update(restage(accepted, metadata, authority_sha256, metadata_sha256, sources, work, commands))
+            phase = 'collect-public-files'
             for path in work.rglob('*'):
                 rel = path.relative_to(work).as_posix()
                 if path.is_file() and (rel.startswith(('bundle/', 'logs/')) or re.fullmatch(r'envelope-[a-z0-9-]+\.json(?:\.sig)?|public-key\.gpg', rel)):
                     public[rel] = read(path)
             need(sum(map(len, public.values())) <= TOTAL_LIMIT and len(public) <= 512, 'public output bound exceeded')
             # Recheck externally accepted input inventory before completing work.
+            phase = 'recheck-inputs'
             repeated = phase_acceptance(gate.accept(Path(input_root), authority_raw, authority_sha256, repo_root=repo_root))
             need(all(repeated.get(key) == accepted.get(key) for key in
                      ('phase_receipt_sha256', 'phase_request_sha256', 'lineage', 'current_A_authorization')),
                  'phase acceptance changed before publication')
+        except (Exception, KeyboardInterrupt):
+            first_failure_phase = commands.restage_phase if phase == 'run-restage' else phase
+            raise
         finally:
+            phase = 'cleanup-private-state'
             with defer_cancellation():
                 stopped = False
                 try:
@@ -672,6 +690,7 @@ def execute(input_root, authority_raw, authority_sha256, metadata_raw, metadata_
                     receipt['cleanup'] = {'status': 'PASS' if stopped and absent else 'FAIL',
                                           'private_state_absent': absent,
                                           'signer_agent_stop': 'PASS' if stopped else 'UNCONFIRMED'}
+        phase = 'publish-result'
         need(sum(map(len, public.values())) <= TOTAL_LIMIT and len(public) <= 512, 'final public output bound exceeded')
         need(not any(PRIVATE.search(data) for data in public.values()), 'private material in public output refused')
         need(not work.exists(), 'private temporary state remains')
@@ -694,7 +713,8 @@ def execute(input_root, authority_raw, authority_sha256, metadata_raw, metadata_
             publication.close()
         return receipt
     except (Exception, KeyboardInterrupt) as error:
-        receipt.update(status='FAIL', blockers=[f'{type(error).__name__}: {error}'])
+        receipt.update(status='FAIL', failure_phase=first_failure_phase or phase,
+                       blockers=[f'{type(error).__name__}: {error}'])
         if private_work is not None and receipt['cleanup']['status'] != 'PASS':
             receipt['cleanup'] = {'status': 'FAIL', 'private_state_absent': not private_work.exists(),
                                   'signer_agent_stop': 'UNCONFIRMED'}

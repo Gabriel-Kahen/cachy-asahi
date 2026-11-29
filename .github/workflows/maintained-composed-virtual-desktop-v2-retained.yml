@@ -82,7 +82,7 @@ jobs:
           ISSUER_SHA = '9e3271b8cb21e7be1940c2aa9f17f84357d0a438ed45a19ad34ae226ec9d4581'
           EXECUTION_REF = 'refs/heads/codex/maintained-desktop-v2-retained-inputs-20261125'
           COMPOSITION = 'repository-svg-maintained-v1'
-          PACKET_SHA = 'fb26af8ce9a63b92674479054068081b567e192cc10ab1636389dae06f48984c'
+          PACKET_SHA = '291686a071030141f9abdc8f8afe4188ada1d7f44a61c04e1afcc23395b3779a'
           PACKET_PATH = 'scripts/ci/development/packet.lock.json'
           PACKET_BYTES = 94736
           INPUTS_PATH = 'scripts/ci/inputs.lock.json'

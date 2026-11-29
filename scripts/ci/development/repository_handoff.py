@@ -55,6 +55,12 @@ RESTAGE_STAGES = ('encode-metadata-inputs','broker-restage','adapter-outcome','r
 RESTAGE_ROLES = ('bind-metadata','phase-restage')
 RESTAGE_SUPERVISOR_REASONS = ('role-descendant-bound','role-output-bound','role-natural-exit-required',
                               'role-callback-source','role-insufficient-cleanup-budget')
+RESTAGE_ADAPTER_PHASES = ('verify-inputs','check-metadata','prepare-output','prepare-tools','read-archives',
+                          'check-dependencies-and-provenance','sign-test-packages','assemble-database','verify-release',
+                          'build-client-metadata','client-cold-readonly','client-apply-1','client-repeat-readonly',
+                          'client-apply-2','client-signed-rollback-rejected','client-signed-same-sequence-change-rejected',
+                          'client-wrong-namespace-rejected','collect-public-files','recheck-inputs',
+                          'cleanup-private-state','publish-result')
 CLASS_STATE_STAGES = {
     ('public_receiver','before'):'PUBLIC_RECEIVER_BEFORE',
     ('public_receiver','callback'):'PUBLIC_RECEIVER_CALLBACK',
@@ -1765,8 +1771,19 @@ class Session:
                             if (role_status == 'FAIL' and len(error.args) == 1 and type(error.args[0]) is str
                                     and error.args[0] in RESTAGE_SUPERVISOR_REASONS):
                                 supervisor_reason = error.args[0]
-                return {'stage':stage,'last_retired_role':role,'role_status':role_status,
-                        'supervisor_reason':supervisor_reason}
+                observed = {'stage':stage,'last_retired_role':role,'role_status':role_status,
+                            'supervisor_reason':supervisor_reason}
+                if (stage == 'adapter-outcome' and role == 'phase-restage' and role_status == 'PASS' and
+                        type(error) is Refused and error.args == ('restage-failed',)):
+                    outcome = local.get('outcome')
+                    adapter_phase = outcome.get('failure_phase') if type(outcome) is dict and outcome.get('status') == 'FAIL' else None
+                    pid = selected.get('pid')
+                    if (type(adapter_phase) is str and adapter_phase in RESTAGE_ADAPTER_PHASES and
+                            selected.get('ownership_verified') is True and selected.get('forced_kill') is False and
+                            selected.get('natural_exit') == {'code':os.CLD_EXITED,'status':0} and
+                            type(pid) is int and pid > 0 and {'pid':pid,'status':0} in selected.get('reaped',())):
+                        observed['adapter_failure_phase'] = adapter_phase
+                return observed
             traceback = traceback.tb_next
 
     def startup_failed(self, error):
@@ -1891,8 +1908,9 @@ class Session:
             result.update(schema_version=5,authority={'phase':authority['phase'],'verified_child_refusal':observed_child})
         if 'restage' in failure and status['error_code'] == 'restage-failed':
             restage = failure['restage']
+            fields = {'stage','last_retired_role','role_status','supervisor_reason'}
             need(failure['phase'] == 'original-returned' and self.native_hook_entered and
-                 type(restage) is dict and set(restage) == {'stage','last_retired_role','role_status','supervisor_reason'} and
+                 type(restage) is dict and set(restage) in (fields, fields | {'adapter_failure_phase'}) and
                  type(restage['stage']) is str and restage['stage'] in RESTAGE_STAGES and
                  ((restage['last_retired_role'] is None and restage['role_status'] is None) or
                   (type(restage['last_retired_role']) is str and restage['last_retired_role'] in RESTAGE_ROLES and
@@ -1901,8 +1919,13 @@ class Session:
                   and type(restage['supervisor_reason']) is str
                   and restage['supervisor_reason'] in RESTAGE_SUPERVISOR_REASONS)),
                  'status-persistence-failed')
+            if 'adapter_failure_phase' in restage:
+                need(failure['kind'] == 'SOURCE_REFUSAL' and restage['stage'] == 'adapter-outcome' and
+                     restage['last_retired_role'] == 'phase-restage' and restage['role_status'] == 'PASS' and
+                     type(restage['adapter_failure_phase']) is str and restage['adapter_failure_phase'] in RESTAGE_ADAPTER_PHASES,
+                     'status-persistence-failed')
             if status['cleanup'] == 'PASS' and not status['cancelled']:
-                result.update(schema_version=6,restage=dict(restage))
+                result.update(schema_version=7 if 'adapter_failure_phase' in restage else 6,restage=dict(restage))
         return result
 
     def emit_startup_refusal(self, deadline):

@@ -371,7 +371,7 @@ class TerminalModels(unittest.TestCase):
     """Cross-receipt wiring using modeled gates; no cryptographic/native acceptance."""
     def run_case(self,*,mutate_issued=False,late_cancel=False,poison_capture=False,
                  substitute_candidate=False,candidate_count=None,staged_count=None,injected=None,authority=None,
-                 restage_receipt=None):
+                 restage_receipt=None, adapter_outcome=None):
         state=patch.object(adapter,'authority_state',return_value=None)
         state.start();self.addCleanup(state.stop)
         temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup)
@@ -433,6 +433,8 @@ class TerminalModels(unittest.TestCase):
             if runtime is not None:
                 session.supervise.receipts.append(restage_receipt)
             at('broker-restage')
+            if adapter_outcome is not None:
+                return adapter_outcome
             destination=Path(args[11]);destination.mkdir(mode=0o700)
             value={'status':'PASS','cleanup':{'status':'PASS'},'public_files':{}}
             (destination/'result.json').write_bytes(adapter.encoded(value));return value
@@ -570,6 +572,35 @@ class TerminalModels(unittest.TestCase):
                     'last_retired_role':'phase-restage' if verified else None,'role_status':'FAIL' if verified else None,
                     'supervisor_reason':'role-descendant-bound' if verified else None})
                 self.assertNotIn('PRIVATE',adapter.encoded(observed).decode())
+
+    def test_failed_adapter_phase_requires_closed_category_and_retired_successful_role(self):
+        receipt = {'role':'phase-restage','status':'PASS','pid':123,'ownership_verified':True,'forced_kill':False,
+                   'natural_exit':{'code':os.CLD_EXITED,'status':0},'reaped':[{'pid':123,'status':0}],
+                   'cleanup':{'status':'PASS','group_absent':True,'reaped':True},'stderr':b'PRIVATE stderr'}
+        for phase, role_change, status, verified in (
+                ('client-apply-2', {}, 'FAIL', True),
+                ('PRIVATE phase', {}, 'FAIL', False),
+                ('client-apply-2', {'reaped':[]}, 'FAIL', False),
+                ('client-apply-2', {'role':'bind-metadata'}, 'FAIL', False),
+                ('client-apply-2', {}, 'PASS', False)):
+            with self.subTest(phase=phase, role_change=role_change, status=status):
+                outcome = {'status':status,'cleanup':{'status':'FAIL'},'failure_phase':phase,
+                           'blockers':['PRIVATE blocker'],'commands':[{'argv':['PRIVATE argv']}]}
+                session,_,error,_ = self.run_case(restage_receipt={**receipt, **role_change}, adapter_outcome=outcome)
+                self.assertIsInstance(error,adapter.Refused)
+                self.assertEqual(session.result['input_acceptance'],'PASS')
+                self.assertEqual(session.result['restage'],'NOT RUN')
+                self.assertIsNone(session.phase_export_raw)
+                session.startup_phase,session.native_hook_entered = 'original-returned',True
+                session.startup_failed(error)
+                session.result.update(status='FAIL',cleanup='PASS',error_code='restage-failed')
+                observed = session.startup_projection()
+                self.assertEqual(observed['schema_version'],7 if verified else 6)
+                self.assertEqual(observed['restage'].get('adapter_failure_phase'),phase if verified else None)
+                self.assertNotIn('PRIVATE',adapter.encoded(observed).decode())
+                if verified:
+                    with patch.dict(session.result,cleanup='FAIL'):
+                        self.assertNotIn('restage',session.startup_projection())
 
     def test_authority_broker_and_return_boundaries_preserve_the_first_failure(self):
         for phase in ('broker-input-capture','broker-candidate'):

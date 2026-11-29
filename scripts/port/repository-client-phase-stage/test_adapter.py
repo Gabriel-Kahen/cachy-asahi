@@ -239,7 +239,9 @@ class AdapterTests(unittest.TestCase):
             del metadata['base']['packages'][0][field]
             self.output = self.root / ('public-' + field)
             with self.subTest(field=field):
-                self.assertEqual(self.execute(metadata)['status'], 'FAIL')
+                result = self.execute(metadata)
+                self.assertEqual(result['status'], 'FAIL')
+                self.assertEqual(result['failure_phase'], 'check-dependencies-and-provenance')
 
     def test_unsatisfied_dependency_and_coordinated_version_refused(self):
         for value in ('0', 'missing-runtime'):
@@ -408,7 +410,27 @@ class AdapterTests(unittest.TestCase):
         with mock.patch.object(self.adapter, 'cleanup_signer', side_effect=fail_after_stopping):
             result = self.execute()
         self.assertEqual(result['status'], 'FAIL')
+        self.assertEqual(result['failure_phase'], 'cleanup-private-state')
         self.assertNotEqual(result['cleanup']['status'], 'PASS')
+        self.assertFalse((self.output / 'result.json').exists())
+
+    def test_client_refusal_preserves_the_named_first_phase_across_cleanup_failure(self):
+        source_command, cleanup = self.adapter.source_command, self.adapter.cleanup_signer
+
+        def refuse_apply(commands, work, argv, **options):
+            if 'verify' in argv and '--apply' in argv:
+                raise self.adapter.Refused('MODELED first applied client case refusal')
+            return source_command(commands, work, argv, **options)
+
+        def refuse_cleanup(commands, work):
+            cleanup(commands, work)
+            raise OSError('MODELED late cleanup acknowledgement failure')
+
+        with mock.patch.object(self.adapter, 'source_command', side_effect=refuse_apply), \
+             mock.patch.object(self.adapter, 'cleanup_signer', side_effect=refuse_cleanup):
+            result = self.execute()
+        self.assertEqual(result['status'], 'FAIL')
+        self.assertEqual(result['failure_phase'], 'client-apply-1')
         self.assertFalse((self.output / 'result.json').exists())
 
     def test_late_public_receipt_cancellation_cannot_leave_pass(self):
