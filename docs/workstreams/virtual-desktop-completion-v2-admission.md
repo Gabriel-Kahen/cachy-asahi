@@ -276,6 +276,23 @@ exporter authenticates the loaded phase graph with the existing namespace
 verifier. A replay accepted the exact private modules without registering
 them and refused a same-code function transplanted into foreign globals.
 
+Run `46232800748` again passed signed TEST restage and cleanup. Its
+independent status SHA-256 is
+`374871e767f0cbcc0656ebe65e66422e0c0033c86229d5ce79d778c887747d79`.
+The outer failure advanced to `UnicodeDecodeError`. A real-GPG local
+replay with modeled accepted inputs found the binary public-key export
+in its stdout log. The corrected publisher allows only the exact
+selected signer export whose stdout matches `public-key.gpg` byte for
+byte. Other logs retain the strict UTF-8 and privacy checks.
+
+The local replay also reproduced terminal color escapes from the host
+`repo-add` and verified the signed command with `--nocolor`. The same
+option preserved the database and embedded package signature checks
+with checksum-pinned Noble `repo-add` 6.0.2. The corrected local
+publication check accepted all 108 log files in the modeled restage.
+The replay receipt SHA-256 is
+`d1d23255bb95b64e363751852012cde6a42dadb5ec9d99f5382b582071854959`.
+
 [Hosted retry](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46214303547)
 · [Receiver correction](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46216519152)
 · [Canonical path trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46217915236)
@@ -288,3 +305,4 @@ them and refused a same-code function transplanted into foreign globals.
 · [Hosted source-map refusal](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46229613234)
 · [Hosted evidence-collection refusal](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46229898695)
 · [Hosted restage and outer-publication hold](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46231188323)
+· [Hosted binary-output hold](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46232800748)
