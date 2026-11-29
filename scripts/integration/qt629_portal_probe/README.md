@@ -326,3 +326,33 @@ Independent stopped readback verified the empty result filesystem and
 confirmed QEMU, container and scope retirement. The run reached no Qt
 checkpoint. Its stopped receipt SHA-256 is
 `44d4f6e6a80e6c365911d67c3e2b9425550e1a23218c43f13f6da02fd93a585b`.
+
+The next 3,072 MiB run `f343e9cf829cc62c53b820f71e80c902` qualified
+after a 20-second quiet observation and passed the original guard.
+At the replacement checkpoint, the initial `hyprctl -j monitors` query
+hit its four-second limit after the private compositor sockets were
+verified. The session stopped before the portal frontend and picker.
+The actor peaked at 4,292,919,296 bytes with zero actor swap, limit and
+OOM events.
+
+Independent stopped readback verified natural QEMU shutdown, trust and
+process retirement, and vendor Qt 6.12.0-3 restoration. All 629 package
+rows and 362 protected paths matched. The stopped receipt SHA-256 is
+`cbfaa916fd27ee81b39465a345519019c6b35f52f4329089736fa43306d6b513`.
+
+The bounded monitor retry advanced past the monitor query and Hyprland
+backend owner checks in nonce `076a541cb3d3c98ab4834c649b8f182a`. The
+ARM64 run passed the host guard and held when the Portal frontend failed
+to acquire its private D-Bus name. The stopped readback verified natural
+QEMU shutdown, vendor restoration, all 629 package rows and 362 protected
+paths. Its receipt SHA-256 is
+`f015c76453f955453317db549d34adb096271dc9e67497c57fb55abbf6c1ec0f`.
+
+The stock 1.22.1 frontend initializes the document portal before exporting
+ScreenCast. The current private bus has no activation directories or
+owned document portal process. The pinned R132 kernel disables
+`CONFIG_FUSE_FS`, and the stock document portal needs a successful FUSE
+mount to serve `GetMountPoint`. Full ScreenCast requires a qualified
+FUSE-capable guest and explicit document portal ownership and retirement.
+[Frontend registration](https://github.com/flatpak/xdg-desktop-portal/blob/1.22.1/src/xdp-context.c#L319-L329)
+· [Document portal startup](https://github.com/flatpak/xdg-desktop-portal/blob/1.22.1/document-portal/document-portal.c#L1556-L1588)

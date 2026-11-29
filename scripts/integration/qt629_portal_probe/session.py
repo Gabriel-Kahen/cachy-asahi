@@ -15,6 +15,7 @@ import stat
 import struct
 import subprocess
 import tempfile
+import time
 from types import SimpleNamespace
 
 
@@ -48,6 +49,9 @@ HYPRLAND_CONFIG = 'hl.monitor({ output = "", mode = "preferred", position = "aut
 SCREEN = re.compile(r"Virtual-[1-9][0-9]*")
 HEX = re.compile(r"[0-9a-f]{64}")
 COMPOSITOR_GRACE_SECONDS = 8
+MONITOR_READY_SECONDS = 15
+MONITOR_QUERY_SECONDS = 4
+MONITOR_RETRY_SECONDS = 0.25
 HELPER_FAILURES = {
     "Probe helper timed out": "timed out",
     "Unexpected helper output": "exceeded its output limit",
@@ -56,6 +60,10 @@ HELPER_FAILURES = {
     "Owned process group survived forced retirement: probe helper": "survived forced retirement",
     "Owned process group did not retire: probe helper": "did not retire",
 }
+
+
+class HelperTimeout(ValueError):
+    """A helper exceeded its command deadline."""
 
 
 @contextmanager
@@ -70,7 +78,8 @@ def helper_step(step, seconds):
         reason = "could not run"
     else:
         return
-    raise ValueError(f"{step} helper {reason} (time limit {seconds}s)") from None
+    failure = HelperTimeout if reason == "timed out" else ValueError
+    raise failure(f"{step} helper {reason} (time limit {seconds:g}s)") from None
 
 
 def helper_command(step, argv, env, *, seconds=5):
@@ -136,6 +145,32 @@ def monitor(body, expected, width, height):
          and type(row.get("scale")) in (int, float) and row["scale"] == 1 and row.get("disabled") is False,
          "Compositor monitor does not match the selected synthetic mode")
     return f"Screen 0 at 0, 0 ({width}x{height}) ({expected})"
+
+
+def await_monitor(env, processes, connector, width, height):
+    step = "Compositor monitor query"
+    deadline = time.monotonic() + MONITOR_READY_SECONDS
+    pending = "no completed attempt"
+    while (remaining := deadline - time.monotonic()) > 0:
+        need(all(process.poll() is None for process in processes), "Owned helper exited during synthetic monitor")
+        try:
+            result = helper_command(step, ["/usr/bin/hyprctl", "-j", "monitors"], env,
+                                    seconds=min(MONITOR_QUERY_SECONDS, remaining))
+        except HelperTimeout as error:
+            pending = str(error)
+        else:
+            need(result.returncode in (0, 6), "Selected compositor IPC failed")
+            if result.returncode == 0 and result.stdout != b"[]\n":
+                label = monitor(result.stdout, connector, width, height)
+                need(all(process.poll() is None for process in processes),
+                     "Owned helper exited during synthetic monitor")
+                need(time.monotonic() <= deadline, f"{step} reply arrived after {MONITOR_READY_SECONDS}s")
+                return label
+            pending = "IPC not ready (exit 6)" if result.returncode == 6 else "empty monitor list"
+        remaining = deadline - time.monotonic()
+        if remaining > 0:
+            time.sleep(min(MONITOR_RETRY_SECONDS, remaining))
+    raise ValueError(f"{step} did not become ready within {MONITOR_READY_SECONDS}s (last attempt: {pending})")
 
 
 def sockets(runtime, process):
@@ -337,15 +372,7 @@ def run(args):
             ATSPI.owned(["/usr/bin/Hyprland", "--config", str(hypr)], env, retired, "compositor")
         ))
         env.update(ATSPI.wait(lambda: sockets(runtime, compositor), (compositor, policy), 60, "compositor sockets"))
-
-        def ready_monitor():
-            result = helper_command("Compositor monitor query", ["/usr/bin/hyprctl", "-j", "monitors"], env, seconds=4)
-            if result.returncode == 6 or result.stdout == b"[]\n":
-                return None
-            need(result.returncode == 0, "Selected compositor IPC failed")
-            return monitor(result.stdout, connector, args.width, args.height)
-
-        label = ATSPI.wait(ready_monitor, (compositor, policy), 15, "synthetic monitor")
+        label = await_monitor(env, (compositor, policy), connector, args.width, args.height)
         backend = start("backend", ["/usr/lib/xdg-desktop-portal-hyprland"])
         await_name("Hyprland backend", BACKEND, backend)
         portal = start("portal", ["/usr/lib/xdg-desktop-portal"])
