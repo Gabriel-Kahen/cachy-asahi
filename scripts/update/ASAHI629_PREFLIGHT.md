@@ -248,3 +248,36 @@ three exact expected package hashes and file URLs. The installed adapter
 itself still needs its first booted ARM16K run. Its configured CLI path,
 preflight refusal, explicit inverse, protected-path restoration and
 actual hook behavior remain **NOT RUN**.
+
+### First installed guest result
+
+The first booted 16 KiB Asahi629 updater checkpoint held after the packaged
+CLI returned exit 0. The stopped ext4 result was independently reopened.
+The enclosing 261 → 629 setup and its three-version reversal completed
+with matching 362 protected path rows before the updater checkpoint.
+The guest then installed the four updater runtime packages, passed the
+ordinary user's unconfigured-policy refusal with no elevation or database
+changes, and completed the configured update command. That ordering is
+bound by the verified guest source and the retained checkpoint's failure
+at the next operation.
+
+The checkpoint held with `Asahi initramfs drift or missing forward
+mkinitcpio`. The retained helper required a rebuild marker for the
+371-package base forward transaction. The scoped successor allows a
+maintenance transaction to leave the initramfs untouched. Without a
+rebuild marker it requires the original bytes and metadata exactly,
+and with a verified marker it uses the existing generated-image
+verification and restoration logic. The held attempt reached neither
+the installed updater inverse nor its post-recovery runtime checks.
+It did not export the scoped ALPM ledger.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Joined cold and warm preboot proofs | `4b67c2cb4eb1ce7012c062e893fb5222697178b26e2a5fa8d5653fd71b4e33d6` |
+| Retired owner terminal | `947fd34d1961e54ae4de869ab33298e81a474a6264940c9163b78398b3874124` |
+| Independent stopped readback | `4d2427524c44403ab29c8bee7d1f868deffe9717ed836afd1c75568e846738ac` |
+
+Both preboot controls denied QEMU execution with at least 1 GiB of actor
+headroom. The live guest powered off naturally and the owner retired the
+actor and private images. No memory-limit, swap or OOM events were
+observed. The successor requires its own fresh nonce and boot evidence.
