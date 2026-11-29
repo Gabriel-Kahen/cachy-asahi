@@ -31,10 +31,14 @@ only the Fish package and exercised staging, comparison and withdrawal.
   refusal cases after signed installation in a disposable container. Separate
   emulated AArch64 guests with 16 KiB pages passed a TEST-signed upgrade and a
   bad-signature refusal with zero commits. Independent readback and retirement
-  passed for both guests. The supported Asahi transaction, coordinated platform
-  update and boot recovery remain open.
+  passed for both guests. A signed database-only Asahi629 rehearsal added
+  the updater's four package records to a copy of the captured ALPM database and
+  verified the exact three-package update and inverse at 633 rows. Unsigned
+  payloads and mismatched signatures were refused. The installed Asahi629
+  updater, coordinated platform update and boot recovery remain open.
   [Build and installed Check evidence](validation/updater-native-45715088356.md)
   · [Emulated update and refusal](validation/updater-q3-emulated-arm16k-20261126.md)
+  · [Asahi629 ALPM rehearsal](../scripts/update/ASAHI629_PREFLIGHT.md#database-only-update-and-recovery-rehearsal)
 - The [R132 source custody record](../scripts/port/supported-composition/README.md#recover-signed-maintenance-recipes)
   identifies the exact final Perl 5.42.3-1 and Python 3.14.8-1 `PKGBUILD`
   files still needed to complete source custody for the proposed Asahi
@@ -74,16 +78,18 @@ only the Fish package and exercised staging, comparison and withdrawal.
   official provider, including software rendering probes before and during
   replacement. The 6.12.0-4 parity candidate completed its offline build
   and smoke test in emulated AArch64 with 16 KiB pages on November 28.
-  Independent stopped-disk readback verified the archive. Offline ABI
-  checks and TEST signing passed. Installed replacement, restoration and
-  the added runtime checks remain open for 6.12.0-4.
+  Independent stopped-disk readback verified the archive. The signed
+  replacement and restoration passed, including ordinary-user offscreen,
+  Weston/Pixman and Lavapipe runtime at all three checkpoints. The exact
+  inventory and all 362 protected entries restored. Portal, accessibility,
+  printing and XWayland remain separate runtime checks.
   [Full-build record](../scripts/integration/qt612_full_16k_preflight/README.md)
   · [Package evidence](../scripts/integration/qt612_full_16k_preflight/PACKAGING.md)
   · [Installed lifecycle](../scripts/integration/qt612_installed_16k_preflight/README.md#corrected-installed-trial-november-26-2026)
   · [R132 replacement checks](../scripts/integration/qt612_installed_16k_preflight/README.md#official-provider-replacement-on-r132)
   · [Successor build and recovery](../scripts/integration/qt612_vulkan_md4c_successor/README.md#november-27-build-and-offline-package-recovery)
   · [6.12.0-3 scoped replacement](../scripts/integration/qt612_r132_replacement/README.md#corrected-scoped-guest-trial-november-27)
-  · [6.12.0-4 verified parity build](../scripts/integration/qt612_r132_replacement/PARITY-TRIAL.md#verified-build-on-november-28)
+  · [6.12.0-4 verified parity lifecycle](../scripts/integration/qt612_r132_replacement/PARITY-TRIAL.md#verified-installed-lifecycle-on-november-28)
 - The virtual desktop successor requires a terminal event after guest
   cleanup, bounded UART EOF, and outer-reader verification before accepting
   frames. The retained-input run `45731218357` authenticated all 45 tooling objects,

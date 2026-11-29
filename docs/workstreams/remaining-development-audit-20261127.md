@@ -6,7 +6,7 @@ at `db7acf84f8e3205b5812c101480d9d3bcafcd544` against the [roadmap](../roadmap.m
 
 ## Next engineering work
 
-1. **Qualify Qtbase 6.12.0-4 on the exact Asahi629 rollback inventory.**
+1. **Finish Qtbase 6.12.0-4 runtime coverage on Asahi629.**
    The project Qtbase 6.12.0-3 archive was recovered and verified
    from the retired ARM16K build. The build guest recorded HOLD during its final
    census/export because boot-side `cmp` was missing. The source gained a
@@ -39,7 +39,10 @@ at `db7acf84f8e3205b5812c101480d9d3bcafcd544` against the [roadmap](../roadmap.m
    fresh, explicitly sealed parity build completed on November 28.
    Independent stopped-disk readback verified the 6.12.0-4 archive and
    ABI checks. The TEST-signed mixed-version installation and restoration
-   remain pending. The 6.12.0-3 result is the only Asahi629 Qt provider-swap PASS.
+   passed with ordinary-user offscreen, Weston/Pixman and Lavapipe probes
+   at all three checkpoints. The original 629-package inventory and all
+   362 protected entries restored. The portal and AT-SPI, CUPS and XWayland
+   EGL and GLX checks remain open for both providers on Asahi629.
    [Parity recipe](../../scripts/integration/qt612_vulkan_md4c_successor/PARITY.md)
    · [Trial contract](../../scripts/integration/qt612_r132_replacement/PARITY-TRIAL.md)
 2. **Fix two independently reproduced package preflight defects.** These are
@@ -190,6 +193,10 @@ at `db7acf84f8e3205b5812c101480d9d3bcafcd544` against the [roadmap](../roadmap.m
    updater-equipped inventory, lane-specific trust, signed repositories,
    protected Apple transition and boot/session recovery inputs are unselected.
    Its 47 input, updater-policy and platform-transition controls passed.
+   A later signed database-only rehearsal bootstrapped the 633-row updater
+   inventory and committed the exact three-package update and inverse on a
+   copy of the observed ALPM database. The installed updater and boot/session
+   recovery remain open.
    [Updater preflight](../../scripts/update/ASAHI629_PREFLIGHT.md)
 
 ## Qualification already recorded
