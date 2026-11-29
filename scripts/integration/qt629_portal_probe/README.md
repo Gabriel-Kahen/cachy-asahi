@@ -313,3 +313,16 @@ Independent stopped readback verified the empty result filesystem and
 the absence of the exact QEMU, container and scope. This run produced
 no helper-stage observation. Its stopped receipt SHA-256 is
 `63e641c2de39bf8be8e32c4fcf2fc33e301eb7f23263162a5d217c89badacbf0`.
+
+The lower-memory retry `9f2919da0a18b5749fb4dc029ef74260` used 3,072 MiB
+of guest RAM and `cache=none` on writable scratch, matching both preboot
+denials. The original guard stopped it during base boot. The last two
+recorded full-pressure samples were 3.65%, with 9,473,916,928 bytes of
+host memory still available at the last sample. The actor peaked at
+4,989,022,208 bytes, with zero actor swap, limit and OOM events. Its
+last logged file memory was 20,135,936 bytes.
+
+Independent stopped readback verified the empty result filesystem and
+confirmed QEMU, container and scope retirement. The run reached no Qt
+checkpoint. Its stopped receipt SHA-256 is
+`44d4f6e6a80e6c365911d67c3e2b9425550e1a23218c43f13f6da02fd93a585b`.

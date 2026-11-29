@@ -86,8 +86,8 @@ only the Fish package and exercised staging, comparison and withdrawal.
   Independent stopped-disk readback verified the archive. The signed
   replacement and restoration passed, including ordinary-user offscreen,
   Weston/Pixman and Lavapipe runtime at all three checkpoints. The exact
-  inventory and all 362 protected entries restored. Portal, accessibility,
-  printing and XWayland remain separate runtime checks.
+  inventory and all 362 protected entries restored. Separate runtime
+  probes cover portal, accessibility, printing and XWayland.
   Independent stopped readback from the emulated AArch64 16 KiB replay
   verified AT-SPI focus and actual CUPS printing under the vendor,
   replacement and restored providers. XWayland reached process discovery
@@ -95,7 +95,9 @@ only the Fish package and exercised staging, comparison and withdrawal.
   task-children file. The corrected witness passed EGL and GLX in a
   private native control. The exact 16 KiB rerun matched the Qt window
   to its Weston surface at all three checkpoints and held on the
-  compositor frame callback. CUPS and AT-SPI passed again. The separate
+  compositor frame callback. CUPS and AT-SPI passed again. The later
+  lower-memory ARM64 run verified EGL and GLX at all three checkpoints
+  with matching AT-SPI focus and CUPS spool evidence. The separate
   ScreenCast software DRM/GBM and seatd preflight passed. The first full
   ScreenCast run held during Hyprland shutdown and restored vendor Qt.
   [Full-build record](../scripts/integration/qt612_full_16k_preflight/README.md)
@@ -105,7 +107,7 @@ only the Fish package and exercised staging, comparison and withdrawal.
   · [Successor build and recovery](../scripts/integration/qt612_vulkan_md4c_successor/README.md#november-27-build-and-offline-package-recovery)
   · [6.12.0-3 scoped replacement](../scripts/integration/qt612_r132_replacement/README.md#corrected-scoped-guest-trial-november-27)
   · [6.12.0-4 verified parity lifecycle](../scripts/integration/qt612_r132_replacement/PARITY-TRIAL.md#verified-installed-lifecycle-on-november-28)
-  · [Scoped desktop diagnostics](../scripts/integration/qt629_desktop_trial/README.md)
+  · [Scoped desktop diagnostics](../scripts/integration/qt629_desktop_trial/README.md#november-29-lower-memory-arm64-run)
   · [Full ScreenCast evidence](../scripts/integration/qt629_portal_probe/README.md#november-29-full-screencast-rehearsal)
 - The virtual desktop successor requires a terminal event after guest
   cleanup, bounded UART EOF, and outer-reader verification before accepting
