@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import re
 from runpy import run_path
+from types import SimpleNamespace
 import shutil
 import subprocess
 import tempfile
@@ -208,8 +209,16 @@ def verify_qt_test(directory, review, *, profile=None):
     return dict(certificate=certificate, signature=detached, verified_at=observed)
 
 
+def cups_fixture(source):
+    return SimpleNamespace(**run_path(str(source / GUEST_ENTRY["CUPS_FIXTURE"])))
+
+
+def cups_pins(source):
+    return GUEST_ENTRY["cups_pins"](cups_fixture(source))
+
+
 def stage(*, retained_source, retained_init, qt_source, qt_source_pins, baseline_plan,
-          project_review, media_paths, wayland_socket, output, weston=None, profile=None):
+          project_review, media_paths, wayland_socket, output, weston=None, profile=None, cups=None):
     """Publish an isolated stage and return the exact new input-tree manifest delta."""
     base_pins = {name: C.file_pin(size, sha256) for name, (_, size, sha256) in BASE.items()}
     need(type(baseline_plan) is dict and baseline_plan.keys() == {"kind", "nonce", "code", "manifest", "media"}
@@ -221,7 +230,11 @@ def stage(*, retained_source, retained_init, qt_source, qt_source_pins, baseline
          and not {".", ".."}.intersection(wayland_socket.split("/")), "Invalid selected Wayland socket")
     need(type(qt_source_pins) is dict, "Exact reviewed Qt source allowlist required")
     desktop = GUEST_ENTRY["diagnostic_scope"](qt_source_pins)
+    print_trial = GUEST_ENTRY["cups_scope"](qt_source_pins)
     expected_sources = GUEST_ENTRY["SOURCES"] | (GUEST_ENTRY["DESKTOP_SOURCES"] if desktop else set())
+    if print_trial:
+        expected_sources |= GUEST_ENTRY["CUPS_SOURCES"]
+    need(print_trial == (cups is not None), "Select exact CUPS test inputs and reviewed source together")
     need(qt_source_pins.keys() == expected_sources, "Exact reviewed Qt source allowlist required")
     need(not desktop or profile is not None and weston is not None,
          "Desktop diagnostics require the complete selected parity and Weston sources")
@@ -241,6 +254,12 @@ def stage(*, retained_source, retained_init, qt_source, qt_source_pins, baseline
             pin = C.file_pin(row["bytes"], row["sha256"])
             need(C.check_pin(pin, limit) and pin["bytes"] > 0, "Invalid reviewed Weston input size or digest")
             media["inputs/" + key], qt_media[key] = C.read(Path(row["path"]), limit, pin)
+    if cups is not None:
+        limits = cups_pins(qt_source)
+        need(cups.keys() == limits.keys(), "Exact two-archive signed private CUPS fixture required")
+        for name, path in cups.items():
+            key = "qt-replacement/" + name
+            media["inputs/" + key], qt_media[key] = C.read(path, limits[name]["bytes"], limits[name])
     predecessor = C.json_body(media["inputs/qt-replacement/result.json"])
     need(baseline_plan["nonce"] != predecessor["nonce"], "Fresh Qt checkpoint nonce required")
     base["asahi-guest.py"], base["operands.py"] = guest_checkpoint(base["asahi-guest.py"], base["operands.py"], qt_media)

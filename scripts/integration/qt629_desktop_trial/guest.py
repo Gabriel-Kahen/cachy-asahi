@@ -17,6 +17,7 @@ import zlib
 
 X11 = "scripts/integration/qt629_xwayland_probe/"
 ATSPI = "scripts/integration/qt629_atspi_probe/"
+CUPS = "scripts/integration/qt629_cups_probe/"
 TARGET = Path("/trial-scratch")
 ENV = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "TZ": "UTC"}
 UID = 65534
@@ -29,11 +30,11 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def guest(*args, env=None):
+def guest(*args, env=None, ordinary=True):
     settings = ENV | (env or {})
-    return ["/usr/bin/chroot", str(TARGET), "/usr/bin/setpriv", "--reuid=65534", "--regid=65534",
-            "--clear-groups", "--no-new-privs", "--inh-caps=-all", "--ambient-caps=-all",
-            "--bounding-set=-all", "/usr/bin/env", "-i",
+    user = ["/usr/bin/setpriv", "--reuid=65534", "--regid=65534", "--clear-groups", "--no-new-privs",
+            "--inh-caps=-all", "--ambient-caps=-all", "--bounding-set=-all"] if ordinary else []
+    return ["/usr/bin/chroot", str(TARGET), *user, "/usr/bin/env", "-i",
             *(f"{name}={value}" for name, value in sorted(settings.items())), *args]
 
 
@@ -41,9 +42,9 @@ def chroot_path(path):
     return "/" + str(path.relative_to(TARGET))
 
 
-def call(argv, *, timeout=120, env=None, cap=32 << 10):
+def call(argv, *, timeout=120, env=None, cap=32 << 10, ordinary=True):
     with TemporaryFile() as output:
-        process = subprocess.Popen(guest(*argv, env=env), env=ENV, stdin=subprocess.DEVNULL,
+        process = subprocess.Popen(guest(*argv, env=env, ordinary=ordinary), env=ENV, stdin=subprocess.DEVNULL,
                                    stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
         try:
             status = process.wait(timeout=timeout)
@@ -104,9 +105,9 @@ def make_private(path):
     os.chown(path, UID, UID)
 
 
-def setup_probe(base, path, binary):
+def setup_probe(base, path, binary, *, work="work"):
     source = base / path / binary
-    destination = base / "work" / binary
+    destination = base / work / binary
     shutil.copyfile(source, destination)
     destination.chmod(0o444)
     return chroot_path(destination.parent)
@@ -186,12 +187,44 @@ def atspi(base, nonce, root):
     return report
 
 
-def execute(T, selected, source, fixture, media, nonce, checkpoint):
+def print_job(base, nonce, media, fixture, checkpoint):
+    fixture_root = base / "cups-fixture"
+    fixture.stage(media, media / "alarm-public-key.gpg", fixture_root)
+    make_private(base / "print-work")
+    destination = Path(setup_probe(base, CUPS, "print_probe.cpp", work="print-work"))
+    setup_probe(base, CUPS, "observe.c", work="print-work")
+    compile_probe(destination, "print_probe.cpp", ("Qt6Widgets", "Qt6PrintSupport"), "-std=c++17", "-fPIC",
+                  "-Wall", "-Wextra", "-Werror", compiler="/usr/bin/c++")
+    call(["/usr/bin/cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+          str(destination / "observe.c"), "-o", str(destination / "observe"), "-lcups"])
+    for leaf in ("print_probe", "observe"):
+        path = base / "print-work" / leaf
+        os.chown(path, 0, 0, follow_symlinks=False)
+        path.chmod(0o755)
+    spool = base / "verified-print.pdf"
+    output = call(["/usr/bin/python3", "-I", "-B", chroot_path(base / CUPS / "run.py"),
+                   "--guest-nonce", nonce, "--checkpoint", checkpoint, "--client", str(destination / "print_probe"),
+                   "--observer", str(destination / "observe"), "--fixture-dir", chroot_path(fixture_root),
+                   "--spool-output", chroot_path(spool)], timeout=45, ordinary=False)
+    report = json.loads(output)
+    require(report["status"] == "PASS_PRIVATE_CUPS_JOB" and report["nonce"] == nonce
+            and report["checkpoint"] == checkpoint, "Incomplete native CUPS result")
+    with spool.open("rb") as stream:
+        data = stream.read(128 << 10)
+    require(0 < len(data) < 128 << 10, "CUPS spool exceeds the serial evidence budget")
+    return dict(report=report, zlib_base64_pdf=base64.b64encode(zlib.compress(data, 9)).decode())
+
+
+def execute(T, selected, source, fixture, media, nonce, checkpoint, *, cups=None):
     """Write one serial record. The existing provider transaction owns restoration."""
     mask = os.umask(0o022)
     base = TARGET / "tmp" / ("qt629-desktop-" + secrets.token_hex(8))
     base.mkdir(mode=0o755)
     checks = {}
+    probes = {"xwayland": lambda: xwayland(base, nonce, base / "weston"),
+              "atspi": lambda: atspi(base, nonce, base / "weston")}
+    if cups is not None:
+        probes["cups"] = lambda: print_job(base, nonce, media, cups, checkpoint)
     try:
         source_snapshot(source, base, {path: selected["code"][path] for path in selected["code"]
                                       if path.startswith("scripts/")}, T)
@@ -199,10 +232,10 @@ def execute(T, selected, source, fixture, media, nonce, checkpoint):
                       public_key=media / "alarm-public-key.gpg", destination=base / "weston")
         copy_sdk(media / fixture.ARCHIVE, base / "sdk")
         make_private(base / "work")
-        for name, run in (("xwayland", xwayland), ("atspi", atspi)):
+        for name, run in probes.items():
             try:
-                checks[name] = dict(status="PASS", evidence=run(base, nonce, base / "weston"))
-            except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
+                checks[name] = dict(status="PASS", evidence=run())
+            except (KeyError, ValueError, OSError, tarfile.TarError, subprocess.SubprocessError) as error:
                 checks[name] = dict(status="HOLD", error=str(error)[:768])
     except (KeyError, ValueError, OSError, tarfile.TarError, subprocess.SubprocessError) as error:
         checks["setup"] = dict(status="HOLD", error=str(error)[:768])
@@ -211,7 +244,7 @@ def execute(T, selected, source, fixture, media, nonce, checkpoint):
             shutil.rmtree(base)
         finally:
             os.umask(mask)
-    status = "PASS" if set(checks) == {"xwayland", "atspi"} and all(row["status"] == "PASS" for row in checks.values()) else "HOLD"
+    status = "PASS" if checks.keys() == probes.keys() and all(row["status"] == "PASS" for row in checks.values()) else "HOLD"
     payload = json.dumps(dict(nonce=nonce, checkpoint=checkpoint, status=status, checks=checks), sort_keys=True)
     require(len(payload) < 192 << 10, "Qt diagnostic evidence exceeds the serial budget")
     print(UART_PREFIX + " " + payload, flush=True)

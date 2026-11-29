@@ -13,8 +13,18 @@ Each provider checkpoint starts private Weston processes. The XWayland
 check requires both native context routes and both independent compositor
 witnesses. The AT-SPI check requires the named dialog, the same button
 objects, a focus transition and retirement. The package transaction still
-owns provider restoration if a desktop check holds. CUPS and ScreenCast
-have separate fixtures.
+owns provider restoration if a desktop check holds. ScreenCast uses a
+separate DRM-backed Hyprland fixture.
+
+Select `--desktop-cups-media "$cups_media"` to add the private print
+probe at all three checkpoints. The media directory supplies the pinned
+CUPS and libpaper archives and detached signatures from the [minimal
+fixture](../qt629_cups_probe/README.md#minimal-signed-runtime-fixture).
+Generate the reviewed source map with `cups_diagnostics=True` as well.
+The two archives are verified and staged in guest scratch. The probe uses
+the installed libcups and leaves the 629-package composition unchanged.
+The stopped UART reader verifies each retained PDF against its exact job
+and checkpoint report.
 
 After the owner closes the guest and verifies the stopped Qt provider
 round trip, pass the retained, independently selected UART and staged plan

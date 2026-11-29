@@ -64,8 +64,17 @@ DESKTOP_SOURCES = frozenset({
 })
 
 
-def source_names(*, desktop_diagnostics=False):
-    return SOURCES | DESKTOP_SOURCES if desktop_diagnostics else SOURCES
+CUPS_FIXTURE = "scripts/integration/qt629_cups_probe/fixture.py"
+CUPS_SOURCES = frozenset({
+    CUPS_FIXTURE,
+    *("scripts/integration/qt629_cups_probe/" + name for name in ("run.py", "print_probe.cpp", "observe.c")),
+})
+
+
+def source_names(*, desktop_diagnostics=False, cups_diagnostics=False):
+    if cups_diagnostics and not desktop_diagnostics:
+        raise ValueError("CUPS requires the selected desktop diagnostic scope")
+    return SOURCES | (DESKTOP_SOURCES if desktop_diagnostics else set()) | (CUPS_SOURCES if cups_diagnostics else set())
 
 
 def diagnostic_scope(pins):
@@ -73,6 +82,18 @@ def diagnostic_scope(pins):
     if selected and selected != DESKTOP_SOURCES:
         raise ValueError("Incomplete Qt desktop diagnostic source selection")
     return bool(selected)
+
+
+def cups_scope(pins):
+    selected = CUPS_SOURCES & pins.keys()
+    if selected and (selected != CUPS_SOURCES or not diagnostic_scope(pins)):
+        raise ValueError("Incomplete Qt CUPS diagnostic source selection")
+    return bool(selected)
+
+
+def cups_pins(fixture):
+    return {leaf: pin for package, (archive, signature) in fixture.SCOPE.items()
+            for leaf, pin in ((package, archive), (package + ".sig", signature))}
 
 
 def boot_nonce(T, cmdline, expected):
@@ -113,7 +134,7 @@ def environment(T, O, G, selected):
 
 def modules(T, G, selected, observed):
     pins = selected["code"]
-    sources = source_names(desktop_diagnostics=diagnostic_scope(pins))
+    sources = source_names(desktop_diagnostics=diagnostic_scope(pins), cups_diagnostics=cups_scope(pins))
     T.need(sources <= pins.keys(), "Complete boot-pinned Qt checkpoint source selection required")
     for leaf in sorted(sources):
         T.read(CODE / leaf, pins[leaf], cap=128 << 10, collect=False, observed=observed)
@@ -121,7 +142,7 @@ def modules(T, G, selected, observed):
                  for leaf in ("transaction.py", "runtime_probes.py", "weston_fixture.py", "weston_run.py"))
 
 
-def media(T, O, tx, fixture, weston, selected, observed):
+def media(T, O, tx, fixture, weston, selected, observed, *, cups=None):
     addon = selected["qt_replacement"]
     p = tx.P
     profile = p["plan_profile"](addon)
@@ -138,6 +159,8 @@ def media(T, O, tx, fixture, weston, selected, observed):
     }
     if wayland is not None:
         files.update({fixture.ARCHIVE: fixture.PINS["archive"], fixture.ARCHIVE + ".sig": fixture.PINS["signature"]})
+    if cups is not None:
+        files.update(cups_pins(cups))
     folder = O.IN / "qt-replacement"
     T.need(T.ordinary(folder).is_dir() and folder.stat().st_dev == O.IN.stat().st_dev
            and {path.name for path in folder.iterdir()} == files.keys(), "Exact Qt read-only media members required")
@@ -274,7 +297,10 @@ def run_checkpoint(T, O, G, selected):
     nonce = environment(T, O, G, selected)
     observed = {}
     tx, runtime, fixture, weston = modules(T, G, selected, observed)
-    folder, review, socket = media(T, O, tx, fixture, weston, selected, observed)
+    cups = (G.pinned_module(CODE / CUPS_FIXTURE, selected["code"][CUPS_FIXTURE])
+            if cups_scope(selected["code"]) else None)
+    inputs = {"cups": cups} if cups is not None else {}
+    folder, review, socket = media(T, O, tx, fixture, weston, selected, observed, **inputs)
     profile = tx.P["plan_profile"](selected["qt_replacement"])
     diagnostics = None
     if diagnostic_scope(selected["code"]):
@@ -284,7 +310,7 @@ def run_checkpoint(T, O, G, selected):
 
     def desktop(phase):
         if diagnostics is not None:
-            diagnostics.execute(T, selected, CODE, expanded, folder, nonce, phase)
+            diagnostics.execute(T, selected, CODE, expanded, folder, nonce, phase, cups=cups)
 
     retained = T.decode(T.read(folder / "result.json", tx.P["PINS"]["rollback_result"], cap=64 << 10,
                                observed=observed))

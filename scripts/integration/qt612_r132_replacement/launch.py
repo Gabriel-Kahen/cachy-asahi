@@ -88,8 +88,9 @@ def prepared(authority, path, stage, source, *, current=True):
          and pins["path"] == str(Path(ref["path"]).parent / "stage")
          and pins["plan"] == pins["files"]["code/plan.json"], "Staged guest plan pin differs")
     desktop = H["GUEST_ENTRY"]["diagnostic_scope"](packet["qt_source"])
+    print_trial = H["GUEST_ENTRY"]["cups_scope"](packet["qt_source"])
     need(packet["source"].keys() == {"controller.py", "host_stage.py", "export.py", "readback.py"}
-         and packet["qt_source"].keys() == H["GUEST_ENTRY"]["source_names"](desktop_diagnostics=desktop)
+         and packet["qt_source"].keys() == H["GUEST_ENTRY"]["source_names"](desktop_diagnostics=desktop, cups_diagnostics=print_trial)
          and (not desktop or parity_profile(packet) is not None), "Exact reviewed Qt source closure required")
     for name, expected in packet["source"].items():
         C.read(source / LANE / name, CAP, expected, collect=False)
@@ -101,7 +102,10 @@ def prepared(authority, path, stage, source, *, current=True):
     need(M["P"]["plan_profile"](plan["qt_replacement"]) == profile,
          "Staged Qt profile differs from the reviewed preparation")
     base = {name: C.file_pin(size, digest) for name, (_, size, digest) in H["BASE"].items()}
-    media_names = M["fixed_media"](profile).keys() | M["test_media"](profile) | M["WESTON_MEDIA"]
+    cups = H["cups_pins"](source) if print_trial else {}
+    need(all(plan["qt_media"].get("qt-replacement/" + name) == pin for name, pin in cups.items()),
+         "CUPS diagnostic media differs from the reviewed selection")
+    media_names = M["fixed_media"](profile).keys() | M["test_media"](profile) | M["WESTON_MEDIA"] | cups.keys()
     overlay = {"code/" + name: pin for name, pin in plan["code"].items()} | {
         "inputs/" + name: pin for name, pin in plan["qt_media"].items()} | {"code/plan.json": pins["plan"]}
     need(plan["kind"] == H["KIND"] and plan["nonce"] == authority["nonce"]

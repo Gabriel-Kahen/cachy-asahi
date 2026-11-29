@@ -75,7 +75,7 @@ def members(archive, name):
     return contents
 
 
-def stage(directory, public_key, output):
+def verify_archives(directory, public_key):
     key_data = A["read"](public_key, A["KEY"])
     selected, signed = {}, {}
     with TemporaryDirectory(prefix="qt629-cups-keyring-") as temporary:
@@ -89,6 +89,11 @@ def stage(directory, public_key, output):
             A["verify_signature"](refs, home, keyring)
             selected.update(members(A["read"](archive, archive_pin), name))
             signed[name] = dict(archive=archive_pin, signature=sig_pin, signer=A["FINGERPRINT"])
+    return selected, signed
+
+
+def stage(directory, public_key, output):
+    selected, signed = verify_archives(directory, public_key)
     need(output.is_absolute() and output.parent.resolve(strict=True) == output.parent
          and output.parent.stat().st_uid == os.geteuid() and not output.parent.stat().st_mode & 0o022,
          "Expected a protected owned CUPS fixture parent")

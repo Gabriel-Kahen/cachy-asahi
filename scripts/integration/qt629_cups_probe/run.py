@@ -146,7 +146,7 @@ def retire(process):
     return dict(exit=result, group_absent_twice=True)
 
 
-def spool(job_id):
+def spool(job_id, destination=None):
     leaf = FIXTURE / "spool" / f"d{job_id:05d}-001"
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
     with os.fdopen(os.open(leaf, flags), "rb") as stream:
@@ -160,6 +160,13 @@ def spool(job_id):
             "Private spool payload changed or is not a complete PDF")
     require(sorted(path.name for path in leaf.parent.glob("d*")) == [leaf.name],
             "Private spool contains an unexpected document")
+    if destination is not None:
+        require(destination.is_absolute() and destination.parent.resolve(strict=True) == destination.parent
+                and destination.parent.stat().st_uid == 0 and not destination.parent.stat().st_mode & 0o022,
+                "Expected a fresh PDF evidence path under a protected root-owned directory")
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
+        with os.fdopen(os.open(destination, flags, 0o600), "wb") as output:
+            output.write(body)
     return dict(bytes=len(body), sha256=hashlib.sha256(body).hexdigest(), format="PDF")
 
 
@@ -173,7 +180,7 @@ def fixture_runtime(root):
     return root / "usr/bin", ENV | {"LD_LIBRARY_PATH": str(root / "usr/lib")}, extra
 
 
-def run(nonce, checkpoint, client, observer, *, fixture=None):
+def run(nonce, checkpoint, client, observer, *, fixture=None, spool_output=None):
     bins = {name: binary(path) for name, path in (("client", client), ("observer", observer))}
     title = f"qt629-{nonce}-{checkpoint}"
     bin_dir, service_env, config_extra = fixture_runtime(fixture) if fixture is not None else (Path("/usr/bin"), ENV, "")
@@ -209,7 +216,7 @@ def run(nonce, checkpoint, client, observer, *, fixture=None):
                 match = re.fullmatch(rb"([1-9][0-9]{0,4}) ([34])\n", observed.stdout)
                 require(match and peer(process) == endpoint, "CUPS job or scheduler identity differs")
                 job_id, state = map(int, match.groups())
-                payload = spool(job_id)
+                payload = spool(job_id, spool_output)
             finally:
                 retirement = retire(process)
     finally:
@@ -231,10 +238,11 @@ def main():
     parser.add_argument("--client", type=Path, required=True)
     parser.add_argument("--observer", type=Path, required=True)
     parser.add_argument("--fixture-dir", type=Path, help="Use the private vendor fixture staged by fixture.py")
+    parser.add_argument("--spool-output", type=Path, help="Copy the verified PDF to a fresh private evidence path")
     args = parser.parse_args()
     try:
         check_guest(args.guest_nonce)
-        print(json.dumps(run(args.guest_nonce, args.checkpoint, args.client, args.observer, fixture=args.fixture_dir), sort_keys=True))
+        print(json.dumps(run(args.guest_nonce, args.checkpoint, args.client, args.observer, fixture=args.fixture_dir, spool_output=args.spool_output), sort_keys=True))
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         parser.exit(1, f"Qt CUPS diagnostic refused: {error}\n")
 

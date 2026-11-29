@@ -79,11 +79,32 @@ def atspi(row, nonce):
     return {"before": before, "after": after}
 
 
+def cups(evidence, nonce, checkpoint):
+    row = evidence["report"]
+    title = f"qt629-{nonce}-{checkpoint}"
+    need(row["kind"] == "QT629_PRIVATE_CUPS_JOB_V1" and row["status"] == "PASS_PRIVATE_CUPS_JOB"
+         and row["nonce"] == nonce and row["checkpoint"] == checkpoint and row["title"] == title
+         and row["queue"] == "qt629-private" and row["submitter"] == "nobody"
+         and type(row["job_id"]) is int and 0 < row["job_id"] <= 99999
+         and row["job_state"] in (3, 4)
+         and row["retirement"] == dict(exit=0, group_absent_twice=True),
+         "Incomplete owned CUPS job evidence")
+    pdf = trace(evidence["zlib_base64_pdf"])
+    expected = dict(bytes=len(pdf), sha256=hashlib.sha256(pdf).hexdigest(), format="PDF")
+    need(64 < len(pdf) < 128 << 10 and pdf.startswith(b"%PDF-") and pdf.rstrip().endswith(b"%%EOF")
+         and row["spool"] == expected, "Private CUPS PDF evidence differs")
+    return dict(queue=row["queue"], job_id=row["job_id"], title=title, spool=expected)
+
+
 def readback(serial, plan):
     nonce = plan["nonce"]
     need(re.fullmatch(r"[0-9a-f]{32}", nonce) and G["diagnostic_scope"](plan["code"])
          and plan["qt_replacement"]["parity_profile"]["project_version"] == "6.12.0-4",
          "Expected the selected Qt 6.12.0-4 desktop guest plan")
+    selected = {"xwayland", "atspi"}
+    print_trial = G["cups_scope"](plan["code"])
+    if print_trial:
+        selected.add("cups")
     found = {}
     for line in serial.splitlines():
         if not line.startswith(PREFIX):
@@ -95,21 +116,24 @@ def readback(serial, plan):
         need(row["nonce"] == nonce and len(found) < len(PHASES) and phase == PHASES[len(found)]
              and row["status"] in ("PASS", "HOLD"), "Unexpected desktop checkpoint nonce, order or result")
         checks = row["checks"]
-        need(checks and set(checks) <= {"xwayland", "atspi", "setup"}, "Unknown desktop diagnostic checks")
+        need(checks and checks.keys() <= selected | {"setup"}, "Unknown desktop diagnostic checks")
+        readers = {"xwayland": lambda evidence: xwayland(evidence, nonce),
+                   "atspi": lambda evidence: atspi(evidence, nonce),
+                   "cups": lambda evidence: cups(evidence, nonce, phase)}
         results = {}
         for name, item in checks.items():
             if item["status"] == "HOLD":
                 results[name] = dict(status="HOLD", error=item["error"])
             else:
-                need(item["status"] == "PASS" and name in ("xwayland", "atspi"), "Unknown desktop check result")
-                proof = xwayland(item["evidence"], nonce) if name == "xwayland" else atspi(item["evidence"], nonce)
-                results[name] = dict(status="PASS", proof=proof)
-        passed = set(results) == {"atspi", "xwayland"} and all(item["status"] == "PASS" for item in results.values())
+                need(item["status"] == "PASS" and name in selected, "Unknown desktop check result")
+                results[name] = dict(status="PASS", proof=readers[name](item["evidence"]))
+        passed = results.keys() == selected and all(item["status"] == "PASS" for item in results.values())
         need(passed == (row["status"] == "PASS"), "Desktop checkpoint status disagrees with its checks")
         found[phase] = dict(status=row["status"], checks=results)
     complete = tuple(found) == PHASES and all(item["status"] == "PASS" for item in found.values())
+    success = "PASS_XWAYLAND_ATSPI_AND_CUPS" if print_trial else "PASS_XWAYLAND_AND_ATSPI"
     return dict(kind="QT629_DESKTOP_STOPPED_SERIAL_REVIEW_V1", nonce=nonce,
-                status="PASS_XWAYLAND_AND_ATSPI" if complete else "HOLD_DESKTOP_DIAGNOSTICS",
+                status=success if complete else "HOLD_DESKTOP_DIAGNOSTICS",
                 checkpoints=found, missing=list(phase for phase in PHASES if phase not in found))
 
 

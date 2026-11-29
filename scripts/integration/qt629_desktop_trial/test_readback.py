@@ -2,6 +2,7 @@
 """Refuse unbound or incomplete checkpoint traces."""
 
 import base64
+import hashlib
 import json
 from pathlib import Path
 from runpy import run_path
@@ -66,6 +67,22 @@ def serial(*rows):
     return b"".join(R["PREFIX"] + json.dumps(item).encode() + b"\r\n" for item in rows)
 
 
+def print_row(phase):
+    title = f"qt629-{NONCE}-{phase}"
+    data = ("%PDF-1.7\n" + title + "\n" + "x" * 43 + "\n%%EOF\n").encode()
+    proof = {"kind": "QT629_PRIVATE_CUPS_JOB_V1", "status": "PASS_PRIVATE_CUPS_JOB", "checkpoint": phase,
+             "nonce": NONCE, "title": title, "queue": "qt629-private", "submitter": "nobody",
+             "job_id": 1, "job_state": 3, "retirement": {"exit": 0, "group_absent_twice": True},
+             "spool": {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "format": "PDF"}}
+    result = row(phase)
+    result["checks"]["cups"] = {"status": "PASS", "evidence": {
+        "report": proof, "zlib_base64_pdf": base64.b64encode(zlib.compress(data)).decode()}}
+    return result
+
+
+PRINT_PLAN = PLAN | {"code": PLAN["code"] | dict.fromkeys(R["G"]["CUPS_SOURCES"])}
+
+
 class ReadbackTests(unittest.TestCase):
     def test_replays_all_provider_checkpoints(self):
         report = R["readback"](serial(*(row(phase) for phase in R["PHASES"])), PLAN)
@@ -93,6 +110,21 @@ class ReadbackTests(unittest.TestCase):
         item["checks"]["atspi"]["evidence"]["after"]["target"]["path"] += "2"
         with self.assertRaisesRegex(ValueError, "changed between observations"):
             R["readback"](serial(item), PLAN)
+
+
+    def test_replays_cups_pdf_under_selected_checkpoints_only(self):
+        output = R["readback"](serial(*(print_row(phase) for phase in R["PHASES"])), PRINT_PLAN)
+        self.assertEqual(output["status"], "PASS_XWAYLAND_ATSPI_AND_CUPS")
+        with self.assertRaisesRegex(ValueError, "Unknown desktop diagnostic checks"):
+            R["readback"](serial(print_row("vendor")), PLAN)
+        with self.assertRaisesRegex(ValueError, "status disagrees"):
+            R["readback"](serial(row("vendor")), PRINT_PLAN)
+
+    def test_rejects_spool_pdf_pin_mismatch(self):
+        result = print_row("vendor")
+        result["checks"]["cups"]["evidence"]["report"]["spool"]["sha256"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "Private CUPS PDF evidence differs"):
+            R["readback"](serial(result), PRINT_PLAN)
 
 
 if __name__ == "__main__":
