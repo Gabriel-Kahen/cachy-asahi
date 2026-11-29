@@ -169,6 +169,14 @@ using a contract reconstructed from the exported source, image, nonce and
 original-input metadata. A separate replay using the captured integration
 Controller reproduced a `NameError` in class authentication. It evaluated
 the unrelated module assignment `ROOT = native.ROOT` while resolving class
-defaults. The fix needs a new hosted run to verify the full callback.
+defaults. The corrected source authenticated the captured Controller without
+loading that assignment and passed 19 authority controls and 167 handoff
+controls. The next hosted run cleared the receiver and reached the
+cryptographic handoff. A trailing slash in the public subtree argument
+failed the broker's canonical path check before it read the request inputs.
+The corrected caller passes `public`. An independent replay verified the
+refusal and the valid 15-object request, and 23 focused controls passed.
 Accelerated graphics and M2 evidence remain open.
 [Hosted retry](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46214303547)
+· [Receiver correction](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46216519152)
+· [Canonical path trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46217915236)
