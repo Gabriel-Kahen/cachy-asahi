@@ -118,7 +118,7 @@ def make_bundle(root, signer, sign, *, base_packages=None, payload=None, name='f
             pkginfo.setdefault(key, []).append(value)
     assert pkginfo['pkgname'] == [name] and pkginfo['pkgver'] == [version] and pkginfo['arch'] == ['any']
     fields = {'NAME': [name], 'VERSION': [version], 'ARCH': ['any'], 'FILENAME': [archive.name],
-              'SHA256SUM': [digest(archive)],
+              'CSIZE': [str(archive.stat().st_size)], 'SHA256SUM': [digest(archive)],
               'PGPSIG': [base64.b64encode(Path(str(archive) + '.sig').read_bytes()).decode()]}
     for field, key in (('DEPENDS', 'depend'), ('PROVIDES', 'provides'), ('CONFLICTS', 'conflict'), ('REPLACES', 'replaces')):
         if pkginfo.get(key):
