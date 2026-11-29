@@ -222,6 +222,21 @@ restage unaccepted. Its SHA-256 is
 `92fc701b7574f9c66e8861f7f8ed37f25e698dcf7d30ceae6051668579ebda00`.
 The run exported no phase receipt or case attribution.
 
+An independent replay of the four published baseline archives matched
+both native build outputs and verified all four provenance records. On
+Noble's `repo-add` 6.0.2, it used a disposable TEST signer and verified
+both database signatures, all four normalized aliases and the embedded
+package signatures. The 12 direct overlay relations resolved against the
+341 locked base versions. Full installed base ownership and conflict
+metadata was unavailable in those published bundles.
+
+The diagnostic successor reports one allowlisted adapter phase or client
+case from the naturally retired worker. An initial hosted trial
+`46229613234` stopped at bootstrap because the authority still pinned
+the previous phase source map. The source-only regression reproduced the
+refusal before correction. All 19 authority checks passed with the
+matching pin, and independent review verified the unchanged phase gate.
+
 [Hosted retry](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46214303547)
 · [Receiver correction](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46216519152)
 · [Canonical path trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46217915236)
@@ -231,3 +246,4 @@ The run exported no phase receipt or case attribution.
 · [Runner tool provisioning and restage trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46224653472)
 · [Hosted restage refusal](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46226309831)
 · [Hosted adapter-outcome refusal](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46227964064)
+· [Hosted source-map refusal](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46229613234)
