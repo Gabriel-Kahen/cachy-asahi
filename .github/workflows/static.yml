@@ -460,6 +460,7 @@ jobs:
           python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_desktop_trial/test_readback.py
           python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_portal_probe/test_session.py
           python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_portal_probe/test_handoff.py
+          python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_portal_probe/test_preflight.py
       - name: Check offline Asahi629 JBIG and TIFF integration
         if: ${{ !cancelled() && (matrix.shard == 'all' || matrix.shard == 'foundation') && steps.static_checkout.outcome == 'success' && steps.static_prerequisites.outcome == 'success' }}
         run: |
