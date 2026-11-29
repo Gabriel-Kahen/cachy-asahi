@@ -284,6 +284,16 @@ def verify_alpm_actions(T, O, log):
     return stages
 
 
+def preserve_scoped_initramfs(T, G, path, original, evidence, artifacts, phase, stdout):
+    if G.base.regeneration(T, stdout) is not None:
+        G.base.preserve_initramfs(T, path, *original, evidence, artifacts, phase, stdout)
+        return
+    _, expected, _ = original
+    _, observed, _ = G.base.initramfs(T, path, expected["pin"])
+    T.need(observed == expected, "Scoped update changed initramfs metadata without a verified hook")
+    artifacts[phase] = dict(restored=observed, generated=None, hook=None)
+
+
 def lifecycle(T, O, G, stage, policy, work, start_platform):
     config = {name: work / (name + ".conf") for name in ("bootstrap", "candidate", "recovery")}
     (work / "cache").mkdir()
@@ -314,7 +324,7 @@ def lifecycle(T, O, G, stage, policy, work, start_platform):
     generated.mkdir(mode=0o700)
     result, updated = run_user(T, O.TARGET, stage, pending, configured=True, expected=0)
     T.need(not T.HOOK_FAILURE.search(result.stdout + result.stderr), "Updater hook or transaction failed")
-    G.base.preserve_initramfs(T, O.TARGET / G.INITRAMFS, *original, generated, artifacts, "forward", result.stdout)
+    preserve_scoped_initramfs(T, G, O.TARGET / G.INITRAMFS, original, generated, artifacts, "forward", result.stdout)
     actual = pacman("bootstrap", "-Q").stdout
     T.need(pin_inventory(T, actual, 633) == stage["inventories"]["candidate"], "Exact candidate inventory differs")
     snapshot = T.local_database_snapshot(local, count=633)
@@ -328,7 +338,7 @@ def lifecycle(T, O, G, stage, policy, work, start_platform):
                  pacman("recovery", "-Sp", *print_args, *sorted(O.REVERSED), seconds=120).stdout)
     rollback = pacman("recovery", "-S", *sorted(O.REVERSED), seconds=420)
     T.need(not T.HOOK_FAILURE.search(rollback.stdout + rollback.stderr), "Recovery hook or transaction failed")
-    G.base.preserve_initramfs(T, O.TARGET / G.INITRAMFS, *original, generated, artifacts, "rollback", rollback.stdout)
+    preserve_scoped_initramfs(T, G, O.TARGET / G.INITRAMFS, original, generated, artifacts, "rollback", rollback.stdout)
     restored = pacman("bootstrap", "-Q").stdout
     T.need(T.sorted_rows(restored) == before and pacman("bootstrap", "-Qqe").stdout == initial_reasons,
            "Rollback inventory or package installation reasons differ")

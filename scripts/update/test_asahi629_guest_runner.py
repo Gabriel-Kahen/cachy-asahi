@@ -7,6 +7,7 @@ from runpy import run_path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock
 
 
 N = SimpleNamespace(**run_path(str(Path(__file__).with_name("asahi629_guest_runner.py"))))
@@ -64,6 +65,25 @@ class GuestExtensionTests(unittest.TestCase):
                 E.verify_alpm_actions(T, L.O, journal(changed))
         with self.assertRaisesRegex(ValueError, "outside a committed transaction"):
             E.verify_alpm_actions(T, L.O, b"[ALPM] upgraded python (3.14.7-1 -> 3.14.8-1)\n")
+
+    def test_scoped_forward_may_preserve_exact_initramfs_without_a_hook(self):
+        path = Path("/trial-scratch/boot/initramfs-linux-asahi.img")
+        target = Path("/trial-work/updater-hooks")
+        expected = {"pin": T.pin(b"original"), "mode": 0o600, "mtime_ns": 123}
+        original = (b"original", expected, 42)
+        base = SimpleNamespace(regeneration=Mock(return_value=None), initramfs=Mock(return_value=original),
+                               preserve_initramfs=Mock())
+        guest, artifacts = SimpleNamespace(base=base), {}
+        E.preserve_scoped_initramfs(T, guest, path, original, target, artifacts, "forward", b"")
+        base.initramfs.assert_called_once_with(T, path, expected["pin"])
+        self.assertEqual(artifacts, {"forward": {"restored": expected, "generated": None, "hook": None}})
+        base.preserve_initramfs.assert_not_called()
+        base.initramfs.return_value = (b"original", expected | {"mode": 0o644}, 42)
+        with self.assertRaisesRegex(ValueError, "metadata without a verified hook"):
+            E.preserve_scoped_initramfs(T, guest, path, original, target, artifacts, "rollback", b"")
+        base.regeneration.return_value = {"hook": True}
+        E.preserve_scoped_initramfs(T, guest, path, original, target, artifacts, "forward", b"hook")
+        base.preserve_initramfs.assert_called_once_with(T, path, *original, target, artifacts, "forward", b"hook")
 
     def test_sudo_rule_and_user_wrappers_keep_one_exact_elevation(self):
         rule = E.sudo_rule().decode()
