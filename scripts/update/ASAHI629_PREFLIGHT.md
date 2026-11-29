@@ -310,6 +310,15 @@ scoped ALPM ledger was exported by either pressure-stopped successor.
 | Quiet retry independent stopped custody | `02bd5f6537042aaeda014f1e4460ab0a8e52ec717d513767a98619ec09558ed1` |
 | Exact retained initramfs fixture | `2130c214f29c280fc5bbd6f7e7e667c337e9ded0c22f2b33f2414c366b372866` |
 
+A further fresh successor passed the cold replay with 2,928,947,200
+bytes of actor headroom. The warm replay denied QEMU and retired its
+disposable media before the existing watchdog stopped the replay at 3.21%,
+3.21%, and 3.72% host full memory PSI. Actor swap, memory-limit and OOM
+counters remained zero. Independent scans observed both owner scopes
+absent twice. The plan remained unissued and neither the 16 KiB guest nor
+its installed inverse ran. Independent stopped receipt SHA-256
+`1388483d61cb88bc332ae9be4f44b1e054596a7c326a4137f8338fb0b224eaec`.
+
 The offline initramfs control used the exact retained stock image, the
 retained generated image, and the genuine successful mkinitcpio output.
 The corrected helper accepted an unchanged stock image without a rebuild,
