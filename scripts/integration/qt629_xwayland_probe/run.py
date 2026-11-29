@@ -204,7 +204,10 @@ def read_client_frame(pipe):
         output.extend(body)
         need(body and len(output) <= 4096, "Expected one bounded Qt client frame")
     need(output.count(b"\n") == 1 and output.endswith(b"\n"), "Expected one complete Qt client frame")
-    return json.loads(output, object_pairs_hook=ACCESS["unique"])
+    report = json.loads(output, object_pairs_hook=ACCESS["unique"])
+    need(type(report) is dict and report.get("kind") == SCOPE["CLIENT_V2"],
+         "Live Qt client must report a mapped title")
+    return report
 
 
 def await_witness(trace, start, report, nonce, mode, display, process, client, output):

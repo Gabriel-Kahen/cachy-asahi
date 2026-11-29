@@ -64,9 +64,11 @@ env -i PATH=/usr/bin:/bin HOME="$probe_home" XDG_RUNTIME_DIR="$probe_runtime" \
 The client joins Qt's X11 connection to the selected display and matches
 the Qt native context to the current EGL or GLX context while painting.
 It requires a Mesa software renderer, reads back RGB `37,93,151` from
-the window framebuffer, and waits for `frameSwapped`. The JSON receipt
-records the actual backend, the renderer, and the X11 window ID. Forced
-EGL requires a current EGL context. Auto requires a current GLX context
+the window framebuffer, and waits for `frameSwapped`. It publishes and
+reads back the nonce title on the viewable X11 window before emitting its
+`QT629_XWAYLAND_CLIENT_FRAME_V2` receipt. The receipt records the actual
+backend, renderer and X11 window ID. Forced EGL requires a current EGL
+context. Auto requires a current GLX context
 in this GLX-enabled profile. Qt gives GLX priority in
 `src/plugins/platforms/xcb/qxcbconnection.cpp:1150` in the
 [pinned Qt 6.12.0 source archive](../../../packages/port/qt612-gui-server-source-reference/SOURCE-INPUTS.lock.json).
@@ -91,19 +93,26 @@ python3 -I -B run.py --guest-nonce "$guest_nonce" --weston-root "$weston_fixture
 
 The supervisor verifies Weston's socket, its lazily started XWayland child,
 and two per-mode traces. The process census uses parent PID and start time
-from proc stat on the R132 kernel. The witness joins the exact Qt title
-and XID to the XWayland frame serial, the Weston surface, and its committed
-buffer and completed callback. The supervised client keeps its window open
-until the acknowledgment for that witness or a fixed deadline. A refused
-witness retains its bounded trace and client report for offline replay.
+from proc stat on the R132 kernel. The witness requires the X11 map
+notification and then the nonce title in the same window lifetime.
+It joins that XID to the XWayland frame serial, the Weston surface, and
+its committed buffer and completed callback. The supervised client keeps
+its window open until the acknowledgment for that witness or a fixed
+deadline. A refused witness retains its bounded trace and client report
+for offline replay. The live supervisor requires the V2 report. The
+independent reader also retains the original V1 checks for stopped evidence.
 Separate traces handle XID reuse. The fixture pins
 Mesa software GL and disables XWM decorations because the fixture omits
 the theme assets. It verifies child and socket retirement.
 
 The November 28 isolated x86_64 run passed forced EGL and automatic GLX
 1.4 under Weston 15.0.1, Qt 6.11.2 and llvmpipe. Both real client frames
-and Weston callbacks were verified. Exact Asahi629 provider coverage and
-physical acceleration remain open.
+and Weston callbacks were verified. On November 29 the acknowledgment
+retry passed both routes on the vendor and restored Qt providers. Its
+replacement GLX client produced a frame and a bound surface callback,
+but the trace had no selected title notification. That checkpoint remains
+held. The V2 mapped-title correction still needs its own Asahi629 run.
+Physical acceleration remains open.
 
 ```sh
 python3 -I -B test_witness.py
@@ -111,3 +120,7 @@ python3 -I -B test_namespace.py
 python3 -I -B test_process.py
 python3 -I -B test_wait.py
 ```
+
+Set `QT629_XWAYLAND_V1_UART` to the retained November 29 retry UART for the
+historical replay test. It checks the exact UART digest and reproduces
+both accepted checkpoints and the replacement title refusal.

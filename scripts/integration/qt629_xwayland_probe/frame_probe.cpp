@@ -18,6 +18,7 @@
 #include <GL/glx.h>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <unistd.h>
 
 namespace {
@@ -33,6 +34,33 @@ int fail(const char *reason)
 {
     std::fprintf(stderr, "QT629_XWAYLAND_FRAME_FAILURE %s\n", reason);
     return 1;
+}
+
+bool publishMappedTitle(Display *display, WId window, const QByteArray &title)
+{
+    XWindowAttributes attributes{};
+    if (!XGetWindowAttributes(display, window, &attributes) || attributes.map_state != IsViewable)
+        return false;
+
+    // Weston has already processed MapRequest and observes changes to this window.
+    const Atom name = XInternAtom(display, "_NET_WM_NAME", False);
+    const Atom utf8 = XInternAtom(display, "UTF8_STRING", False);
+    if (name == None || utf8 == None)
+        return false;
+    XChangeProperty(display, window, name, utf8, 8, PropModeReplace,
+                    reinterpret_cast<const unsigned char *>(title.constData()), int(title.size()));
+    Atom actualType = None;
+    int actualFormat = 0;
+    unsigned long bytes = 0, remaining = 0;
+    unsigned char *body = nullptr;
+    const int status = XGetWindowProperty(display, window, name, 0, 16, False, utf8, &actualType,
+                                          &actualFormat, &bytes, &remaining, &body);
+    const bool matched = status == Success && actualType == utf8 && actualFormat == 8 && remaining == 0
+        && body && bytes == static_cast<unsigned long>(title.size())
+        && std::memcmp(body, title.constData(), bytes) == 0;
+    if (body)
+        XFree(body);
+    return matched;
 }
 
 const char *currentBackend(QOpenGLContext *context, Display *x11)
@@ -152,11 +180,11 @@ int main(int argc, char **argv)
 
     FrameWindow window(xcb->display(), forcedEgl);
     window.resize(96, 96);
-    window.setTitle(QStringLiteral("%1 %2").arg(QString::fromLatin1(mode), QString::fromLatin1(nonce)));
+    const QByteArray title = mode + ' ' + nonce;
     WId swappedWindow = 0;
     const auto reportFrame = [&] {
         const QJsonObject result{
-            {"kind", "QT629_XWAYLAND_CLIENT_FRAME_V1"},
+            {"kind", "QT629_XWAYLAND_CLIENT_FRAME_V2"},
             {"status", "PASS_CLIENT_FRAME"},
             {"nonce", QString::fromLatin1(nonce)},
             {"qt", QtVersion},
@@ -191,7 +219,8 @@ int main(int argc, char **argv)
             return;
         }
         swappedWindow = window.winId();
-        if (!swappedWindow) {
+        if (!swappedWindow || !publishMappedTitle(xcb->display(), swappedWindow, title)) {
+            window.failure = "mapped_x11_title_publication_failed";
             app.exit(1);
             return;
         }

@@ -27,8 +27,9 @@ ack = sys.stdin.buffer.read(1)
 (root / "ack").write_bytes(ack)
 sys.exit(ack != b"A")
 """
-CALLBACK = X["ROWS"][-1].encode() + b"\n"
-TRACE_STEM = ("\n".join(X["ROWS"][:-1]) + "\n").encode()
+CALLBACK_ROW = next(row for row in X["ROWS"] if ".done(" in row)
+CALLBACK = CALLBACK_ROW.encode() + b"\n"
+TRACE_STEM = ("\n".join(row for row in X["ROWS"] if row != CALLBACK_ROW) + "\n").encode()
 WESTON = SimpleNamespace(pid=10, poll=lambda: None)
 
 
@@ -74,6 +75,12 @@ class WaitTests(unittest.TestCase):
         held = json.loads((self.root / "witness-hold.json").read_bytes())
         self.assertEqual(held["client"], X["CLIENT"])
         self.assertEqual(held["trace"]["bytes"], len(TRACE_STEM))
+
+    def test_live_client_refuses_pre_map_report_schema(self):
+        self.probe.write_text(SOURCE.replace("QT629_XWAYLAND_CLIENT_FRAME_V2", "QT629_XWAYLAND_CLIENT_FRAME_V1"))
+        with self.assertRaisesRegex(ValueError, "Live Qt client must report a mapped title"):
+            self.run_client()
+        self.assertFalse((self.root / "ack").exists())
 
     def test_retirement_waits_for_owned_socket_cleanup(self):
         socket = self.root / "socket"

@@ -11,18 +11,40 @@ from runpy import run_path
 
 BASE = run_path(str(Path(__file__).resolve().parents[1] / "qt612_r132_replacement/weston_run.py"))
 need, PROTO = BASE["need"], BASE["PROTO"]
+CLIENT_V1 = "QT629_XWAYLAND_CLIENT_FRAME_V1"
+CLIENT_V2 = "QT629_XWAYLAND_CLIENT_FRAME_V2"
 HEX = rb"0x[0-9a-f]+"
 XWM = rb"\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}\]\[xwm-wm-x11\] "
+CREATE = XWM + rb"XCB_CREATE_NOTIFY \(window %d, at \(-?\d+, -?\d+\), width [1-9]\d*, height [1-9]\d*\)"
+DESTROY = XWM + rb"XCB_DESTROY_NOTIFY, win %d, event [1-9]\d*(?:, ours)?"
 MAP = XWM + rb"XCB_MAP_REQUEST \(window %d, " + HEX + rb", frame ([1-9][0-9]*), [^\n]*\)"
+MAPPED = XWM + rb"XCB_MAP_NOTIFY \(window %d\)"
+UNMAP = XWM + rb"XCB_UNMAP_NOTIFY \(window %d, event %d\)"
 SERIAL = XWM + rb"XCB_CLIENT_MESSAGE \(WL_SURFACE_SERIAL (\d+) (\d+) 0 0 0 win %d\)"
 TITLE = XWM + rb'XCB_PROPERTY_NOTIFY: window %d, _NET_WM_NAME: UTF8_STRING/8, length %d \(value_len %d\): "%s"'
+TITLE_PROPERTY = XWM + rb"XCB_PROPERTY_NOTIFY: window %d, _NET_WM_NAME: [^\n]*"
 MAP_SHELL = XWM + rb"XWM: map shell surface, win %d, weston_surface " + HEX + rb", xwayland surface " + HEX
 
 
-def unique(lines, expression, label):
-    matches = [(index, item) for index, line in enumerate(lines, 1) if (item := re.fullmatch(expression, line))]
+def unique(lines, expression, label, *, after=0, before=None):
+    stop = len(lines) + 1 if before is None else before
+    matches = [(index, item) for index, line in enumerate(lines, 1)
+               if after < index < stop and (item := re.fullmatch(expression, line))]
     need(len(matches) == 1, "Expected one Weston " + label)
     return matches[0]
+
+
+def window_lifetime(lines, window, frame, map_line):
+    created, destroyed, unmapped = CREATE % window, DESTROY % window, UNMAP % (window, frame)
+    last_destroy, stop = 0, len(lines) + 1
+    for index, line in enumerate(lines, 1):
+        if index < map_line and re.fullmatch(destroyed, line):
+            last_destroy = index
+        if index > map_line and any(re.fullmatch(event, line) for event in (created, destroyed, unmapped)):
+            stop = index
+            break
+    creation, _ = unique(lines, created, "selected X11 window creation", after=last_destroy, before=map_line)
+    return creation, stop
 
 
 def event_number(value, expression):
@@ -63,10 +85,13 @@ def witness(trace, client, nonce, mode, display, weston_pid, *, qt_version="6.12
     need(re.fullmatch(r"[0-9a-f]{32}", nonce) and mode in ("egl", "auto")
          and re.fullmatch(r":[0-9]{1,5}", display) and type(weston_pid) is int and weston_pid > 0
          and 0 < len(trace) < BASE["LOG_CAP"] and trace.endswith(b"\n"), "Incomplete selected XWayland trace")
-    expected = dict(kind="QT629_XWAYLAND_CLIENT_FRAME_V1", status="PASS_CLIENT_FRAME", nonce=nonce, mode=mode,
+    need(type(client) is dict and client.get("kind") in (CLIENT_V1, CLIENT_V2),
+         "Client frame differs from selected Qt probe")
+    post_map = client["kind"] == CLIENT_V2
+    expected = dict(kind=client["kind"], status="PASS_CLIENT_FRAME", nonce=nonce, mode=mode,
                     display=display, qt=qt_version, uid=65534, gid=65534, frame_swapped=True,
                     backend="EGL" if mode == "egl" else "GLX", pixel=dict(red=37, green=93, blue=151))
-    need(type(client) is dict and client.keys() == expected.keys() | {"xcb_window", "renderer", "glx_server_version"}
+    need(client.keys() == expected.keys() | {"xcb_window", "renderer", "glx_server_version"}
          and all(type(client[name]) is type(value) and client[name] == value for name, value in expected.items())
          and type(client["renderer"]) is str
          and (client["renderer"] == "softpipe" or re.fullmatch(r"llvmpipe \([^\n]{1,120}\)", client["renderer"])),
@@ -78,18 +103,36 @@ def witness(trace, client, nonce, mode, display, weston_pid, *, qt_version="6.12
     window = int(client["xcb_window"])
     lines = trace.splitlines()
     title = f"{mode} {nonce}".encode()
-    title_line, _ = unique(lines, TITLE % (window, len(title), len(title), title), "selected X11 window title")
+    selected_title = TITLE % (window, len(title), len(title), title)
+    if not post_map:
+        title_line, _ = unique(lines, selected_title, "selected X11 window title")
     map_line, mapping = unique(lines, MAP % window, "X11 window map")
     frame = int(mapping[1])
-    serial_line, serial = unique(lines, SERIAL % frame, "X11 frame serial")
-    shell_line, _ = unique(lines, MAP_SHELL % window, "X11 shell pairing")
-    need(title_line < map_line < serial_line <= shell_line and int(serial[1]) + int(serial[2]) > 0,
-         "Out of order X11 title, map, serial or shell pairing")
+    if post_map:
+        create_line, stop = window_lifetime(lines, window, frame, map_line)
+        mapped_line, _ = unique(lines, MAPPED % window, "selected X11 mapped window", after=map_line, before=stop)
+        title_line, title_event = unique(lines, TITLE_PROPERTY % window, "selected X11 window title",
+                                         after=mapped_line, before=stop)
+        need(re.fullmatch(selected_title, title_event[0]), "Selected X11 window title differs")
+        serial_line, serial = unique(lines, SERIAL % frame, "X11 frame serial", after=map_line, before=stop)
+        shell_line, _ = unique(lines, MAP_SHELL % window, "X11 shell pairing", after=map_line, before=stop)
+        need(serial_line <= shell_line and int(serial[1]) + int(serial[2]) > 0,
+             "Out of order X11 serial or shell pairing")
+        observation = dict(kind="QT629_XWAYLAND_WESTON_PRESENTATION_V2",
+                           create_line=create_line, mapped_line=mapped_line)
+    else:
+        # The stopped reader also replays sealed reports from the pre-map producer.
+        stop = len(lines) + 1
+        serial_line, serial = unique(lines, SERIAL % frame, "X11 frame serial")
+        shell_line, _ = unique(lines, MAP_SHELL % window, "X11 shell pairing")
+        need(title_line < map_line < serial_line <= shell_line and int(serial[1]) + int(serial[2]) > 0,
+             "Out of order X11 title, map, serial or shell pairing")
+        observation = dict(kind="QT629_XWAYLAND_WESTON_PRESENTATION_V1")
 
     connections = {}
     for index, line in enumerate(lines, 1):
         item = PROTO.fullmatch(line)
-        if item and int(item[2]) == weston_pid:
+        if index < stop and item and int(item[2]) == weston_pid:
             client_id, _, direction, iface, obj, action, args = item.groups()
             connections.setdefault(client_id, []).append((index, direction, iface, int(obj), action, args))
     serial_args = serial[1] + b", " + serial[2]
@@ -107,11 +150,11 @@ def witness(trace, client, nonce, mode, display, weston_pid, *, qt_version="6.12
                     pairs.append((client_id, events, int(ids[2]), entry[0]))
     need(len(pairs) == 1, "Expected one privileged XWayland connection for the selected serial")
     connection, events, surface, start = pairs[0]
-    return dict(kind="QT629_XWAYLAND_WESTON_PRESENTATION_V1", status="PASS_WESTON_PRESENTATION", nonce=nonce,
+    return dict(status="PASS_WESTON_PRESENTATION", nonce=nonce,
                 mode=mode, display=display, qt=qt_version, xcb_window=window, xcb_frame=frame, surface=surface, backend=client["backend"],
                 weston_pid=weston_pid, wayland_connection=connection.decode(), serial=[int(serial[1]), int(serial[2])],
                 title_line=title_line, map_line=map_line, serial_line=serial_line, shell_line=shell_line,
-                **callback_proof(events, surface, start))
+                **callback_proof(events, surface, start), **observation)
 
 
 def read(path, cap):
