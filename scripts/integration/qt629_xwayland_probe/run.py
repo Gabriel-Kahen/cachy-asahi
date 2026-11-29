@@ -3,6 +3,7 @@
 """Run both Qt XCB routes against one owned headless Weston/XWayland fixture."""
 
 import argparse
+import base64
 from contextlib import contextmanager
 import json
 import os
@@ -15,6 +16,7 @@ import stat
 import subprocess
 import tempfile
 import time
+import zlib
 
 
 HERE = Path(__file__).resolve().parent
@@ -25,6 +27,8 @@ X11 = Path("/tmp/.X11-unix")
 XWAYLAND = Path("/usr/bin/Xwayland")
 USER = 65534
 PROC_TASK_CAP = 1024
+HOLD_TRACE_CAP = 128 << 10
+HOLD_REPORT_CAP = 96 << 10
 
 
 def directory_identity(path):
@@ -175,7 +179,18 @@ def software_env(runtime):
                              "__GLX_VENDOR_LIBRARY_NAME": "mesa"}
 
 
-def one_mode(probe, nonce, mode, display, process, trace, runtime):
+def retain_witness_hold(output, body, client, mode, display, weston_pid, error):
+    if not 0 < len(body) <= HOLD_TRACE_CAP:
+        return
+    report = dict(mode=mode, display=display, weston_pid=weston_pid, client=client, error=str(error),
+                  trace=BASE["pin"](body), zlib_base64_trace=base64.b64encode(zlib.compress(body, 9)).decode())
+    payload = json.dumps(report, sort_keys=True).encode()
+    if len(payload) < HOLD_REPORT_CAP:
+        with (output / "witness-hold.json").open("xb") as stream:
+            stream.write(payload)
+
+
+def one_mode(probe, nonce, mode, display, process, trace, runtime, output):
     start = len(read_trace(trace))
     cfg = software_env(runtime) | {"DISPLAY": display, "QT_QPA_PLATFORM": "xcb"}
     if mode == "egl":
@@ -184,7 +199,11 @@ def one_mode(probe, nonce, mode, display, process, trace, runtime):
     need(result.returncode == 0, "Qt XWayland " + mode + " failed: " + result.stderr[:256].decode(errors="replace"))
     client = json.loads(result.stdout, object_pairs_hook=ACCESS["unique"])
     body = read_trace(trace)[start:]
-    proof = SCOPE["witness"](body, client, nonce, mode, display, process.pid)
+    try:
+        proof = SCOPE["witness"](body, client, nonce, mode, display, process.pid)
+    except ValueError as error:
+        retain_witness_hold(output, body, client, mode, display, process.pid, error)
+        raise ValueError(f"Qt XWayland {mode} compositor witness: {error}") from error
     return client, proof, body
 
 
@@ -214,7 +233,7 @@ def run(args):
                 display, path, lock, identity, wl_peer, child = x11_endpoint(process, trace, wayland)
                 reports = {}
                 for mode in ("egl", "auto"):
-                    client, compositor, raw = one_mode(probe, args.guest_nonce, mode, display, process, trace, runtime)
+                    client, compositor, raw = one_mode(probe, args.guest_nonce, mode, display, process, trace, runtime, output)
                     need(ordinary_socket(path) == identity and xwayland_process(process, display) == child
                          and ACCESS["peer"](wayland, process.pid) == wl_peer, "XWayland changed during the client probes")
                     (output / f"weston-{mode}.log").write_bytes(raw)

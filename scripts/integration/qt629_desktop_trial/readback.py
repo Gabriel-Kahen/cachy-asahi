@@ -62,6 +62,21 @@ def xwayland(evidence, nonce):
     return witnesses
 
 
+def xwayland_hold(evidence, nonce):
+    need(type(evidence) is dict and evidence.keys() == {
+        "mode", "display", "weston_pid", "client", "error", "trace", "zlib_base64_trace",
+    }, "Unexpected held XWayland witness fields")
+    raw = trace(evidence["zlib_base64_trace"])
+    need(len(raw) <= 128 << 10 and X["BASE"]["pin"](raw) == evidence["trace"],
+         "Held XWayland trace digest or size differs")
+    try:
+        X["witness"](raw, evidence["client"], nonce, evidence["mode"], evidence["display"], evidence["weston_pid"])
+    except ValueError as error:
+        need(str(error) == evidence["error"], "Held XWayland witness error differs")
+        return {name: evidence[name] for name in ("mode", "display", "weston_pid", "client", "error", "trace")}
+    raise ValueError("Held XWayland trace independently passed")
+
+
 def atspi(row, nonce):
     need(row["kind"] == "QT629_ATSPI_BRIDGE_DIAGNOSTIC_V1" and row["status"] == "PASS_ATSPI_BRIDGE_ONLY"
          and row["guest_nonce"] == nonce and row["uid"] == 65534 and row["qt_version"] == "6.12.0"
@@ -124,6 +139,9 @@ def readback(serial, plan):
         for name, item in checks.items():
             if item["status"] == "HOLD":
                 results[name] = dict(status="HOLD", error=item["error"])
+                if "witness_hold" in item:
+                    need(name == "xwayland", "Unexpected held XWayland witness")
+                    results[name]["witness_hold"] = xwayland_hold(item["witness_hold"], nonce)
             else:
                 need(item["status"] == "PASS" and name in selected, "Unknown desktop check result")
                 results[name] = dict(status="PASS", proof=readers[name](item["evidence"]))

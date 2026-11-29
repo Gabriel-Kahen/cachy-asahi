@@ -8,6 +8,7 @@ from pathlib import Path
 import secrets
 import shutil
 import signal
+import stat
 import subprocess
 import tarfile
 from tempfile import TemporaryFile
@@ -22,6 +23,7 @@ TARGET = Path("/trial-scratch")
 ENV = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "TZ": "UTC"}
 UID = 65534
 TRACE_BUDGET = 1 << 20
+HOLD_REPORT_CAP = 96 << 10
 UART_PREFIX = "QT629_DESKTOP_DIAGNOSTIC_V1"
 
 
@@ -132,6 +134,23 @@ def xwayland(base, nonce, root):
     return dict(report=report, zlib_base64_trace=traces)
 
 
+def xwayland_hold(base):
+    path = base / "work/xwayland/witness-hold.json"
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK
+    try:
+        with os.fdopen(os.open(path, flags), "rb") as stream:
+            info = os.fstat(stream.fileno())
+            require(stat.S_ISREG(info.st_mode) and info.st_uid == UID and info.st_nlink == 1
+                    and 0 < info.st_size < HOLD_REPORT_CAP, "Invalid XWayland HOLD report file")
+            body = stream.read(HOLD_REPORT_CAP)
+        require(len(body) == info.st_size, "XWayland HOLD report changed during capture")
+        result = json.loads(body)
+        require(type(result) is dict, "Invalid XWayland HOLD report")
+        return result
+    except FileNotFoundError:
+        return None
+
+
 def atspi(base, nonce, root):
     destination = Path(setup_probe(base, ATSPI, "widget.cpp"))
     setup_probe(base, ATSPI, "observe.c")
@@ -237,6 +256,13 @@ def execute(T, selected, source, fixture, media, nonce, checkpoint, *, cups=None
                 checks[name] = dict(status="PASS", evidence=run())
             except (KeyError, ValueError, OSError, tarfile.TarError, subprocess.SubprocessError) as error:
                 checks[name] = dict(status="HOLD", error=str(error)[:768])
+                if name == "xwayland":
+                    try:
+                        report = xwayland_hold(base)
+                        if report is not None:
+                            checks[name]["witness_hold"] = report
+                    except (ValueError, OSError) as failure:
+                        checks[name]["error"] = (str(error) + "; retained witness refused: " + str(failure))[:768]
     except (KeyError, ValueError, OSError, tarfile.TarError, subprocess.SubprocessError) as error:
         checks["setup"] = dict(status="HOLD", error=str(error)[:768])
     finally:

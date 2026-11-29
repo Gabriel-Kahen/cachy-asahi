@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 from runpy import run_path
+from tempfile import TemporaryDirectory
 import unittest
 import zlib
 
@@ -104,6 +105,29 @@ class ReadbackTests(unittest.TestCase):
         client["trace"]["sha256"] = "0" * 64
         with self.assertRaisesRegex(ValueError, "trace digest differs"):
             R["readback"](serial(item), PLAN)
+
+    def test_retained_xwayland_hold_replays_exact_missing_callback(self):
+        supervisor = run_path(str(ROOT / "qt629_xwayland_probe/run.py"))
+        result = row("vendor")
+        result["status"] = "HOLD"
+        trace = ("\n".join(X["ROWS"][:-1]) + "\n").encode()
+        error = "XWayland surface lacks its own committed frame and Weston callback"
+        with TemporaryDirectory() as output:
+            root = Path(output)
+            supervisor["retain_witness_hold"](root, trace, X["CLIENT"], "egl", ":0", 10, ValueError(error))
+            held = json.loads((root / "witness-hold.json").read_bytes())
+        result["checks"]["xwayland"] = dict(status="HOLD", error=error, witness_hold=held)
+        reported = R["readback"](serial(result), PLAN)["checkpoints"]["vendor"]["checks"]["xwayland"]
+        self.assertEqual(reported["witness_hold"]["error"], error)
+        self.assertEqual(reported["witness_hold"]["trace"], held["trace"])
+
+        complete = trace + X["ROWS"][-1].encode() + b"\n"
+        held.update(zlib_base64_trace=base64.b64encode(zlib.compress(complete)).decode())
+        with self.assertRaisesRegex(ValueError, "trace digest"):
+            R["readback"](serial(result), PLAN)
+        held["trace"] = R["X"]["BASE"]["pin"](complete)
+        with self.assertRaisesRegex(ValueError, "Held XWayland trace independently passed"):
+            R["readback"](serial(result), PLAN)
 
     def test_focus_path_change_refused(self):
         item = row("vendor")
