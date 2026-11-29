@@ -11,12 +11,26 @@ import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 S = SimpleNamespace(**run_path(str(Path(__file__).with_name("session.py"))))
 NONCE = "b" * 32
 DIGEST = "a" * 64
+MODE = dict(name="Virtual-1", width=1024, height=768, x=0, y=0, transform=0, scale=1.0, disabled=False)
+MONITOR_BODY = json.dumps([MODE]).encode()
+MONITOR_LABEL = "Screen 0 at 0, 0 (1024x768) (Virtual-1)"
+
+
+class MonitorClock:
+    def __init__(self):
+        self.now = 0
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
 
 
 class SessionTests(unittest.TestCase):
@@ -112,12 +126,75 @@ while True:
         self.assertEqual(retired["compositor"], {"pid": process.pid, "exit": 0, "group_absent_twice": True})
 
     def test_monitor_requires_exact_source_and_mode(self):
-        monitor = dict(name="Virtual-1", width=1024, height=768, x=0, y=0, transform=0, scale=1.0, disabled=False)
-        body = json.dumps([monitor]).encode()
-        self.assertEqual(S.monitor(body, "Virtual-1", 1024, 768), "Screen 0 at 0, 0 (1024x768) (Virtual-1)")
-        for bad in ([monitor, monitor], [monitor | {"scale": True}], [monitor | {"name": "HDMI-A-1"}]):
+        self.assertEqual(S.monitor(MONITOR_BODY, "Virtual-1", 1024, 768), MONITOR_LABEL)
+        for bad in ([MODE, MODE], [MODE | {"scale": True}], [MODE | {"name": "HDMI-A-1"}]):
             with self.assertRaises(ValueError):
                 S.monitor(json.dumps(bad).encode(), "Virtual-1", 1024, 768)
+
+    def test_monitor_retries_transient_replies_then_requires_valid_mode(self):
+        env = {"HYPRLAND_INSTANCE_SIGNATURE": "owned", "WAYLAND_DISPLAY": "wayland-owned"}
+        process = Mock()
+        process.poll.return_value = None
+        for timeout in (ValueError("Probe helper timed out"), subprocess.TimeoutExpired("hyprctl", 4)):
+            clock = MonitorClock()
+            replies = [timeout, SimpleNamespace(returncode=6, stdout=b""),
+                       SimpleNamespace(returncode=0, stdout=b"[]\n"),
+                       SimpleNamespace(returncode=0, stdout=MONITOR_BODY)]
+            with self.subTest(timeout=type(timeout).__name__), \
+                    patch.dict(S.await_monitor.__globals__, {"time": clock}), \
+                    patch.object(S.ATSPI, "command", side_effect=replies) as command:
+                self.assertEqual(S.await_monitor(env, (process,), "Virtual-1", 1024, 768), MONITOR_LABEL)
+                self.assertEqual(command.call_count, 4)
+                for attempt in command.call_args_list:
+                    self.assertEqual(attempt.args, (["/usr/bin/hyprctl", "-j", "monitors"], env))
+                    self.assertEqual(attempt.kwargs, {"seconds": 4})
+                self.assertEqual(clock.now, 0.75)
+
+    def test_monitor_caps_attempts_at_readiness_deadline_and_reports_last_timeout(self):
+        clock = MonitorClock()
+
+        def timed_out(_argv, _env, *, seconds):
+            clock.sleep(seconds)
+            raise ValueError("Probe helper timed out")
+
+        with patch.dict(S.await_monitor.__globals__, {"time": clock}), \
+                patch.object(S.ATSPI, "command", side_effect=timed_out) as command:
+            with self.assertRaisesRegex(ValueError, r"did not become ready within 15s .*timed out.*2\.25s"):
+                S.await_monitor({}, (), "Virtual-1", 1024, 768)
+        self.assertEqual([attempt.kwargs["seconds"] for attempt in command.call_args_list], [4, 4, 4, 2.25])
+        self.assertEqual(clock.now, 15)
+
+    def test_monitor_does_not_retry_failed_cleanup_or_invalid_output(self):
+        for reply, failure in (
+            (ValueError("Owned process needed forced termination: probe helper"), "needed forced termination"),
+            (ValueError("Unexpected helper output"), "output limit"),
+            (SimpleNamespace(returncode=1, stdout=b"[]\n"), "compositor IPC failed"),
+            (SimpleNamespace(returncode=0, stdout=b"unparseable"), "Expecting value"),
+            (SimpleNamespace(returncode=0, stdout=json.dumps([MODE | {"width": 1}]).encode()),
+             "does not match the selected synthetic mode"),
+        ):
+            with self.subTest(failure=failure), patch.object(S.ATSPI, "command", side_effect=[reply]) as command:
+                with self.assertRaisesRegex(ValueError, failure):
+                    S.await_monitor({}, (), "Virtual-1", 1024, 768)
+                self.assertEqual(command.call_count, 1)
+
+    def test_monitor_refuses_a_late_success_or_owned_process_exit(self):
+        clock = MonitorClock()
+
+        def late(_argv, _env, *, seconds):
+            clock.sleep(15.01)
+            return SimpleNamespace(returncode=0, stdout=MONITOR_BODY)
+
+        with patch.dict(S.await_monitor.__globals__, {"time": clock}), \
+                patch.object(S.ATSPI, "command", side_effect=late):
+            with self.assertRaisesRegex(ValueError, "reply arrived after 15s"):
+                S.await_monitor({}, (), "Virtual-1", 1024, 768)
+        process = Mock()
+        process.poll.side_effect = [None, 0]
+        with patch.object(S.ATSPI, "command", return_value=SimpleNamespace(returncode=0, stdout=MONITOR_BODY)):
+            with self.assertRaisesRegex(ValueError, "Owned helper exited during synthetic monitor"):
+                S.await_monitor({}, (process,), "Virtual-1", 1024, 768)
+
     def test_frame_requires_correlated_request_transcript_and_closed_frame(self):
         path = "/org/freedesktop/portal/desktop/request/1_10/"
         requests = [f"QT629_PORTAL_REQUEST {method} {path}{token}_{NONCE}\n".encode()
