@@ -41,6 +41,32 @@ class LaunchSelectionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 L["selected"](self.path, C.pin(raw)["sha256"])
 
+    def test_only_reviewed_qemu_profile_is_accepted(self):
+        for profile in (L["LOW_MEMORY_QEMU"], None, "unreviewed"):
+            authority = self.authority | {"qemu_profile": profile}
+            raw = C.wire(authority)
+            self.path.write_bytes(raw)
+            if profile == L["LOW_MEMORY_QEMU"]:
+                self.assertEqual(L["selected"](self.path, C.pin(raw)["sha256"])[0], authority)
+            else:
+                with self.assertRaises(ValueError):
+                    L["selected"](self.path, C.pin(raw)["sha256"])
+
+    def test_qemu_profile_preserves_all_other_operands(self):
+        legacy = run_path(str(HERE.parents[2] / M["LEGACY"]))
+        args = (L["ACTOR_OUT"], NONCE, "aaaaaaaa-01", "b" * 64, "c" * 64)
+        original = legacy["C"].qemu_argv(*args)
+        self.assertEqual(L["qemu_for"](legacy, self.authority)(*args), original)
+        authority = self.authority | {"qemu_profile": L["LOW_MEMORY_QEMU"]}
+        result = L["qemu_for"](legacy, authority)(*args)
+        changed = [(before, after) for before, after in zip(original, result, strict=True) if before != after]
+        scratch = "if=none,id=scratch,file=/out/qt629/scratch.raw,format=raw,readonly=off"
+        self.assertEqual(changed, [("4096", "3072"), (scratch, scratch + ",cache=none")])
+        for bad in (original[:-1] + [scratch], [item for item in original if item != "4096"]):
+            alternate = {"C": SimpleNamespace(qemu_argv=lambda *_: bad.copy())}
+            with self.assertRaises(ValueError):
+                L["qemu_for"](alternate, authority)(*args)
+
     def test_draft_preparation_cannot_be_launched(self):
         ref = self.root / "preparation.json"
         raw = C.wire(dict(kind=M["KIND"], authority=None, preparation="FIXED_BYTES_STAGED"))

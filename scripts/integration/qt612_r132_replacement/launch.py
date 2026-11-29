@@ -32,6 +32,7 @@ ASSEMBLER = run_path(str(HERE / "receipt.py"))
 C, H, R, need = (M[name] for name in ("C", "H", "R", "need"))
 KIND = "QT629_ROOT_LAUNCH_SELECTION_V1"
 SCOPE = "qt629-offline-test"
+LOW_MEMORY_QEMU = "3072-mib-scratch-cache-none"
 CAP = 128 << 10
 GIB = 1 << 30
 ATTACH_TIMEOUT = 5100
@@ -54,7 +55,9 @@ CID = re.compile(r"[0-9a-f]{64}")
 def selected(path, digest):
     raw, pin = C.external(path, CAP, digest)
     row = C.json_body(raw, canonical=True)
-    need(row.keys() == {"kind", "issuer", "scope", "nonce", "launcher", "receipt", "preparation", "paths"}
+    fields = {"kind", "issuer", "scope", "nonce", "launcher", "receipt", "preparation", "paths"}
+    need(row.keys() in (fields, fields | {"qemu_profile"})
+         and ("qemu_profile" not in row or row["qemu_profile"] == LOW_MEMORY_QEMU)
          and row["kind"] == KIND and row["issuer"] == "Root" and row["scope"] == SCOPE
          and type(row["nonce"]) is str and R["NONCE"].fullmatch(row["nonce"])
          and all(C.check_pin(row[name], CAP) for name in ("launcher", "receipt"))
@@ -69,6 +72,27 @@ def selected(path, digest):
     C.read(HERE / "launch.py", CAP, row["launcher"], collect=False)
     C.read(HERE / "receipt.py", CAP, row["receipt"], collect=False)
     return row, pin
+
+
+def qemu_for(legacy, authority):
+    base = legacy["C"].qemu_argv
+    if "qemu_profile" not in authority:
+        return base
+    need(authority["qemu_profile"] == LOW_MEMORY_QEMU, "Unknown selected Qt QEMU profile")
+
+    def low_memory(out, *operands):
+        argv = base(out, *operands)
+        scratch = f"if=none,id=scratch,file={out / 'scratch.raw'},format=raw,readonly=off"
+        need(argv.count("-m") == 1 and argv.count(scratch) == 1,
+             "Expected one guest RAM and one raw scratch operand")
+        memory, disk = argv.index("-m") + 1, argv.index(scratch)
+        need(memory < len(argv) and argv[memory] == "4096" and disk > 0 and argv[disk - 1] == "-drive",
+             "Frozen guest RAM or scratch binding differs")
+        argv[memory] = "3072"
+        argv[disk] += ",cache=none"
+        return argv
+
+    return low_memory
 
 
 def parity_profile(packet):
@@ -268,6 +292,9 @@ def actor(authority_path, digest):
         return C.read(STAGE / "guest-init.sh", CAP, stage["init"])[0]
 
     base = legacy["Controller"]
+    guest_control = legacy["C"]
+    if "qemu_profile" in authority:
+        guest_control = SimpleNamespace(**(vars(guest_control) | {"qemu_argv": qemu_for(legacy, authority)}))
 
     class QtActor(base):
         def command(self, label, name, args, seconds, deadline):
@@ -291,7 +318,8 @@ def actor(authority_path, digest):
             self.runtime.command = observe
             try:
                 reads = desktop_image_reads(legacy, actual["references"], owned=self.out) if desktop else {}
-                execute = adapted(base.rehearse, init_bytes=stage_pid1, copy_transport=packed, export=export, **reads)
+                execute = adapted(base.rehearse, init_bytes=stage_pid1, copy_transport=packed, export=export,
+                                  C=guest_control, **reads)
                 return execute(self, actual, chosen, path, sha)
             finally:
                 self.runtime.command = command
@@ -653,8 +681,8 @@ def owner(authority_path, digest):
                          and inner["cleanup"]["qemu_absent_twice"] and inner["cleanup"]["disposable_media_absent"])
             partuuid = f"{int(nonce[:8], 16) or 1:08x}-01"
             stage_pins = packet["staged"]
-            argv = legacy["C"].qemu_argv(ACTOR_OUT, nonce, partuuid, stage_pins["plan"]["sha256"],
-                                        stage_pins["worker"]["sha256"])
+            argv = qemu_for(legacy, authority)(ACTOR_OUT, nonce, partuuid, stage_pins["plan"]["sha256"],
+                                              stage_pins["worker"]["sha256"])
             exported = export_after_retirement(out, nonce, packet, stage, cid, state, absence, not host_pass, argv,
                                                actor_result_pin=inner.get("result_disk"))
             report["stopped_export"] = exported
