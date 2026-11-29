@@ -83,6 +83,21 @@ and the container retired cleanly. Broader desktop runtime and physical M2
 qualification remain open.
 [6.12.0-4 parity trial](../scripts/integration/qt612_r132_replacement/PARITY-TRIAL.md#verified-installed-lifecycle-on-november-28)
 
+The GTK/GLib successor completed the paired JBIG/TIFF provider swap and
+restoration under the original, updated and restored GLib on the same
+Asahi629 inventory. Independent stopped readback matched all 629 package
+rows and 362 protected paths. In the separate sealed Qt parity profile,
+AT-SPI focus and CUPS printing passed under all three provider checkpoints.
+XWayland matched the client surface and held on its compositor callback.
+[GTK/GLib evidence](workstreams/supported-composition-maintenance.md)
+· [Qt desktop evidence](../scripts/integration/qt629_desktop_trial/README.md#november-28-installed-checkpoints)
+
+The signed updater forward and inverse passed separate database and copied
+payload checks. Its configured 16 KiB guest also passed the installed
+forward CLI. The installed inverse remains open after the corrected
+successors stopped on host pressure. Physical M2 recovery remains open.
+[Asahi629 updater evidence](../scripts/update/ASAHI629_PREFLIGHT.md)
+
 Draft PR #625 at `df000cd54c527c92736b7f90fa6cc306b6ec5d23` recorded 309
 successful jobs and one skipped cache-seed job. Stacked draft PR #626 at
 `27642367314cce80f1c8bfdf686b2c362d3de374` recorded 80 successful jobs
