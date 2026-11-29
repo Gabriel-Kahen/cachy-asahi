@@ -281,3 +281,14 @@ Both preboot controls denied QEMU execution with at least 1 GiB of actor
 headroom. The live guest powered off naturally and the owner retired the
 actor and private images. No memory-limit, swap or OOM events were
 observed. The successor requires its own fresh nonce and boot evidence.
+
+The first initramfs successor passed its fresh cold and warm preboot
+controls with 2.40 GiB and 2.24 GiB of actor headroom, respectively.
+Its live guest booted and mounted the cloned Asahi root. The outer guard
+stopped it before the installed updater checkpoint after host full-memory
+PSI reached 3.33%, 3.33%, and 3.99% on consecutive samples. The actor
+reported no limit, swap or OOM event. Both stopped-custody scans verified
+the actor and QEMU absent. No natural guest result exists for this
+attempt, and it exercised neither the scoped initramfs correction nor
+the installed updater inverse. The stopped-custody receipt is
+`df66aed6874c511b51c601932a551ce4003bb7fb5977061e0275e6ab00b0b77f`.
