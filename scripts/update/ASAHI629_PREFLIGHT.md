@@ -140,3 +140,58 @@ This receipt qualifies the signed package-database round trip. The
 installed updater, AArch64 runtime ABI, payload rollback, hook behavior,
 and actual boot and session recovery still need execution. A coordinated
 Apple platform update also needs its own protected transition inputs.
+
+## Payload and AArch64 userspace checks
+
+A separate disposable copied-root replay made real file changes using the
+six ALARM-signed maintenance archives. It started from the captured ALPM
+database and the three retained predecessor payloads. After installing the
+four updater/runtime packages, the verifier observed exactly three upgrades
+and exactly their inverse. It matched content, regular-file modes and
+symlink targets for 6,120 candidate and 6,116 restored package file records.
+The inverse removed all 13 candidate-only file records and preserved all
+1,255 updater-runtime file records. The copy used host pacman with
+scriptlets disabled. Receipt SHA-256
+`b7b11238a91421d51b9c83003e1ba63f1f1a1bb4fe59365e757bd077c2adb61c`.
+
+In separate network-isolated QEMU 11.1.3 user-mode runs, UID 1000 queried
+all 629 captured local records with the ALARM-signed pyalpm 0.12.0 extension
+under both ALARM Python 3.14.7 and 3.14.8. Both used the exact stock Asahi
+libalpm 16.0.1 from the pinned seed and measured 4 KiB runtime pages. The
+exact htmlq package processed a fixture. The updater archive's policy
+executable accepted the projected unchanged-platform maintenance operations,
+returned `no-kernel-change` for the synthetic post-state and required
+coordination for a changed Mesa version. The emulator package's signature
+verified with the Arch Linux keyring. Runtime and policy receipt SHA-256
+`d0498ba2ecf21a079a9b41d84bcf5351b94cd82af01cac520be547f7147b5eaf`.
+
+## Installed updater guest handoff
+
+`asahi629_guest_policy.py` emits the fixture from the exact stopped capture,
+the independently reviewed Preview manifest pin and the protected-path
+snapshot. It binds the three selected maintenance versions, 1,862
+package-owned stock module paths and the 362 unchanged protected paths.
+The fixture explicitly projects a synthetic Apple policy context for a
+generic guest. It supplies no launch or release authority.
+
+The next installed check uses a new authorized AArch64 16 KiB guest after
+the existing 261 → 629 staging and three-version inverse have established
+the starting target. Mount the approved fresh media read-only. Verify the
+629 inventory and 362 protected paths, install exactly the four signed
+updater/runtime packages, and record the resulting 633 inventory. The
+existing Asahi629 target already includes signed sudo `1.9.17.p2-6`.
+
+Adapt the [installed Q3 updater entry](../ci/updater-full-update/README.md#owned-guest-adapter).
+Make the installed updater files match the selected archive and run the
+normal Bash entry as UID 1000. Admit only the exact file-only signed
+candidate repository and the fixed forward pacman command through guest
+sudo. Use the observed target package versions and owned module paths to
+check the projected policy inputs. Verify the three-version preview
+before elevation. Exercise refusal while the local database, payload and
+pending user records still match. Run the explicit three-package inverse
+as a separate guest-owned recovery action. Verify restored package
+versions, preserved install reasons, actual selected files, retained
+initramfs and all protected paths before retiring the guest. Record the
+observed recovery boot and session separately where the execution
+environment supports them. A generic QEMU run cannot exercise Apple
+firmware boot or prove physical M2 recovery.
