@@ -202,3 +202,14 @@ Its receipt SHA-256 is
 The embedded preflight now binds only the existing Weston directory and
 socket and requires a fresh private seatd socket. The amended test covers
 an existing tmpfiles entry and refuses a pre-existing seatd endpoint.
+
+The corrected nonce `79fd3e9957c6e99b177a7911be02dac3` completed the
+DRM/GBM and seat preflight in emulated AArch64 with 16 KiB pages.
+The guest verified `Virtual-1`, its virtio card and render node, the
+virtio keyboard and private seat retirement. PRIME import and export
+were both available. The llvmpipe path verified all 4,096 pixels with the
+linear DRM modifier. The provider round trip restored the vendor package
+and the protected state. QEMU and the container exited normally and both
+retirement scans were clean. The independent stopped PASS receipt has
+SHA-256 `bd5a16fb5aac4d6e2cbaf87cf056d94aead6b6d5d356d449701a7bbef9ceda26`.
+The full portal request and PipeWire frame remain open.
