@@ -195,7 +195,15 @@ requires that exact mode and still refuses `0644` for this path.
 The corrected hosted run `46222983987` verified repository input
 acceptance. Its digest-checked status recorded initial exit 0,
 `input_acceptance=PASS`, `restage-failed` and cleanup PASS.
-The test restage, accelerated graphics and physical M2 evidence remain open.
+The recorded Ubuntu Noble ARM runner image did not list the restage
+tools. A separate replay of Noble's exact `repo-add` 6.0.2 reproduced an
+unsupported `--include-sigs` invocation. The phase adapter now calls the
+existing release helper within the same bounded executor. With the exact
+Noble shell tool, the corrected command produced a signed database and
+retained the package's exact embedded signature. The provisioning step on
+the dedicated disposable runner verified its tools before the composed
+check. The test restage, accelerated graphics and physical M2 evidence
+remain open.
 
 [Hosted retry](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46214303547)
 · [Receiver correction](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46216519152)
@@ -203,3 +211,4 @@ The test restage, accelerated graphics and physical M2 evidence remain open.
 · [Authority file-map trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46219360840)
 · [Acceptance-worker diagnosis](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46221032021)
 · [Hosted repository input acceptance](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46222983987)
+· [Runner tool provisioning and restage trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46224653472)

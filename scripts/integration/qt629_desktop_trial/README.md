@@ -73,3 +73,13 @@ not be independently verified. Both scopes retired cleanly. The desktop
 readback SHA-256 is `cc904f268476b62df7b778651b8876f7e835995ee5dae6f1ea61cf463dc900e6`.
 The stopped provider readback SHA-256 is
 `f99d5a5ea2c75de271ff52272a24d6e536c8d2e24972383cbdbae12a1c24ac6a`.
+
+The follow-up keeps the ordinary-user Qt window alive until the strict
+compositor witness succeeds or expires, and retains a bounded trace for
+independent replay of a refusal. Native forced EGL and automatic GLX
+passed with both timely and deliberately delayed acknowledgments. The
+two 16 KiB acknowledgment guests stopped on host-wide memory pressure
+before reaching desktop checkpoints. The second trial had passed a
+20-second quiet entry observation. Its stopped UART readback showed zero
+desktop checkpoints, and both owner scopes retired. Readback SHA-256
+`147ba26a05ec52537d58fbb014791a4d7ccb48a5d2e971ea45d23bcf9e08ca29`.
