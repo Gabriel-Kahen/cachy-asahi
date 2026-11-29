@@ -252,6 +252,15 @@ counting any package or signature. The comparison receipt SHA-256 is
 The replay has all 341 dependency lists and the 248 transaction conflict
 lists. The other 93 conflict lists were absent from the published input.
 
+The successor reuses an identical ordered version pair within the same
+TEST adapter invocation. A hit checks the pinned comparator and frozen
+release sources before reuse. The local replay preserved all 526
+comparison results with 43 real tool commands and 86 logs. The known
+file projection dropped from 1,191 to 225. Its independent comparison
+receipt SHA-256 is
+`f977afcf9fa12b96352a8c22a9f079944d1b9f26fba142f0ef3ab85793100e29`.
+The adapter suite passed 29 checks and the authority suite passed 19.
+
 [Hosted retry](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46214303547)
 · [Receiver correction](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46216519152)
 · [Canonical path trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46217915236)
