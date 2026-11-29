@@ -214,6 +214,14 @@ against the same bound as live processes. A separate offline control
 also verified that the publication reader accepts exact `0644` public
 files after the writer correction under a restrictive umask.
 
+Hosted run `46227964064` passed the revised process census and retired
+the `phase-restage` worker cleanly. The adapter outcome failed the
+handoff's success predicate. The independently extracted status records
+initial exit 0, repository input acceptance PASS and cleanup PASS, with
+restage unaccepted. Its SHA-256 is
+`92fc701b7574f9c66e8861f7f8ed37f25e698dcf7d30ceae6051668579ebda00`.
+The run exported no phase receipt or case attribution.
+
 [Hosted retry](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46214303547)
 · [Receiver correction](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46216519152)
 · [Canonical path trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46217915236)
@@ -222,3 +230,4 @@ files after the writer correction under a restrictive umask.
 · [Hosted repository input acceptance](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46222983987)
 · [Runner tool provisioning and restage trial](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46224653472)
 · [Hosted restage refusal](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46226309831)
+· [Hosted adapter-outcome refusal](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46227964064)

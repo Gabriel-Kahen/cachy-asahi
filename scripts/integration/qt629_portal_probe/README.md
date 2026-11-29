@@ -124,7 +124,7 @@ The adapter binds it to the guest command line, and the session checks
 the actual Hyprland monitor and PipeWire frame dimensions.
 [QEMU device defaults](https://github.com/qemu/qemu/blob/v11.1.3/include/hw/virtio/virtio-gpu.h#L162-L168)
 
-The full ScreenCast lifecycle for the exact ARM16K guest remains **NOT RUN**.
+The full ScreenCast lifecycle for the exact ARM16K guest remains on hold.
 The headless Weston diagnostic launch has its own sealed selection.
 
 [ScreenCast API](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.ScreenCast.html)
@@ -243,3 +243,26 @@ and the protected state. QEMU and the container exited normally and both
 retirement scans were clean. The independent stopped PASS receipt has
 SHA-256 `bd5a16fb5aac4d6e2cbaf87cf056d94aead6b6d5d356d449701a7bbef9ceda26`.
 The full portal request and PipeWire frame remain open.
+
+## November 29 full ScreenCast rehearsal
+
+The exact 16 KiB guest for nonce `376c6a7f3e1b89da2c4457169308ef05` reached
+the full ScreenCast profile. The transaction held during the replacement
+probe after the owned Hyprland compositor required forced termination.
+The previous cleanup path could replace an earlier session error, and the
+UART contains no verified full-profile frame marker. The stopped evidence
+therefore cannot establish picker or frame completion.
+
+The guest restored vendor Qt 6.12.0-3 and passed its restoration runtime
+probes. Independent readback matched the closed guest journal to the
+retired container and QEMU, verified the original 629-package inventory
+and 362 protected paths, and confirmed the guest trust cleanup.
+The receipt SHA-256 is
+`bc07070dbebd38d98c4c8daacb6637cd90db6aa864644f965a58fcf3be7b03a1`.
+
+The corrected session preserves the primary error and adds bounded
+cleanup detail if retirement also fails. Hyprland gets eight seconds
+to exit after SIGTERM before the existing retirement supervisor takes
+over. Forced termination still holds the result. All 24 focused
+controls passed, including a live child that exits after the previous
+two-second grace. Guest verification of the correction remains open.

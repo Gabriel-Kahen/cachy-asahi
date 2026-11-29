@@ -90,10 +90,12 @@ rows and 362 protected paths. In the separate sealed Qt parity profile,
 AT-SPI focus and CUPS printing passed under all three provider checkpoints.
 XWayland matched the client surface and held on its compositor callback.
 A separate ScreenCast preflight verified software DRM/GBM and private
-seatd with the exact R132 virtio devices. Full ScreenCast remains open.
+seatd with the exact R132 virtio devices. The full ScreenCast trial
+restored vendor Qt after a compositor shutdown hold. Picker and
+PipeWire frame acceptance remain open.
 [GTK/GLib evidence](workstreams/supported-composition-maintenance.md)
 · [Qt desktop evidence](../scripts/integration/qt629_desktop_trial/README.md#november-28-installed-checkpoints)
-· [ScreenCast preflight](../scripts/integration/qt629_portal_probe/README.md#november-28-stopped-rehearsal)
+· [ScreenCast evidence](../scripts/integration/qt629_portal_probe/README.md#november-29-full-screencast-rehearsal)
 
 The signed updater forward and inverse passed separate database and copied
 payload checks. Its configured 16 KiB guest also passed the installed
