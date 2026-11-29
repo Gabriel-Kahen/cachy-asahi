@@ -162,7 +162,9 @@ exact htmlq package processed a fixture. The updater archive's policy
 executable accepted the projected unchanged-platform maintenance operations,
 returned `no-kernel-change` for the synthetic post-state and required
 coordination for a changed Mesa version. The emulator package's signature
-verified with the Arch Linux keyring. Runtime and policy receipt SHA-256
+verified with the Arch Linux keyring. Runtime receipt SHA-256
+`f961c177b3e3acb105182a358ee192aba9c42bb2e72002cc4df7ce78528a7e00`.
+Separate policy receipt SHA-256
 `d0498ba2ecf21a079a9b41d84bcf5351b94cd82af01cac520be547f7147b5eaf`.
 
 ## Installed updater guest handoff
