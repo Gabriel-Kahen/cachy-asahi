@@ -34,8 +34,23 @@ programs again. Repeat on fresh fixtures at replacement and restoration.
 
 A November 28 isolated x86_64 control submitted a real job using Qt 6.11.2
 and CUPS 2.4.20-2. It verified pending job 1 as `nobody`, an 8,315-byte PDF
-spool, and normal scheduler retirement. Exact Asahi629 provider coverage
-remains open.
+spool, and normal scheduler retirement.
+
+## November 28 Asahi629 results
+
+Two stopped AArch64 16 KiB guest replays verified native Qt painting and
+CUPS submission under vendor Qt 6.12.0-3, TEST-signed Qt 6.12.0-4, and
+restored vendor Qt 6.12.0-3. At every checkpoint the independent observer
+identified job 1 as pending on `qt629-private`, submitted by `nobody`.
+The six retained PDFs matched the observed spool hashes and contained
+the exact nonce and checkpoint title. Each private scheduler exited
+cleanly, with its process group absent on two observations. Both stopped
+provider receipts verified restoration of the original 629-package lock
+and all 362 protected paths.
+
+These results cover submission and spooling on a paused local raw queue.
+Filter execution, output to a printer, and physical M2 printing remain
+untested. [Stopped desktop receipts](../qt629_desktop_trial/README.md#november-28-installed-checkpoints)
 
 ## November 28 fixture preflight
 
@@ -48,8 +63,8 @@ questions. The existing `libcups 2:2.4.20-1` satisfied the newer daemon's
 declared requirement. A static audit of 29 AArch64 ELF objects found every
 required linker path and interpreter and zero installed-file collisions.
 It also checked the selected imports against the exact signed operands.
-The next guest needs to check real loader resolution, queue setup and job
-submission with this private fixture.
+The installed probe used the two-archive fixture below for the paused raw
+queue.
 
 | Retained evidence | SHA-256 |
 | --- | --- |
@@ -73,7 +88,5 @@ python3 -I -B run.py --guest-nonce "$guest_nonce" --checkpoint vendor \
 
 The supervisor checks the staged file bytes and links again before starting
 the scheduler. It uses the installed libcups and existing target libraries.
-The two signed AArch64 archives passed verification and exact staging.
-An isolated x86_64 runtime control with the same minimal file selection
-painted and retained the expected PDF job using Qt 6.11.2. The exact
-Asahi629 runtime remains open.
+Both AArch64 guests staged these signed archives in private scratch and
+kept the installed inventory at 629 entries without adding CUPS packages.

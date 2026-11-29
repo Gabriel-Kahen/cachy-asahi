@@ -48,10 +48,11 @@ or hardware acceleration evidence.
 Replay `e95e28a23890374c868a696dbc50928b` ran the vendor Qt 6.12.0-3,
 TEST-signed 6.12.0-4 and restored vendor provider in emulated AArch64 with
 16 KiB pages. At all three checkpoints AT-SPI verified the focus change and
-process retirement. CUPS accepted and completed job 1 at each checkpoint.
-The independent UART reader verified the retained PDFs at 8,132, 8,226 and
-8,306 bytes in checkpoint order. The stopped provider reader verified the
-restored package lock and the unchanged 362 protected files.
+process retirement. The private paused CUPS queue accepted job 1 in IPP
+pending state at each checkpoint. The independent UART reader verified the
+retained PDFs at 8,132, 8,226 and 8,306 bytes in checkpoint order. The
+stopped provider reader verified the restored package lock and the unchanged
+362 protected files.
 
 R132 exposes `/proc/<pid>/stat` and has `CONFIG_PROC_CHILDREN` disabled.
 All three XWayland checks held on the older task-children lookup after the

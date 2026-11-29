@@ -23,9 +23,11 @@ Perl and Python versions. All 362 protected boot and mount entries matched,
 and the original initramfs was restored. The scoped project Qtbase 6.12.0-3
 swap on that reversal inventory passed software probes before and during
 replacement and restored the official provider and exact inventory.
-Post-restoration Qt runtime and the 6.12.0-4 parity trial remain open.
-Default Asahi boot and recovery, accelerated graphics, and release
-validation on both physical Air sizes remain open.
+The subsequent TEST-signed Qt 6.12.0-4 trial passed software runtime probes
+at all three checkpoints and restored the same vendor inventory. The
+original 6.12.0-3 trial's post-restoration runtime remains unrun. Default
+Asahi boot and recovery, accelerated graphics, and release validation on
+both physical Air sizes remain open.
 [Asahi629 run](supported-composition-maintenance.md#november-27-offline-installation-and-reversal)
 · [Qt 6.12.0-3 result](../../scripts/integration/qt612_r132_replacement/README.md#corrected-scoped-guest-trial-november-27)
 · [Qt 6.12.0-4 parity](../../scripts/integration/qt612_r132_replacement/PARITY-TRIAL.md)
