@@ -16,6 +16,7 @@ from types import ModuleType
 SCOPES = {"pacman": "local", "hyprctl": "hypr", "wpctl": "audio", "git": "local"}
 COMPLETE = {"observed", "query-warning", "query-failed", "query-denied"}
 TARGET_PAGE_SIZE = 16_384
+BOOT_ID_PATH = "/proc/sys/kernel/random/boot_id"
 
 
 @cache
@@ -145,6 +146,7 @@ def main():
         "execution_context": args.execution_context, "architecture": architecture,
         "machine_model": read_text("/proc/device-tree/model"), "device_tree_compatible": compatible,
         "m2_air_size": size, "page_size_bytes": page_size,
+        "boot_id": read_text(BOOT_ID_PATH),
         "kernel": platform.release(), "os_release": read_text("/etc/os-release"),
         "packages": command(["pacman", "-Q"], contexts),
         "repositories": repository_facts("/etc/pacman.conf", "/var/lib/pacman/sync"),
