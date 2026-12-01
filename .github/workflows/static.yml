@@ -462,9 +462,9 @@ jobs:
           python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_xwayland_probe/test_wait.py
           python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_xwayland_probe/test_witness.py
           python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_desktop_trial/test_readback.py
-          python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_portal_probe/test_session.py
-          python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_portal_probe/test_handoff.py
-          python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_portal_probe/test_preflight.py
+          for lane in scripts/integration/qt629_portal_probe scripts/integration/qt629_portal_fuse_probe; do
+            python3 -I -B -Werror::ResourceWarning -m unittest discover -s "$lane"
+          done
       - name: Check offline Asahi629 JBIG and TIFF integration
         if: ${{ !cancelled() && (matrix.shard == 'all' || matrix.shard == 'foundation') && steps.static_checkout.outcome == 'success' && steps.static_prerequisites.outcome == 'success' }}
         run: |
@@ -861,11 +861,14 @@ jobs:
         if: ${{ matrix.shard == 'all' || matrix.shard == 'foundation' }}
         run: |
           python3 -B -Werror::ResourceWarning scripts/platform/test_recovery_preflight.py
+          python3 -B -Werror::ResourceWarning scripts/platform/test_stock_boot_intake.py
           python3 -I -B -Werror::ResourceWarning scripts/update/test_platform_policy.py
           python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_preflight.py
           python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_recovery_rehearsal.py
           python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_guest_policy.py
           python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_guest_runner.py
+          python3 -I -B -Werror::ResourceWarning -m unittest discover -s scripts/update -p test_asahi629_inverse_preview.py
+          python3 -I -B -Werror::ResourceWarning -m unittest discover -s scripts/integration/asahi629_glib_recovery
       - name: Verify live native updater workflow bootstrap pins
         if: ${{ matrix.shard == 'all' || matrix.shard == 'foundation' }}
         run: python3 -I -B -Werror::ResourceWarning scripts/port/updater-native-stage/test_stage.py WorkflowBootstrapTests -v
