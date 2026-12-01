@@ -35,12 +35,16 @@ only the Fish package and exercised staging, comparison and withdrawal.
   the updater's four package records to a copy of the captured ALPM database and
   verified the exact three-package update and inverse at 633 rows. Unsigned
   payloads and mismatched signatures were refused. The configured Asahi629
-  updater passed the forward CLI in a disposable 16 KiB guest and the
-  inverse passed against copied signed payloads. Installed inverse CLI,
-  coordinated platform update and boot recovery remain open.
+  updater passed the forward CLI in a disposable 16 KiB guest.
+  A separate signature-required pacman inverse restored all 633 package
+  rows and preserved the 362 protected paths. A read-only inverse planner
+  passed a signed database rehearsal with refusal of interrupted states.
+  Installed inverse CLI, coordinated platform update and boot recovery
+  remain open.
   [Build and installed Check evidence](validation/updater-native-45715088356.md)
   · [Emulated update and refusal](validation/updater-q3-emulated-arm16k-20261126.md)
   · [Asahi629 ALPM rehearsal](../scripts/update/ASAHI629_PREFLIGHT.md#database-only-update-and-recovery-rehearsal)
+  · [Exact inverse planner and rehearsal](../scripts/update/ASAHI629_INVERSE_REHEARSAL.md)
 - The [R132 source custody record](../scripts/port/supported-composition/README.md#recover-signed-maintenance-recipes)
   identifies the exact final Perl 5.42.3-1 and Python 3.14.8-1 `PKGBUILD`
   files still needed to complete source custody for the proposed Asahi
