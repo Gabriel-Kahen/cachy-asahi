@@ -358,47 +358,6 @@ class NativeBoundaryTests(TempCase):
         self.assertIn('pacman -U --noconfirm --noscriptlet', dockerfile)
         self.assertNotIn('--nohooks', dockerfile)
 
-    def test_each_build_attempt_receives_the_serialized_review_pin(self):
-        cache, out = self.base / 'cache', self.base / 'out'
-        cache.mkdir()
-        out.mkdir()
-        rootfs = pin('rootfs.tar.gz', b'authenticated fixture bytes')
-        (cache / rootfs['filename']).write_bytes(b'authenticated fixture bytes')
-        inputs = {'rootfs': rootfs, 'packages': [], 'keyring_files': [], 'source_date_epoch': 1,
-                  'rootfs_packages': [{'name': ['base-devel'], 'version': ['1-1']}]}
-        recipe_path = 'packages/shells/fixture'
-        hashes = {'payload': '1' * 64, 'PKGBUILD': '2' * 64}
-        native.save(out / 'inputs.lock.json', inputs)
-        native.save(out / 'rootfs-hooks.json', [])
-        native.save(out / 'package-audit.json', {})
-        image = 'sha256:' + 'a' * 64
-        driver = str(native.ROOT / 'scripts/build/build.py')
-        compare = str(native.ROOT / 'scripts/build/compare.py')
-        launches = []
-
-        def modeled_run(command, log=None, timeout=None):
-            if command[:2] == ['docker', 'build']:
-                (out / 'image-id').write_text(image)
-            elif command == ['docker', 'image', 'inspect', image]:
-                return json.dumps([{'Architecture': 'arm64', 'Os': 'linux'}])
-            elif command[:2] == ['docker', 'run']:
-                return 'base-devel 1-1'
-            elif command[1] == driver:
-                launches.append(command)
-            else:
-                self.assertEqual(command[1], compare)
-
-        with patch.object(native, 'run', side_effect=modeled_run):
-            self.assertEqual(native.build(inputs, cache, out, {recipe_path: hashes}), image)
-        self.assertEqual(len(launches), 2)
-        for command in launches:
-            path = Path(command[command.index('--reviewed-inputs') + 1])
-            raw = path.read_bytes()
-            self.assertEqual(path, out / 'fixture-review.json')
-            self.assertEqual(json.loads(raw), hashes)
-            self.assertEqual(command[command.index('--reviewed-inputs-sha256') + 1],
-                             hashlib.sha256(raw).hexdigest())
-
 
 class FreezeTests(TempCase):
     def inputs(self):

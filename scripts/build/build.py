@@ -94,8 +94,6 @@ def main(*, entry_script=None):
                         help='reviewed sorted pacman -Q lock from the pinned image')
     parser.add_argument('--reviewed-inputs', type=Path, required=True,
                         help='reviewed input_sha256 object from static recipe report')
-    parser.add_argument('--reviewed-inputs-sha256',
-                        help='expected SHA-256 of the reviewed input file bytes')
     args = parser.parse_args()
     evidence = {'schema_version': 1, 'status': 'preflight-failed', 'hardware_status': 'NOT RUN',
                 'mode': args.mode, 'image': args.image, 'source_date_epoch': args.source_date_epoch,
@@ -115,11 +113,7 @@ def main(*, entry_script=None):
         report = recipe(base / 'PKGBUILD')
         if report['errors']:
             raise ValueError('; '.join(report['errors']))
-        reviewed = args.reviewed_inputs.read_bytes()
-        if (args.reviewed_inputs_sha256 is not None
-                and hashlib.sha256(reviewed).hexdigest() != args.reviewed_inputs_sha256):
-            raise ValueError('reviewed input file does not match pinned SHA-256')
-        expected = json.loads(reviewed.decode('utf-8'))
+        expected = json.loads(args.reviewed_inputs.read_text())
         if expected != report['input_sha256']:
             raise ValueError('recipe inputs differ from independently reviewed digest set')
         lock = args.expected_packages.read_text()

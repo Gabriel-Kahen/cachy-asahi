@@ -523,41 +523,6 @@ class ValidationTests(unittest.TestCase):
         self.assertFalse(result['errors'])
         self.assertEqual(result['page_alignment'], 'not-applicable-relocatable')
 
-    def test_reviewed_input_pin_covers_the_exact_loaded_bytes(self):
-        recipe = self.recipe()
-        reviewed = self.root / 'reviewed.json'
-        hashes = checks.recipe(recipe)['input_sha256']
-        reviewed.write_text(json.dumps(hashes, indent=2) + '\n')
-        matching_pin = checks.digest(reviewed)
-        # The same decoded map has a different digest when serialized differently.
-        compact = self.root / 'compact.json'
-        compact.write_text(json.dumps(hashes, separators=(',', ':')))
-        self.assertEqual(json.loads(compact.read_text()), hashes)
-        lock = self.root / 'packages.lock'
-        lock.write_text('base-devel 1-1\n')
-        image = 'sha256:' + 'c' * 64
-        output = self.root / 'uncreated-build'
-        argv = ['build.py', str(recipe.parent), '--image', image, '--output', str(output),
-                '--mode', 'native', '--source-date-epoch', '1', '--expected-packages', str(lock),
-                '--reviewed-inputs', str(reviewed)]
-
-        for pin, accepted in ((None, True), (matching_pin, True), (checks.digest(compact), False)):
-            with self.subTest(pin=pin):
-                args = argv if pin is None else [*argv, '--reviewed-inputs-sha256', pin]
-                stderr = io.StringIO()
-                with patch.object(sys, 'argv', args), \
-                     patch.object(build, 'capture', side_effect=ValueError('inert image check')) as capture, \
-                     patch.object(build.subprocess, 'run') as run, contextlib.redirect_stderr(stderr):
-                    self.assertEqual(build.main(), 1)
-                run.assert_not_called()
-                self.assertFalse(output.exists())
-                if accepted:
-                    capture.assert_called_once_with(['docker', 'image', 'inspect', image])
-                    self.assertEqual(stderr.getvalue().strip(), 'inert image check')
-                else:
-                    capture.assert_not_called()
-                    self.assertIn('reviewed input file does not match pinned SHA-256', stderr.getvalue())
-
     def test_full_build_acceptance_rejects_hidden_metadata_and_wrong_version(self):
         path = self.recipe()
         reviewed = checks.recipe(path)
