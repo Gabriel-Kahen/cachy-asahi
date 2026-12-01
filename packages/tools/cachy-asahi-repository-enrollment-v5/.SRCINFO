@@ -1,0 +1,36 @@
+pkgbase = cachy-asahi-repository-enrollment
+	pkgdesc = Explicit repository enrollment, certificate refresh, authenticated transitions and revocation quarantine
+	pkgver = 0.4.1
+	pkgrel = 1
+	url = https://github.com/Gabriel-Kahen/cachy-asahi
+	arch = any
+	license = MIT
+	checkdepends = bubblewrap
+	checkdepends = util-linux
+	depends = python>=3.11
+	depends = gnupg
+	depends = pacman
+	depends = coreutils
+	depends = libarchive
+	options = !strip
+	options = !debug
+	source = private-source.tar.gz
+	source = test_release.py
+	source = cachy-asahi-repository-enrollment
+	source = test_package.py
+	source = README.md
+	source = source-provenance.json
+	source = payload-map.json
+	source = NOTICE
+	source = LICENSE
+	sha256sums = 75813ec3948ae262af4cef39d3d873ef3546827b0d6f1d1c050de2fe2bdad3c4
+	sha256sums = 7ee9e693d4574c6bb11dcc927937475742b9fa7a6f8e988608532c1e1bab5f2e
+	sha256sums = 00bdeb9085ad3b12badc9a035ae3dfdfb7599ccf541fda9637d816b6beb0ecc5
+	sha256sums = b9a4c0d016c4791847e6e3428006f822c7e343efa72f553de4fc42b4065c8a19
+	sha256sums = 5969fb354571b17c0036fee62e51c68012129927b4a0d99668201c659d944c9c
+	sha256sums = be1fb5c06ab92450392e00f2209059d72ec95928a9f137cdb77ca945c332753c
+	sha256sums = c6d1d5268e2a8ba95ec5dc51fd7972a1a9fa53e8a446f8137e551c46d665cda2
+	sha256sums = 1f7211df407aefc6342510ec1d7d53f55252914a53886736a5d92debfb71e31e
+	sha256sums = 51a352b3e94757560538ca5866bef929de5ec4864e5893fc635f291f7a5926c7
+
+pkgname = cachy-asahi-repository-enrollment
