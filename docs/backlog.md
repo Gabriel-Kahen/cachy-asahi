@@ -100,6 +100,12 @@ only the Fish package and exercised staging, comparison and withdrawal.
   with matching AT-SPI focus and CUPS spool evidence. The separate
   ScreenCast software DRM/GBM and seatd preflight passed. The first full
   ScreenCast run held during Hyprland shutdown and restored vendor Qt.
+  On December 1, an exact vendor Qt checkpoint passed picker selection,
+  a 1280 × 800 PipeWire frame and session closure with the same
+  Documents FUSE mount active until closure. Independent stopped
+  readback verified clean retirement, 629 restored package rows and
+  362 protected paths. Full ScreenCast with project Qt and with the
+  vendor provider restored after a swap still need their own receipts.
   [Full-build record](../scripts/integration/qt612_full_16k_preflight/README.md)
   · [Package evidence](../scripts/integration/qt612_full_16k_preflight/PACKAGING.md)
   · [Installed lifecycle](../scripts/integration/qt612_installed_16k_preflight/README.md#corrected-installed-trial-november-26-2026)
@@ -108,7 +114,7 @@ only the Fish package and exercised staging, comparison and withdrawal.
   · [6.12.0-3 scoped replacement](../scripts/integration/qt612_r132_replacement/README.md#corrected-scoped-guest-trial-november-27)
   · [6.12.0-4 verified parity lifecycle](../scripts/integration/qt612_r132_replacement/PARITY-TRIAL.md#verified-installed-lifecycle-on-november-28)
   · [Scoped desktop diagnostics](../scripts/integration/qt629_desktop_trial/README.md#november-29-lower-memory-arm64-run)
-  · [Full ScreenCast evidence](../scripts/integration/qt629_portal_probe/README.md#november-29-full-screencast-rehearsal)
+  · [Documents and ScreenCast evidence](validation/asahi629-documents-screencast-20261201.md)
 - The virtual desktop successor requires a terminal event after guest
   cleanup, bounded UART EOF, and outer-reader verification before accepting
   frames. The retained-input run `45731218357` authenticated all 45 tooling objects,

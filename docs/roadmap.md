@@ -39,8 +39,11 @@ Weston/Pixman and Lavapipe checks passed at all three checkpoints. The
 inventory restored byte for byte and all 362 protected entries matched.
 The ARM64 desktop trial verified XWayland EGL and GLX presentation,
 Qt widget accessibility focus, and CUPS submission with the matching
-spool PDF at all three checkpoints. Full Hyprland ScreenCast and physical
-M2 qualification remain open.
+spool PDF at all three checkpoints. In a separate Asahi629 guest,
+the vendor Qt provider passed full Hyprland ScreenCast with a live
+Documents FUSE mount and independent stopped readback. Full ScreenCast
+with project Qt and after restoring vendor Qt remain open, as does
+physical M2 qualification.
 [Qtbase validation](validation/qtbase612-emulated-arm16k-configure-20261118.md)
 · [QtCore link](validation/qtbase612-emulated-arm16k-qtcore-link-20261118.md)
 · [QtGui link](validation/qtbase612-emulated-arm16k-qtgui-link-20261122.md)
@@ -49,6 +52,7 @@ M2 qualification remain open.
 · [Scoped 6.12.0-3 provider swap](../scripts/integration/qt612_r132_replacement/README.md#corrected-scoped-guest-trial-november-27)
 · [6.12.0-4 build evidence and installed trial](../scripts/integration/qt612_r132_replacement/PARITY-TRIAL.md#verified-installed-lifecycle-on-november-28)
 · [Desktop checkpoint evidence](../scripts/integration/qt629_desktop_trial/README.md#november-29-lower-memory-arm64-run)
+· [Documents and ScreenCast evidence](validation/asahi629-documents-screencast-20261201.md)
 
 An earlier direct boot of the stock Asahi kernel with an auxiliary
 initramfs reached the installed systemd's `basic.target` in emulation.
