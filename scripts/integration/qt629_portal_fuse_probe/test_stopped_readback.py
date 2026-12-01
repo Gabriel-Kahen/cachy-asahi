@@ -108,17 +108,28 @@ class HostCustody(unittest.TestCase):
         work = Path("/fixture/attempt-01/live")
         auth = work.parent / "authority.ROOT.json"
         paths = dict(source="/fixture/source", staging="/fixture/staging", preceding_authority="/fixture/previous",
+                     seed="/fixture/seed.img", control_boot="/fixture/control-boot",
+                     control="/fixture/control", transaction_kernel="/fixture/transaction-kernel",
                      successor_kernel="/fixture/fuse/Image", successor_config="/fixture/fuse/config")
         args = ["-I", "-B", "/src/scripts/integration/qt629_portal_fuse_probe/documents_actor.py", "live", "a" * 64]
         roles = {
             "/out": [str(work / "actor"), True], "/src": [paths["source"], False],
             "/inputs/staging": [paths["staging"], False],
+            "/inputs/seed/seed-root.img": [paths["seed"], False],
+            "/inputs/control-boot": [paths["control_boot"], False],
             "/inputs/preparation.json": [str(work.parent / "PREPARATION.json"), False],
             "/inputs/guest-plan.json": [str(work.parent / "guest-plan.json"), False],
             "/inputs/authority.json": [str(auth), False],
             "/inputs/preceding-authority.json": [paths["preceding_authority"], False],
             "/inputs/successor/Image": [paths["successor_kernel"], False],
             "/inputs/successor/config": [paths["successor_config"], False],
+            "/inputs/control/verified-candidate": ["/fixture/control/verified-candidate", False],
+            "/inputs/control/independent-readback-PASS.json": ["/fixture/control/independent-readback-PASS.json", False],
+            "/inputs/control/assembly-only-receipt.json": ["/fixture/control/assembly-only-receipt.json", False],
+            "/inputs/control/independent-database-paths.txt": ["/fixture/control/independent-database-paths.txt", False],
+            "/inputs/control/independent-e2fsck.log": ["/fixture/control/independent-e2fsck.log", False],
+            "/inputs/transaction-kernel/Image": ["/fixture/transaction-kernel/Image", False],
+            "/inputs/transaction-kernel/config": ["/fixture/transaction-kernel/config", False],
         }
 
         def check():
@@ -126,8 +137,14 @@ class HostCustody(unittest.TestCase):
 
         check()
         for key, value in (("/inputs/successor/Image", ["/stock/Image", False]), ("/out", ["/foreign/output", True]),
-                           ("/extra", ["/fixture/unreviewed", True])):
+                           ("/extra", ["/fixture/unreviewed", True]), ("/extra", ["/fixture/unreviewed", False]),
+                           ("/inputs/seed/seed-root.img", ["/fixture/different-seed.img", False]),
+                           ("/inputs/control-boot", [paths["control_boot"], 0])):
             with self.subTest(key=key), patch.dict(roles, {key: value}), self.assertRaises(ValueError):
+                check()
+        for key in ("/inputs/control/verified-candidate", "/inputs/seed/seed-root.img", "/inputs/transaction-kernel/Image"):
+            with self.subTest(missing=key), patch.dict(roles), self.assertRaises(ValueError):
+                del roles[key]
                 check()
 
     def test_refuses_mismatched_preparation_or_invocation(self):

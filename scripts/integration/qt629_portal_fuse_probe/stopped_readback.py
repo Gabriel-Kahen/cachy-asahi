@@ -29,6 +29,8 @@ RECEIPT = "documents-portal.json"
 RECEIPT_LIMIT = 4096
 PRECEDING = {"bytes": 7685, "sha256": "fc727bb745bc16a917917b1e32a2aa3f7809e910ecc8db355562499361461ea3"}
 PROTECTED = {"bytes": 88933, "sha256": "b4d84a4eacba5e57264bdaca91b68034e87cbd4d997975c55e1f2da3688218a7"}
+CONTROL_BINDS = ("verified-candidate", "independent-readback-PASS.json", "assembly-only-receipt.json",
+                 "independent-database-paths.txt", "independent-e2fsck.log")
 DOCKER = Path.home() / "bin/docker"
 DOCKER_SHA = "e966e0e6ea215b74fdbee17fbe7ed8bff15b65930bfc8e131652ceae4ed0210e"
 need = T.need
@@ -178,6 +180,8 @@ def invocation_paths(invocation, work, prep, authority, authority_sha, *, actor=
         "/out": [str(work / "actor"), True],
         "/src": [paths["source"], False],
         "/inputs/staging": [paths["staging"], False],
+        "/inputs/seed/seed-root.img": [paths["seed"], False],
+        "/inputs/control-boot": [paths["control_boot"], False],
         "/inputs/preparation.json": [str(work.parent / "PREPARATION.json"), False],
         "/inputs/guest-plan.json": [str(work.parent / "guest-plan.json"), False],
         "/inputs/authority.json": [str(authority), False],
@@ -185,12 +189,15 @@ def invocation_paths(invocation, work, prep, authority, authority_sha, *, actor=
         "/inputs/successor/Image": [paths["successor_kernel"], False],
         "/inputs/successor/config": [paths["successor_config"], False],
     }
+    for role, target, leaves in (("control", "control", CONTROL_BINDS),
+                                 ("transaction_kernel", "transaction-kernel", ("Image", "config"))):
+        expected.update({f"/inputs/{target}/{leaf}": [str(Path(paths[role]) / leaf), False] for leaf in leaves})
     if additional is not None:
         expected.update(additional)
     argv = ["-I", "-B", f"/src/scripts/integration/qt629_portal_fuse_probe/{actor}.py", "live", authority_sha]
-    need(invocation["actor_args"] == argv and all(roles.get(dest) == pair for dest, pair in expected.items())
+    need(invocation["actor_args"] == argv and roles == expected
          and all(type(pair) is list and len(pair) == 2 and pair[1] is (dest == "/out") for dest, pair in roles.items()),
-         "Invoked actor command or bound Documents and output paths differ")
+         "Invoked actor command or exact bind roster differs")
 
 
 def independent_absence(unit, cid, scope_group, actor_group, nonce, *, lane="documents"):
