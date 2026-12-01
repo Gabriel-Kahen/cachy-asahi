@@ -795,7 +795,7 @@ jobs:
                   subprocess.run([sys.executable, '-I', '-B', '-Werror::ResourceWarning', str(source / 'test_package.py'),
                                   '--recipe-root', str(recipe), '--srcdir', str(source),
                                   '--hide-checkout', str(Path.cwd())], check=True)
-          for package in ('cachy-asahi-first-login-ui', 'cachy-asahi-first-login-ui02'):
+          for package in ('cachy-asahi-first-login-ui', 'cachy-asahi-first-login-ui02', 'cachy-asahi-first-login-ui03'):
               for filename in ('test_bridge.py', 'test_delivery.py'):
                   subprocess.run([sys.executable, '-I', '-B', '-Werror::ResourceWarning',
                                   str(Path('packages/tools') / package / filename)], check=True)

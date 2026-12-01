@@ -14,7 +14,7 @@ import tarfile
 import tempfile
 
 HERE = Path(__file__).resolve().parent
-UI = HERE.parents[2] / 'packages/tools/cachy-asahi-first-login-ui02'
+UI = HERE.parents[2] / 'packages/tools/cachy-asahi-first-login-ui03'
 ENTRY = 'io.github.GabrielKahen.CachyAsahiFirstLogin'
 PACKAGES = {
     'cachy-asahi-first-login-0.1.0-3-any.pkg.tar.xz': (

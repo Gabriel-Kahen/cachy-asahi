@@ -43,9 +43,6 @@ def window_class():
     from gi.repository import Gtk, GLib
 
     class Window(Gtk.ApplicationWindow):
-        # The installed launcher loads this module through runpy.
-        __gtype_name__ = 'CachyAsahiFirstLoginWindow'
-
         def __init__(self, app, client):
             super().__init__(application=app, title='Set up your Cachy-Asahi settings', default_width=680, default_height=720)
             self.client, self.busy, self.closing = client, False, False

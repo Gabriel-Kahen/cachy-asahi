@@ -16,7 +16,7 @@ desktop entry and runtime files with this checkout.
 
 ```sh
 trial="$(mktemp -d)"
-cp -a packages/tools/cachy-asahi-first-login-ui02 "$trial/recipe"
+cp -a packages/tools/cachy-asahi-first-login-ui03 "$trial/recipe"
 (cd "$trial/recipe" && makepkg --nodeps --check --noconfirm)
 python3 -I -B scripts/integration/first_login_desktop_entry/run.py \
   --preview-packages "$PREVIEW_PACKAGES" \
