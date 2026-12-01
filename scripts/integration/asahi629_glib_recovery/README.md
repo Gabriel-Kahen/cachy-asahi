@@ -5,6 +5,9 @@ R132 kernel. It tests the signed vendor GLib upgrade from 2.88.3-1 to
 2.90.1-1 and the exact signed inverse. Both transactions leave the other
 package rows and protected platform files intact.
 
+The steps below describe the December 1 run. A fresh run needs current TEST
+media, a new reviewed operand selection and new one-use authority.
+
 1. Use `rebind.py` to stage the selected public TEST transport and a fresh
    nonce. The staged runner and both authority templates are unissued.
 2. Run the exact-command cold and warm denial replays under the host owner

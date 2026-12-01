@@ -18,8 +18,8 @@ R = run_path(str(HERE / "raw_ext4.py"))
 REPO = HERE.parents[2] if (HERE.parents[2] / R["CAPTURE"]).is_file() else Path.cwd()
 CAPTURE = SimpleNamespace(**run_path(str(REPO / R["CAPTURE"])))
 MKE2FS = shutil.which("mke2fs")
-DEBUGFS = R["DEBUGFS"]
-E2FSCK = R["E2FSCK"]
+DEBUGFS = Path(shutil.which("debugfs") or R["DEBUGFS"]).resolve()
+E2FSCK = Path(shutil.which("e2fsck") or R["E2FSCK"]).resolve()
 UUID = R["ROOT_UUID"]
 SMALL = 16 << 20
 LOCAL = "var/lib/pacman/local"
@@ -101,6 +101,7 @@ def make_image(image, *, overrides=None, links=None, extra_commands="", uuid=UUI
 @unittest.skipUnless(MKE2FS and DEBUGFS.is_file() and E2FSCK.is_file(), "e2fsprogs required")
 class StoppedRootTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.dict(R["acquire"].__globals__, DEBUGFS=DEBUGFS, E2FSCK=E2FSCK))
         working = TemporaryDirectory(prefix="glib-stopped-ext4-test-")
         self.addCleanup(working.cleanup)
         self.image = Path(working.name) / "scratch.raw"
