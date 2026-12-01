@@ -116,10 +116,22 @@ def run(a):
  return value
 
 def main(argv=None):
- p=argparse.ArgumentParser(description=__doc__)
- for name in('inventory','advisories','provenance','output'):p.add_argument('--'+name,type=Path,required=True)
- p.add_argument('--max-age-hours',type=int,default=24);p.add_argument('--as-of',help='UTC report time for reproducible offline replay; defaults to current UTC');a=p.parse_args(argv)
- try:value=run(a)
- except(OSError,ValueError,TypeError,KeyError,RecursionError)as error:print('advisory monitor: '+str(error),file=sys.stderr);return 2
- print(json.dumps(dict(output=str(a.output.absolute()),summary=value['summary'],cache_stale=value['cache']['cache_stale'],arm_security_status='UNKNOWN'),sort_keys=True));return 0
+ p = argparse.ArgumentParser(description=__doc__)
+ for name in ('inventory', 'advisories', 'provenance', 'output'):
+  p.add_argument('--' + name, type=Path, required=True)
+ p.add_argument('--max-age-hours', type=int, default=24)
+ p.add_argument('--as-of', help='UTC report time for offline replay (default: current UTC)')
+ p.add_argument('--require-fresh', action='store_true',
+                help='exit 3 after retaining the report if the cache exceeds the retrieval age limit')
+ args = p.parse_args(argv)
+ try:
+  value = run(args)
+ except (OSError, ValueError, TypeError, KeyError, RecursionError) as error:
+  print('advisory monitor: ' + str(error), file=sys.stderr)
+  return 2
+ cache_stale = value['cache']['cache_stale']
+ print(json.dumps(dict(output=str(args.output.absolute()), summary=value['summary'],
+                       cache_stale=cache_stale, arm_security_status='UNKNOWN'), sort_keys=True))
+ return 3 if args.require_fresh and cache_stale else 0
+
 if __name__=='__main__':raise SystemExit(main())
