@@ -1,30 +1,32 @@
 # Optional owner-aware benchmark RSS
 
-Declare both instrumentation fields in the complete experiment config before
-freezing, and use the existing `benchmark.py run ... --platform-metrics` flag:
+For new source trials, freeze a fresh plan with `benchmark_v2.py prepare-plan`
+and run it with `benchmark_v2.py run ... --platform-metrics`. Declare both
+instrumentation fields in the complete experiment config before freezing:
 
 ```json
 "platform_metrics": {"interval_seconds": 0.1},
 "owned_rss": {"interval_seconds": 0.5}
 ```
 
-`owned_rss` is separately optional. Without it, platform capture retains the
-existing unavailable legacy RSS fields. Default execution and paired_zlib
-interfaces are unchanged; this adds no implicit PID sampler or new command-line
-flag. Plans must predeclare instrumentation and pin the actual sources before
-trials; neither retrospective changes nor mixed instrumentation are accepted.
+The v2 platform adapter binds `benchmark_owned_process_v2.py` when `owned_rss`
+is declared. During membership churn, the owner lets a clean workload finish
+and retains incomplete RSS with the natural retirement evidence. Replay keeps
+incomplete RSS unavailable for guardrails. The explicit platform RSS trial
+requires usable coverage for admission. See the [v2 commands and evidence
+contract](../performance/owned-retirement-v2.md) and the [platform capture
+guide](platform-metrics-integration.md).
 
-This feature requires Root's separate adoption of the prepared shared core,
+## Historical v1 source and evidence
+
+Replay retained v1 plans with their original pinned runner, adapter, and owner.
+The original opt-in instrumentation used the prepared shared core,
 SHA256 `83444522f4dfede67f6965ea75de8411b9e34510c04d40571fe439c223294e8f`, and
-the platform adapter's pin-only update, SHA256
+the pin-only platform adapter, SHA256
 `863442bfeb274b7dcfec540c33fd4632498e58a5672a3b466aca6bc6fc46b9bd`.
-This packet changes neither dependency. Freeze refuses the wrong core. The
-benchmark passes the built-in `rss_interval` through a temporary owner facade;
-that facade is restored in `finally`. Only the owner scans numeric PIDs while
-holding exclusive non-reaping wait ownership. No sensor thread receives a PID,
-no arbitrary observation callback is added, and no benchmark code probes or
-signals a retired group. Existing output/retirement behavior stays with the
-shared supervisor and platform adapter.
+The historical runner passes the built-in `rss_interval` through a temporary
+owner facade restored in `finally`. Only the owner scans numeric PIDs while
+holding exclusive non-reaping wait ownership.
 
 ## Meanings and strict replay
 

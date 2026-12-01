@@ -1,6 +1,6 @@
 # Optional platform capture in the benchmark harness
 
-`benchmark.py run --platform-metrics` is an explicit, frozen instrumentation mode.
+`benchmark_v2.py run --platform-metrics` is an explicit, frozen instrumentation mode.
 It runs the trusted argv workload, samples the pinned read-only platform collector
 concurrently, and stores raw readings plus a summary clipped to that workload's
 same-boot monotonic window. It starts no collector subprocess, changes no system
@@ -27,10 +27,10 @@ Add this field to the existing complete experiment config *before* freezing:
 Use the established state, conditions and workload preparation procedure:
 
 ```bash
-python3 -I -B scripts/benchmarks/benchmark.py prepare-plan \
+python3 -I -B scripts/benchmarks/benchmark_v2.py prepare-plan \
   --config experiment.json --baseline baseline.json \
   --candidate-state candidate.json --output frozen-plan.json
-python3 -I -B scripts/benchmarks/benchmark.py run \
+python3 -I -B scripts/benchmarks/benchmark_v2.py run \
   --plan frozen-plan.json --slot 0 --state baseline.json \
   --conditions conditions.json --cwd /existing/private-workload-dir \
   --output /existing/private-parent/fresh-trial-0 --platform-metrics
