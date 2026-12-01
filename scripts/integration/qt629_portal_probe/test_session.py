@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """ScreenCast refusal controls with no compositor, devices or media server."""
 
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import json
 from pathlib import Path
 from runpy import run_path
@@ -20,6 +20,13 @@ DIGEST = "a" * 64
 MODE = dict(name="Virtual-1", width=1024, height=768, x=0, y=0, transform=0, scale=1.0, disabled=False)
 MONITOR_BODY = json.dumps([MODE]).encode()
 MONITOR_LABEL = "Screen 0 at 0, 0 (1024x768) (Virtual-1)"
+DOCUMENTS_READY = {
+    "status": "PASS_DOCUMENTS_FUSE_READINESS_ONLY", "nonce": NONCE, "retirement": "NOT RUN",
+    "screencast": "NOT RUN", "physical_m2": "NOT RUN",
+    "documents": {"pid": 22, "supervisor_pid": 20, "start_ticks": 185,
+                  "mount_namespace": 701, "owner": ":1.3"},
+    "mount": {"id": 82, "device": "0:13", "point": "/tmp/qtc-4s926lsv/doc", "filesystem": "fuse.portal"},
+}
 
 
 class MonitorClock:
@@ -258,6 +265,121 @@ while True:
             with self.assertRaisesRegex(ValueError, "outside guest"):
                 S.run(SimpleNamespace(nonce=NONCE))
             binary.assert_not_called()
+
+    def test_shared_documents_requires_exact_handoff_and_vendor_qt(self):
+        runtime = Path("/tmp/qtc-4s926lsv")
+        args = dict(preflight_only=False, qt_version="6.12.0-3", seat_pid=24, documents_runtime=runtime,
+                    documents_bus_pid=21, documents_permission_store_pid=23, documents_pid=22,
+                    documents_supervisor_pid=20, documents_probe=S.DOCUMENTS_PROBE, documents_probe_sha256=DIGEST)
+        self.assertIsNone(S.documents_scope(SimpleNamespace()))
+        with (patch.object(S.os, "getppid", return_value=20),
+              patch.object(Path, "resolve", autospec=True, side_effect=lambda path, **_: path)):
+            self.assertEqual(S.documents_scope(SimpleNamespace(**args)).runtime, runtime)
+            for changes in ({"documents_bus_pid": 22}, {"documents_supervisor_pid": 30},
+                            {"qt_version": "6.12.0-4"}, {"preflight_only": True},
+                            {"documents_runtime": Path("/tmp/qtc-oversized")}, {"documents_pid": None}):
+                with self.subTest(changes=changes), self.assertRaises(ValueError):
+                    S.documents_scope(SimpleNamespace(**(args | changes)))
+
+    def test_documents_readiness_uses_pinned_witness_and_stable_shared_services(self):
+        shared = SimpleNamespace(runtime=Path("/tmp/qtc-4s926lsv"), bus_pid=21, permission_store_pid=23,
+                                 pid=22, supervisor_pid=20, probe=S.DOCUMENTS_PROBE, probe_sha256=DIGEST)
+        address = "unix:path=" + str(shared.runtime / "bus")
+        status = SimpleNamespace(returncode=0, stderr=b"", stdout=json.dumps(DOCUMENTS_READY).encode())
+        command = Mock(return_value=status)
+        services = Mock(return_value=("socket", 40))
+        pin = Mock(return_value=DIGEST)
+        with patch.dict(S.documents_readiness.__globals__, {"helper_command": command, "shared_services": services,
+                                                             "witness_source": pin}):
+            args = SimpleNamespace(nonce=NONCE)
+            self.assertEqual(S.documents_readiness(args, shared, address), (DOCUMENTS_READY, ("socket", 40)))
+            call = command.call_args
+            self.assertEqual(call.args[1][-8:], ["--runtime", str(shared.runtime), "--bus-pid", "21",
+                                                 "--documents-pid", "22", "--supervisor-pid", "20"])
+            self.assertEqual(call.kwargs["seconds"], 12)
+            services.side_effect = [("socket", 40), ("socket", 41)]
+            with self.assertRaisesRegex(ValueError, "scope or identity differs"):
+                S.documents_readiness(args, shared, address)
+            services.side_effect = None
+            pin.return_value = "f" * 64
+            command.reset_mock()
+            with self.assertRaisesRegex(ValueError, "witness or its dependency differs"):
+                S.documents_readiness(args, shared, address)
+            command.assert_not_called()
+
+    def test_shared_runtime_checks_documents_around_closed_frame_and_retires_only_local_groups(self):
+        requests = "".join(f"QT629_PORTAL_REQUEST {method} /org/freedesktop/portal/desktop/request/"
+                           f"1_10/{token}_{NONCE}\n" for method, token in
+                           (("CreateSession", "create"), ("SelectSources", "select"), ("Start", "start")))
+        transcript = requests + f"QT629_PORTAL_FRAME_SESSION_CLOSED {NONCE} 35 :1.9 42 1024x768 {DIGEST}\n"
+        args = SimpleNamespace(nonce=NONCE, width=1024, height=768, seat_pid=24, seat_socket=Path("/run/seatd.sock"),
+                               qt_version="6.12.0-3", preflight_only=False, witness=Path("/bin/witness"),
+                               observer=Path("/bin/observer"), gbm_probe=Path("/bin/gbm"),
+                               witness_sha256=DIGEST, observer_sha256=DIGEST, gbm_probe_sha256=DIGEST)
+        events = []
+        pids = dict(zip(("registry", "pipewire", "wireplumber", "compositor", "backend", "portal", "witness"),
+                        range(30, 37), strict=True))
+
+        @contextmanager
+        def owned(_argv, env, retired, role, **_options):
+            events.append("start " + role)
+            self.assertEqual(env["DBUS_SESSION_BUS_ADDRESS"], "unix:path=" + str(runtime / "bus"))
+            self.assertEqual(env["XDG_RUNTIME_DIR"], str(runtime))
+            self.assertNotEqual(env["HOME"], str(runtime))
+            if role == "pipewire":
+                (runtime / "pipewire-0").touch()
+            try:
+                yield SimpleNamespace(pid=pids[role], returncode=0, poll=lambda: None,
+                                      communicate=lambda **_: (transcript.encode(), b""))
+            finally:
+                events.append("retire " + role)
+                retired[role] = {"pid": pids[role], "group_absent_twice": True, "exit": 0}
+                if role == "pipewire":
+                    (runtime / "pipewire-0").unlink()
+
+        def readiness(*_):
+            events.append("Documents ready")
+            return next(observations), ("socket", 40)
+
+        def frame(*argv):
+            events.append("frame closed")
+            return S.frame(*argv)
+
+        shell = {"documents_scope": lambda _: shared, "documents_readiness": readiness,
+                 "shared_services": lambda *_: ("socket", 40), "installed": lambda *_, **__: {},
+                 "verify_seat": lambda *_: None, "virtual_output": lambda: (Path("/dev/dri/card0"), "Virtual-1"),
+                 "gbm_result": lambda _: {}, "bus_owner": lambda *_: True,
+                 "compositor_grace": lambda process: process, "sockets": lambda *_: {"WAYLAND_DISPLAY": "wayland-0"},
+                 "await_monitor": lambda *_: MONITOR_LABEL, "monitor_supported": lambda *_: True,
+                 "find_picker": Mock(side_effect=[(70, 99), None]), "picker_step": lambda *_: "observed", "frame": frame}
+        for change in (False, True):
+            events.clear()
+            shell["find_picker"].side_effect = [(70, 99), None]
+            observations = iter((DOCUMENTS_READY, DOCUMENTS_READY | {"mount": None} if change else DOCUMENTS_READY))
+            with TemporaryDirectory() as temporary:
+                runtime = Path(temporary)
+                (runtime / "bus").touch()
+                (runtime / "doc").mkdir()
+                shared = SimpleNamespace(runtime=runtime, bus_pid=21, permission_store_pid=23)
+                with (patch.dict(S.run.__globals__, shell), patch.object(S.ATSPI, "guest"),
+                      patch.object(S.ATSPI, "executable", return_value={"sha256": DIGEST}),
+                      patch.object(S.ATSPI, "peer"), patch.object(S.ATSPI, "owned", side_effect=owned),
+                      patch.object(S.ATSPI, "wait", side_effect=lambda check, *_: check()),
+                      patch.object(S.VIRTUAL, "bounded", return_value={"error": None, "returncode": 0, "stdout": b""})):
+                    if change:
+                        with self.assertRaisesRegex(ValueError, "Shared Documents changed"):
+                            S.run(args)
+                    else:
+                        result = S.run(args)
+                        self.assertEqual(result["transcript"], transcript)
+                        self.assertEqual(result["documents"], {"before": DOCUMENTS_READY, "after": DOCUMENTS_READY,
+                                                               "bus_pid": 21, "permission_store_pid": 23})
+                        self.assertEqual(result["retired"].keys(), S.DOCUMENTS_RETIRED)
+                self.assertEqual({path.name for path in runtime.iterdir()}, {"doc", "bus"})
+            self.assertEqual([event for event in events if event in ("Documents ready", "frame closed", "start portal")],
+                             ["Documents ready", "start portal", "frame closed", "Documents ready"])
+            self.assertEqual({event.removeprefix("retire ") for event in events if event.startswith("retire ")},
+                             S.DOCUMENTS_RETIRED)
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@
 
 import argparse
 from contextlib import ExitStack, contextmanager
+import ctypes
 import hashlib
 import json
 import os
@@ -20,7 +21,9 @@ from types import SimpleNamespace
 
 
 DEVICES = SimpleNamespace(**run_path(str(Path(__file__).resolve().with_name("devices.py"))))
-ATSPI = SimpleNamespace(**run_path(str(Path(__file__).resolve().parents[1] / "qt629_atspi_probe/run.py")))
+ATSPI_SOURCE = Path(__file__).resolve().parents[1] / "qt629_atspi_probe/run.py"
+PACKAGE_LIFETIME_SOURCE = Path(__file__).resolve().parents[1] / "qt629_portal_fuse_probe/lifetime.py"
+ATSPI = SimpleNamespace(**run_path(str(ATSPI_SOURCE)))
 VIRTUAL = SimpleNamespace(**run_path(str(Path(__file__).resolve().parents[2] / "virtual/common.py")))
 USER = ATSPI.USER
 need = ATSPI.need
@@ -38,6 +41,13 @@ PICKER_ARCHIVE_MEMBER = {
 PORTAL = "org.freedesktop.portal.Desktop"
 BACKEND = "org.freedesktop.impl.portal.desktop.hyprland"
 PERMISSIONS = "org.freedesktop.impl.portal.PermissionStore"
+PERMISSION_EXEC = Path("/usr/lib/xdg-permission-store")
+DOCUMENTS_STAGE = Path("/tmp/documents-witness")
+DOCUMENTS_PROBE = DOCUMENTS_STAGE / "scripts/integration/qt629_portal_fuse_probe/probe.py"
+DOCUMENTS_ATSPI = DOCUMENTS_STAGE / "scripts/integration/qt629_atspi_probe/run.py"
+DOCUMENTS_RUNTIME = re.compile(r"/tmp/qtc-[a-z0-9_]{8}")
+DOCUMENTS_ARGS = ("runtime", "bus_pid", "permission_store_pid", "pid", "supervisor_pid", "probe", "probe_sha256")
+DOCUMENTS_RETIRED = {"registry", "pipewire", "wireplumber", "compositor", "backend", "portal", "witness"}
 PORTAL_CONFIG = "[preferred]\ndefault=none\norg.freedesktop.impl.portal.ScreenCast=hyprland\n"
 BACKEND_CONFIG = f"""screencopy {{
     force_shm = 1
@@ -52,6 +62,7 @@ COMPOSITOR_GRACE_SECONDS = 8
 MONITOR_READY_SECONDS = 15
 MONITOR_QUERY_SECONDS = 4
 MONITOR_RETRY_SECONDS = 0.25
+PR_SET_CHILD_SUBREAPER, PR_GET_CHILD_SUBREAPER = 36, 37
 HELPER_FAILURES = {
     "Probe helper timed out": "timed out",
     "Unexpected helper output": "exceeded its output limit",
@@ -82,25 +93,27 @@ def helper_step(step, seconds):
     raise failure(f"{step} helper {reason} (time limit {seconds:g}s)") from None
 
 
-def helper_command(step, argv, env, *, seconds=5):
+def helper_command(step, argv, env, *, seconds=5, cleanup=None):
     with helper_step(step, seconds):
-        return ATSPI.command(argv, env, seconds=seconds)
+        options = {"cleanup": cleanup} if cleanup is not None else {}
+        return ATSPI.command(argv, env, seconds=seconds, **options)
 
 
-def checked_command(step, argv, env):
-    result = helper_command(step, argv, env)
+def checked_command(step, argv, env, *, cleanup=None):
+    result = helper_command(step, argv, env, cleanup=cleanup)
     need(result.returncode == 0, step + " helper exited unsuccessfully")
     return result.stdout
 
 
-def installed(qt_version, env):
+def installed(qt_version, env, *, cleanup=None):
     expected = PACKAGES | {QT_PROVIDER[qt_version]: qt_version}
-    body = checked_command("Package inventory", ["/usr/bin/pacman", "-Q", "--", *expected], env)
+    options = {"cleanup": cleanup} if cleanup is not None else {}
+    body = checked_command("Package inventory", ["/usr/bin/pacman", "-Q", "--", *expected], env, **options)
     rows = body.decode("ascii").splitlines()
     need(len(rows) == len(expected) and all(len(row.split()) == 2 for row in rows)
          and dict(row.split() for row in rows) == expected, "Selected Asahi629 ScreenCast packages differ")
     need(ATSPI.executable(Path(PICKER)) == PICKER_ARCHIVE_MEMBER
-         and checked_command("Picker package ownership", ["/usr/bin/pacman", "-Qoq", "--", PICKER], env)
+         and checked_command("Picker package ownership", ["/usr/bin/pacman", "-Qoq", "--", PICKER], env, **options)
          == b"xdg-desktop-portal-hyprland\n", "Installed Hyprland picker differs from the selected ALARM archive")
     return expected
 
@@ -291,6 +304,37 @@ def session_stack():
 
 
 @contextmanager
+def package_query_reaping(lifetime):
+    prctl = ctypes.CDLL(None, use_errno=True).prctl
+    zero = ctypes.c_ulong(0)
+    owner = os.getpid()
+
+    def apply(option, argument):
+        if prctl(option, argument, zero, zero, zero) != 0:
+            reason = ctypes.get_errno()
+            raise OSError(reason, "Package-query child subreaper: " + os.strerror(reason))
+
+    def state():
+        current = ctypes.c_int()
+        apply(PR_GET_CHILD_SUBREAPER, ctypes.byref(current))
+        return current.value
+
+    def restore():
+        apply(PR_SET_CHILD_SUBREAPER, zero)
+        need(state() == 0, "Package-query child subreaper did not retire")
+
+    need(state() == 0 and not lifetime.children(owner), "Expected a childless ordinary session without a subreaper")
+    with session_stack() as scope:
+        apply(PR_SET_CHILD_SUBREAPER, ctypes.c_ulong(1))
+        scope.callback(restore)
+        need(state() == 1, "Package-query child subreaper did not start")
+        yield lifetime.reap_group
+        need(not lifetime.children(owner), "Adopted child survived package-query retirement")
+        time.sleep(0.05)
+        need(not lifetime.children(owner), "Adopted child survived package-query retirement")
+
+
+@contextmanager
 def compositor_grace(owned):
     # The shared supervisor still forces a stuck group and refuses forced retirement.
     with owned as process:
@@ -308,38 +352,117 @@ def failure_text(error):
     return message[:284] + " | " + notes[-1][:144] if notes else message[:431]
 
 
+def documents_scope(args):
+    chosen = {name: getattr(args, "documents_" + name, None) for name in DOCUMENTS_ARGS}
+    if all(value is None for value in chosen.values()):
+        return None
+    need(all(value is not None for value in chosen.values()) and not args.preflight_only
+         and args.qt_version == "6.12.0-3", "Expected a complete Documents handoff on the vendor Qt checkpoint")
+    shared = SimpleNamespace(**chosen)
+    pids = (shared.bus_pid, shared.permission_store_pid, shared.pid, shared.supervisor_pid, args.seat_pid)
+    need(all(type(pid) is int and 1 < pid < 1 << 31 for pid in pids) and len(set(pids)) == len(pids)
+         and os.getppid() == shared.supervisor_pid, "Expected distinct services of the direct Documents supervisor")
+    need(DOCUMENTS_RUNTIME.fullmatch(str(shared.runtime)) and shared.runtime.resolve(strict=True) == shared.runtime
+         and shared.probe == DOCUMENTS_PROBE and HEX.fullmatch(shared.probe_sha256),
+         "Expected the exact shared Documents runtime and staged witness")
+    return shared
+
+
+def witness_source(path):
+    need(path.resolve(strict=True) == path, "Expected a canonical Documents witness source")
+    for directory in path.parents:
+        if not directory.is_relative_to(DOCUMENTS_STAGE):
+            break
+        info = directory.lstat()
+        need(stat.S_ISDIR(info.st_mode) and info.st_uid == info.st_gid == 0 and not info.st_mode & 0o022,
+             "Documents witness directory is not privately staged")
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK), "rb") as stream:
+        info = os.fstat(stream.fileno())
+        need(stat.S_ISREG(info.st_mode) and info.st_uid == info.st_gid == 0 and not info.st_mode & 0o022
+             and info.st_nlink == 1 and 0 < info.st_size <= 128 << 10, "Invalid staged Documents witness source")
+        raw = stream.read(info.st_size + 1)
+        need(len(raw) == info.st_size
+             and ATSPI.identity(info) == ATSPI.identity(os.fstat(stream.fileno())) == ATSPI.identity(path.lstat()),
+             "Staged Documents witness source changed")
+    return hashlib.sha256(raw).hexdigest()
+
+
+def shared_services(shared, address):
+    bus = ATSPI.peer(shared.runtime / "bus", shared.bus_pid)
+    store = Path("/proc") / str(shared.permission_store_pid)
+    parent, group, sid, start = proc_fields(store)
+    need((parent, group, sid) == (shared.supervisor_pid, shared.permission_store_pid, shared.permission_store_pid)
+         and start > 0 and os.path.samestat((store / "exe").stat(), PERMISSION_EXEC.stat())
+         and bus_owner(address, PERMISSIONS, SimpleNamespace(pid=shared.permission_store_pid), ATSPI.ENV,
+                       "Shared PermissionStore owner lookup") == shared.permission_store_pid,
+         "Shared PermissionStore lifetime, executable or bus owner differs")
+    return bus, start
+
+
+def documents_readiness(args, shared, address):
+    services = shared_services(shared, address)
+    need(witness_source(shared.probe) == shared.probe_sha256
+         and witness_source(DOCUMENTS_ATSPI) == witness_source(ATSPI_SOURCE),
+         "Staged Documents witness or its dependency differs")
+    argv = ["/usr/bin/python3", "-I", "-B", str(shared.probe), "--nonce", args.nonce, "documents",
+            "--runtime", str(shared.runtime), "--bus-pid", str(shared.bus_pid),
+            "--documents-pid", str(shared.pid), "--supervisor-pid", str(shared.supervisor_pid)]
+    result = helper_command("Documents readiness", argv, ATSPI.ENV, seconds=12)
+    need(result.returncode == 0 and not result.stderr, "Selected Documents readiness witness failed")
+    row = json.loads(result.stdout, object_pairs_hook=ATSPI.unique)
+    need(type(row) is dict and row.keys() == {"status", "nonce", "documents", "mount", "retirement",
+                                             "screencast", "physical_m2"}
+         and row["status"] == "PASS_DOCUMENTS_FUSE_READINESS_ONLY" and row["nonce"] == args.nonce
+         and row["retirement"] == row["screencast"] == row["physical_m2"] == "NOT RUN"
+         and type(row["documents"]) is dict and row["documents"].get("pid") == shared.pid
+         and row["documents"].get("supervisor_pid") == shared.supervisor_pid
+         and type(row["mount"]) is dict and row["mount"].get("point") == str(shared.runtime / "doc")
+         and row["mount"].get("filesystem") == "fuse.portal"
+         and shared_services(shared, address) == services, "Shared Documents readiness scope or identity differs")
+    return row, services
+
+
 def run(args):
     ATSPI.guest(args.nonce)
     need(10 <= args.width <= 2048 and 10 <= args.height <= 2048 and args.seat_pid > 1,
          "Expected a bounded synthetic display mode and selected seatd PID")
+    shared = documents_scope(args)
     for role in ("witness", "observer", "gbm_probe"):
         pin = getattr(args, role + "_sha256")
         need(HEX.fullmatch(pin) and ATSPI.executable(getattr(args, role))["sha256"] == pin, role + " bytes differ")
-    packages = installed(args.qt_version, ATSPI.ENV)
+    if shared:
+        # The privileged supervisor rehashes this source into the root-owned executable stage.
+        lifetime = SimpleNamespace(**run_path(str(PACKAGE_LIFETIME_SOURCE)))
+        with package_query_reaping(lifetime) as cleanup:
+            packages = installed(args.qt_version, ATSPI.ENV, cleanup=cleanup)
+    else:
+        packages = installed(args.qt_version, ATSPI.ENV)
     verify_seat(args.seat_socket, args.seat_pid)
     card, connector = virtual_output()
     retired = {}
     with session_stack() as stack:
-        work = stack.enter_context(tempfile.TemporaryDirectory(dir="/tmp", prefix="qtc-"))
-        runtime = Path(work)
+        work = stack.enter_context(tempfile.TemporaryDirectory(
+            dir=shared.runtime if shared else "/tmp", prefix="screencast-" if shared else "qtc-"))
+        runtime = shared.runtime if shared else Path(work)
         bus = runtime / "bus"
         address = "unix:path=" + str(bus)
-        config = runtime / "config/xdg-desktop-portal"
+        config = Path(work) / "config/xdg-desktop-portal"
         config.mkdir(parents=True)
         (config / "hyprland-portals.conf").write_text(PORTAL_CONFIG)
         backend_config = config.parent / "hypr"
         backend_config.mkdir()
         (backend_config / "xdph.conf").write_text(BACKEND_CONFIG)
-        hypr = runtime / "minimal.lua"
+        hypr = Path(work) / "minimal.lua"
         hypr.write_text(HYPRLAND_CONFIG)
-        conf = runtime / "bus.conf"
-        conf.write_text(ATSPI.BUS_CONFIG.format(socket=bus))
-        env = ATSPI.ENV | {"HOME": work, "TMPDIR": work, "XDG_RUNTIME_DIR": work,
+        if not shared:
+            conf = runtime / "bus.conf"
+            conf.write_text(ATSPI.BUS_CONFIG.format(socket=bus))
+        env = ATSPI.ENV | {"HOME": work, "TMPDIR": work, "XDG_RUNTIME_DIR": str(runtime),
             "XDG_CONFIG_HOME": str(config.parent), "XDG_DATA_HOME": work + "/data", "XDG_STATE_HOME": work + "/state",
             "XDG_CACHE_HOME": work + "/cache", "XDG_DATA_DIRS": "/usr/share",
             "XDG_SESSION_TYPE": "wayland", "XDG_CURRENT_DESKTOP": "Hyprland",
             "DBUS_SESSION_BUS_ADDRESS": address, "DBUS_SYSTEM_BUS_ADDRESS": address, "AT_SPI_BUS_ADDRESS": address,
-            "PIPEWIRE_RUNTIME_DIR": work, "PIPEWIRE_REMOTE": "pipewire-0", "QT_QPA_PLATFORM": "wayland",
+            "PIPEWIRE_RUNTIME_DIR": str(runtime), "PIPEWIRE_REMOTE": "pipewire-0", "QT_QPA_PLATFORM": "wayland",
             "SEATD_SOCK": str(args.seat_socket), "LIBSEAT_BACKEND": "seatd", "AQ_DRM_DEVICES": str(card),
             "GBM_ALWAYS_SOFTWARE": "1", "LIBGL_ALWAYS_SOFTWARE": "1", "GALLIUM_DRIVER": "llvmpipe",
             "LP_NUM_THREADS": "0", "GALLIVM_PERF": "nopt"}
@@ -355,14 +478,22 @@ def run(args):
             return stack.enter_context(ATSPI.owned(argv, env, retired, role, **options))
 
         def await_name(role, name, process):
-            ATSPI.wait(lambda: bus_owner(address, name, process, env, role + " owner lookup"), (daemon, process), 8, role)
+            ATSPI.wait(lambda: bus_owner(address, name, process, env, role + " owner lookup"),
+                       (*local_bus, process), 8, role)
 
-        daemon = start("bus", ["/usr/bin/dbus-daemon", "--nofork", "--nopidfile", "--config-file=" + str(conf)])
-        ATSPI.wait(lambda: ATSPI.peer(bus, daemon.pid) if bus.exists() else None, (daemon,), 5, "private bus")
+        local_bus, local_permissions = (), ()
+        if shared:
+            shared_services(shared, address)
+        else:
+            daemon = start("bus", ["/usr/bin/dbus-daemon", "--nofork", "--nopidfile", "--config-file=" + str(conf)])
+            ATSPI.wait(lambda: ATSPI.peer(bus, daemon.pid) if bus.exists() else None, (daemon,), 5, "private bus")
+            local_bus = (daemon,)
         registry = start("registry", ["/usr/lib/at-spi2-registryd"])
         await_name("AT-SPI registry", ATSPI.REGISTRY, registry)
-        permissions = start("permissions", ["/usr/lib/xdg-permission-store"])
-        await_name("permission store", PERMISSIONS, permissions)
+        if not shared:
+            permissions = start("permissions", [str(PERMISSION_EXEC)])
+            await_name("permission store", PERMISSIONS, permissions)
+            local_permissions = (permissions,)
         pipewire = start("pipewire", ["/usr/bin/pipewire"])
         pw_socket = runtime / "pipewire-0"
         ATSPI.wait(lambda: ATSPI.peer(pw_socket, pipewire.pid) if pw_socket.exists() else None,
@@ -375,6 +506,8 @@ def run(args):
         label = await_monitor(env, (compositor, policy), connector, args.width, args.height)
         backend = start("backend", ["/usr/lib/xdg-desktop-portal-hyprland"])
         await_name("Hyprland backend", BACKEND, backend)
+        if shared:
+            before, services = documents_readiness(args, shared, address)
         portal = start("portal", ["/usr/lib/xdg-desktop-portal"])
         await_name("portal frontend", PORTAL, portal)
         ATSPI.wait(lambda: monitor_supported(address, env), (portal, backend), 8, "ScreenCast interface")
@@ -389,15 +522,24 @@ def run(args):
         need(witness.returncode == 0 and len(stderr) <= 4096, "ScreenCast witness did not complete")
         captured = frame(stdout, args.nonce, portal.pid, args.width, args.height)
         need(find_picker(backend.pid) is None and all(p.poll() is None for p in
-             (daemon, registry, permissions, pipewire, policy, compositor, backend, portal)),
+             (*local_bus, registry, *local_permissions, pipewire, policy, compositor, backend, portal)),
              "Owned services exited early or the selected picker survived its selection")
         ATSPI.peer(pw_socket, pipewire.pid)
         need(bus_owner(address, PORTAL, portal, env, "Portal frontend owner recheck")
              and bus_owner(address, BACKEND, backend, env, "Hyprland backend owner recheck"),
              "Portal or backend changed bus owner")
-    return {"status": "PASS", "nonce": args.nonce, "packages": packages, "connector": connector,
-            "monitor_label": label, "allocator": allocator, "picker": evidence, "frame": captured, "retired": retired,
-            "physical_m2": "NOT RUN"}
+        if shared:
+            after, final_services = documents_readiness(args, shared, address)
+            need((after, final_services) == (before, services), "Shared Documents changed during ScreenCast")
+    result = {"status": "PASS", "nonce": args.nonce, "packages": packages, "connector": connector,
+              "monitor_label": label, "allocator": allocator, "picker": evidence, "frame": captured, "retired": retired,
+              "physical_m2": "NOT RUN"}
+    if shared:
+        need(retired.keys() == DOCUMENTS_RETIRED and shared_services(shared, address) == services,
+             "ScreenCast or shared Documents services changed during scoped retirement")
+        result.update(documents={"before": before, "after": after, "bus_pid": shared.bus_pid,
+                                 "permission_store_pid": shared.permission_store_pid}, transcript=stdout.decode("ascii"))
+    return result
 
 
 def main():
@@ -410,6 +552,11 @@ def main():
         parser.add_argument("--" + name, type=int, required=True)
     parser.add_argument("--qt-version", choices=("6.12.0-3", "6.12.0-4"), required=True)
     parser.add_argument("--preflight-only", action="store_true", help="Stop after the selected seat and DRM/GBM checks")
+    for name in ("runtime", "probe"):
+        parser.add_argument("--documents-" + name, type=Path)
+    for name in ("bus-pid", "permission-store-pid", "pid", "supervisor-pid"):
+        parser.add_argument("--documents-" + name, type=int)
+    parser.add_argument("--documents-probe-sha256")
     args = parser.parse_args()
 
     def interrupted(_signum, _frame):

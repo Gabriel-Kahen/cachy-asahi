@@ -61,7 +61,7 @@ def args(chroot, args):
             "--clear-groups", "--no-new-privs", "--inh-caps=-all", "--ambient-caps=-all", "--bounding-set=-all", *args]
 
 
-def build(handoff, base):
+def build(handoff, base, *, cleanup=None):
     A = handoff.ATSPI
     destination = base / "bin"
     destination.mkdir(mode=0o755)
@@ -71,9 +71,14 @@ def build(handoff, base):
     relative = "/" + str(base.relative_to(TARGET))
 
     def command(argv, seconds):
-        result = A.command(args(TARGET, argv), A.ENV | {"TMPDIR": relative + "/build"},
-                           seconds=seconds)
-        need(result.returncode == 0, Path(argv[0]).name + " held: " + result.stderr.decode(errors="replace")[:384])
+        options = {"cleanup": cleanup} if cleanup is not None else {}
+        step = Path(argv[0]).name
+        try:
+            result = A.command(args(TARGET, argv), A.ENV | {"TMPDIR": relative + "/build"},
+                               seconds=seconds, **options)
+        except (OSError, ValueError) as error:
+            raise ValueError(step + " helper held: " + str(error)) from error
+        need(result.returncode == 0, step + " held: " + result.stderr.decode(errors="replace")[:384])
         return result.stdout
 
     packages = command(["/usr/bin/pacman", "-Q", "--", *SDK], 10).decode("ascii").splitlines()

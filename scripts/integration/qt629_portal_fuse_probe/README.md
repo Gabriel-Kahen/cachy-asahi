@@ -1,10 +1,15 @@
 # Asahi629 Documents portal FUSE prerequisite
 
-This observer checks the two live prerequisites for a future isolated
-ScreenCast guest. The selected R132 kernel disables `CONFIG_FUSE_FS`.
-The successor must carry its own kernel and config pins and select the
-`cachy_asahi_qt629_fuse_probe=1` boot marker with the existing trial nonce.
-There is no current guest launch path for this marker.
+The Documents-only and combined ScreenCast profiles passed independent
+stopped readback in offline AArch64 QEMU with 16 KiB pages. The combined
+run used vendor Qt 6.12.0-3 and kept the same live Documents mount through
+the ScreenCast session close.
+[Dated validation and checkpoint matrix](../../../docs/validation/asahi629-documents-screencast-20261201.md)
+
+The stock R132 kernel disables `CONFIG_FUSE_FS`. These profiles select the
+pinned FUSE-enabled successor, the `cachy_asahi_qt629_fuse_probe=1` boot
+marker and the trial nonce.
+[Commissioning handoff and stopped readback](COMMISSIONING.md)
 
 Run `device` as guest root before handing any device to the target. It joins
 the kernel's FUSE registration, both sysfs links, and the canonical
@@ -15,7 +20,7 @@ an ioctl or mount.
 python3 -I -B probe.py --nonce "$guest_nonce" device
 ```
 
-The future supervisor must start the genuine selected ALARM
+The commissioning supervisor starts the genuine selected ALARM
 `/usr/lib/xdg-document-portal` as a directly owned process with its own session
 and process group. Use the same private bus, mount namespace and ordinary
 UID/GID as the ScreenCast probe. After the service starts, run this inside
@@ -37,22 +42,20 @@ before emitting `PASS_DOCUMENTS_FUSE_READINESS_ONLY`.
 [Documents method contract](https://github.com/flatpak/xdg-desktop-portal/blob/1.22.1/data/org.freedesktop.portal.Documents.xml#L49-L60)
 · [FUSE mount options](https://github.com/flatpak/xdg-desktop-portal/blob/1.22.1/document-portal/document-portal-fuse.c#L3309-L3316)
 
-The existing target uses `nosuid` and the ordinary probe cannot use a
-setuid helper. The successor needs a separately reviewed mount-authority
-handoff for Documents, with the ordinary frontend and witness restrictions
-preserved. The proposed Documents-only commissioning path gives the signed
+The target and ordinary witness retain their existing restrictions. The
+Documents-only commissioning path gives the signed
 `fusermount3` member its own read-only file mount inside a recursively private
 guest mount namespace. It retains `nosuid` on the surrounding target. An
-owned subreaper must bind the actual helper PID and start time because
+owned subreaper binds the actual helper PID and start time because
 libfuse calls `setsid()` for the auto-unmount helper. The stopped observer
-must verify helper retirement and the mount's absence twice while the
+verifies helper retirement and the mount's absence twice while the
 namespace is still present. A readiness receipt records retirement and
 ScreenCast as `NOT RUN`.
 [Helper detachment](https://github.com/libfuse/libfuse/blob/fuse-3.18.3/util/fusermount.c#L1668-L1677)
 
-The tests model refusal and readiness controls without starting a bus,
-service, VM or FUSE mount. Live guest verification and physical M2 both
-remain `NOT RUN`.
+The tests cover refusal and readiness with synthetic inputs and exercise
+pidfd adoption and reaping with an ordinary detached child on Linux.
+Physical M2 remains `NOT RUN`.
 
 ## November 29 FUSE-enabled reference build
 

@@ -1,5 +1,11 @@
 # Asahi629 Hyprland ScreenCast diagnostic
 
+The December 1 combined profile passed with the Asahi629 vendor Qt
+6.12.0-3 inventory in offline AArch64 QEMU with 16 KiB pages. The same
+Documents mount stayed live through picker selection, one complete
+1280 × 800 PipeWire frame and portal session closure.
+[Dated validation and checkpoint matrix](../../../docs/validation/asahi629-documents-screencast-20261201.md)
+
 Use an owned AArch64 16 KiB Hyprland fixture with one synthetic output,
 an active seat, private D-Bus and PipeWire, and the real portal frontend
 and Hyprland backend. Hyprland needs a DRM/GBM allocator. The
@@ -42,14 +48,11 @@ first observation to be unfocused and the last to be focused before
 selecting. It checks the real frame, button and unchecked restore checkbox.
 On November 28 the actual x86_64 Hyprland picker passed role, focus,
 selection and retirement checks under private Weston 15.0.1 and
-Qt 6.11.2. That run launched the picker directly. The portal stream and
-exact Asahi629 provider coverage remain open.
+Qt 6.11.2. That run launched the picker directly.
 
 The frame witness also passed against a private PipeWire server and a
 64 × 48 synthetic video source. The buffer controls checked padded rows,
 short and out-of-range chunks, corruption flags and unmappable memory.
-Full ScreenCast evidence still needs the selected portal, picker, synthetic
-Hyprland monitor and PipeWire stream on the same guest.
 
 ## Owned Asahi629 session
 
@@ -126,8 +129,9 @@ The adapter binds it to the guest command line, and the session checks
 the actual Hyprland monitor and PipeWire frame dimensions.
 [QEMU device defaults](https://github.com/qemu/qemu/blob/v11.1.3/include/hw/virtio/virtio-gpu.h#L162-L168)
 
-The full ScreenCast lifecycle for the exact ARM16K guest remains on hold.
-The headless Weston diagnostic launch has its own sealed selection.
+The legacy Qt replacement and headless Weston diagnostics each have their
+own sealed selections. Full ScreenCast with the replacement provider and
+after restoring the vendor provider remains open.
 
 [ScreenCast API](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.ScreenCast.html)
 · [Hyprland 1.4.1 backend](https://github.com/hyprwm/xdg-desktop-portal-hyprland/blob/v1.4.1/src/portals/Screencopy.cpp)
@@ -254,7 +258,7 @@ linear DRM modifier. The provider round trip restored the vendor package
 and the protected state. QEMU and the container exited normally and both
 retirement scans were clean. The independent stopped PASS receipt has
 SHA-256 `bd5a16fb5aac4d6e2cbaf87cf056d94aead6b6d5d356d449701a7bbef9ceda26`.
-The full portal request and PipeWire frame remain open.
+That replacement profile exercised DRM/GBM and seat readiness.
 
 ## November 29 full ScreenCast rehearsal
 
@@ -303,7 +307,8 @@ retirement observations. Its receipt SHA-256 is
 The retained error omits the helper identity. The next source revision
 records the exact helper step, outcome and configured time limit while
 keeping command arguments, private addresses and captured output out of
-the diagnostic. Full picker and PipeWire frame acceptance remain open.
+the diagnostic. The replacement checkpoint still lacks a passing picker
+and PipeWire frame receipt.
 
 The step-tagged retry `ca380084b3be1c256f42afb0495996b8` passed its two
 preboot denials, then stopped at the host memory-pressure guard after
