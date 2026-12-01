@@ -67,9 +67,14 @@ only the Fish package and exercised staging, comparison and withdrawal.
   requirement. A follow-up temporarily installed signed GLib 2.90.1-1,
   exercised the JBIG/TIFF consumer swap and inverse at all three checkpoints,
   and restored the original GLib, package lock and protected entries.
-  Composition approval remains open.
+  A separate two-boot QEMU trial retained the signed GLib candidate, booted
+  installed systemd and restored the original GLib through a serial PAM
+  session. A fresh login verified the inverse. Stopped readback matched all
+  629 restored records and 362 protected paths. Candidate desktop runtime,
+  physical recovery and composition approval remain open.
   [November 27 rehearsal](workstreams/supported-composition-maintenance.md#november-27-offline-installation-and-reversal)
   · [Renewed-input transaction evidence](workstreams/supported-composition-maintenance.md#november-28-renewed-input-transaction-evidence)
+  · [GLib serial recovery](../scripts/integration/asahi629_glib_recovery/README.md)
 - The Q3 Qtbase 6.12 build completed `all` in the replacement 8 GiB emulated
   AArch64 guest with 16 KiB pages. Independent readback verified 18 linked
   libraries and 1,216 distinct Ninja timing and command tuples. A separate
