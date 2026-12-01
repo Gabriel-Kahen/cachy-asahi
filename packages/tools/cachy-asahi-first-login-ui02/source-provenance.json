@@ -23,7 +23,7 @@
     "version": "0.1.0-3"
   },
   "backend_snapshot_commit": "cfc423d3dc425be2ce1013c21074eca2087c631f",
-  "candidate": "cachy-asahi-first-login-ui 0.2.0-2",
+  "candidate": "cachy-asahi-first-login-ui 0.2.0-3",
   "candidate_selection": "UNSELECTED",
   "check_correction": "Fish/Zsh declared checkdepends; actual shell conflict covers entire selection without optional Hyprland; unavailable compositor remains held1; optional namespace probe skips only positive denial with retained stderr",
   "check_only_fixtures": {
@@ -39,6 +39,11 @@
       "bytes": 45116,
       "sha256": "724a37c9832d607455aeda1d929f0ee265ce268aecb64be5e00065c1edf85cf0"
     }
+  },
+  "desktop_entry_launch_fix": {
+    "prior_source": "96a812e32",
+    "prior_version": "0.2.0-2",
+    "scope": "Explicit GTK window GType name for the installed runpy launcher."
   },
   "fixture_installation": false,
   "hardware": "NOT RUN",
@@ -59,5 +64,5 @@
     "cachy-asahi-setup": "0.3.0-1"
   },
   "schema_version": 1,
-  "source_kind": "local original GTK front end; unselected exact03 dependency/fixture successor; UI runtime and Setup8 unchanged"
+  "source_kind": "local original GTK front end; unselected desktop-entry launch correction"
 }

@@ -111,3 +111,7 @@ The 0.2.0-2 packaging successor binds the fixed FirstLogin 0.1.0-3 backend,
 including helper environment/cwd isolation and isolated printed follow-ups.
 The UI bridge, GUI and Setup8 fixture are unchanged. The earlier 0.2.0-1
 results remain historical and are not relabeled as this candidate's evidence.
+
+The 0.2.0-3 candidate gives the window an explicit GType name so that the
+installed desktop entry can start it through the isolated Python launcher.
+The 0.2.0-2 results in RESULTS.md describe the previous recipe revision.
