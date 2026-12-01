@@ -129,7 +129,6 @@ class BaselineTests(unittest.TestCase):
             self.assertNotEqual(first["sync_databases"][0]["sha256"], second["sync_databases"][0]["sha256"])
 
     def test_required_m2_capture_checks_identity_and_page_size_but_retains_raw_report(self):
-        boot_id = "11111111-2222-4333-8444-555555555555"
         cases = (
             ("13-inch", "apple,j413\napple,t8112", 16384, "physical", 0),
             ("15-inch", "apple,j415\napple,t8112\napple,arm-platform", 16384, "physical", 0),
@@ -150,8 +149,7 @@ class BaselineTests(unittest.TestCase):
                     with patch.object(sys, "argv", args), \
                          patch.object(baseline.platform, "machine", return_value="aarch64"), \
                          patch.object(baseline.os, "sysconf", return_value=pages), \
-                         patch.object(baseline, "read_text", side_effect=lambda path:
-                                      boot_id if path == baseline.BOOT_ID_PATH else compatible), \
+                         patch.object(baseline, "read_text", return_value=compatible), \
                          patch.object(baseline, "command", return_value={}), \
                          patch.object(baseline, "repository_facts", return_value={}), \
                          patch("sys.stdout", new=io.StringIO()) as stdout, \
@@ -162,7 +160,6 @@ class BaselineTests(unittest.TestCase):
                     self.assertEqual(stat.S_IMODE(output.stat().st_mode), 0o600)
                     record = json.loads(output.read_bytes())
                     self.assertEqual(record["m2_air_size"], label)
-                    self.assertEqual(record["boot_id"], boot_id)
                     self.assertEqual(record["page_size_bytes"], pages)
                     self.assertEqual(record["validation_result"], "NOT RUN")
 

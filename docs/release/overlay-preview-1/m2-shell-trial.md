@@ -85,8 +85,8 @@ access. Use fresh output names for a supervised retry.
 
 ```bash
 capture() {
-  python3 -I -B scripts/hardware/capture-baseline.py --operator "$operator" \
-    --execution-context physical --require-m2-air --output "$trial/$1.json"
+  python3 -I -B scripts/hardware/preview_shell_trial.py --phase capture \
+    --operator "$operator" --output "$trial/$1.json"
 }
 check() {
   python3 -I -B scripts/hardware/preview_shell_trial.py --model-id "$model_id" "$@"

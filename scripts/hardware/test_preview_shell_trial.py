@@ -154,6 +154,31 @@ class TrialChecks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "selected Air model"):
             trial.check(self.args)
 
+    def test_capture_binds_successful_frozen_baseline_to_current_boot(self):
+        output = self.root / "bound.json"
+        original = self.args.baseline.read_text()
+        process = SimpleNamespace(returncode=0, stdout=original)
+        with patch.object(trial.CAPTURE, "read_text", return_value=self.boot_id), \
+             patch.object(trial.subprocess, "run", return_value=process) as runner:
+            trial.capture("Fixture operator", output)
+        self.assertEqual(json.loads(output.read_text()), json.loads(original))
+        self.assertEqual(output.stat().st_mode & 0o777, 0o600)
+        self.assertIn("--require-m2-air", runner.call_args.args[0])
+
+    def test_capture_leaves_no_output_if_baseline_or_boot_verification_fails(self):
+        output = self.root / "invalid.json"
+        other_boot = "99999999-2222-4333-8444-555555555555"
+        for status, boots, error in (
+            (2, [self.boot_id], "baseline capture failed"),
+            (0, [self.boot_id, other_boot], "boot identifier changed"),
+        ):
+            with self.subTest(status=status), \
+                 patch.object(trial.CAPTURE, "read_text", side_effect=boots), \
+                 patch.object(trial.subprocess, "run", return_value=SimpleNamespace(returncode=status)):
+                with self.assertRaisesRegex(ValueError, error):
+                    trial.capture("Fixture operator", output)
+            self.assertFalse(output.exists())
+
     def test_removal_plan_must_match_exact_installed_overlay(self):
         self.args.before = self.args.baseline
         self.args.phase = "remove-plan"
