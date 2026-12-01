@@ -1,0 +1,121 @@
+{
+  "archive": {
+    "bytes": 148574,
+    "sha256": "caf458a188a9a2883fa1e85832a78770694333e6fdbeebeb14ff770abd774c70"
+  },
+  "files": {
+    "scripts/install/asahi629_trial/controller.py": {
+      "bytes": 40879,
+      "sha256": "9da453e78a963d21b7fd97eb6ae93e996d82823e675d613c24f7f9cd27a7cd3f"
+    },
+    "scripts/install/asahi629_trial/guest.py": {
+      "bytes": 21854,
+      "sha256": "19ce3dafe0b626d5a1b9fe2f4333d50a30f2c22fced4e2c7e026cca793b233a4"
+    },
+    "scripts/install/asahi629_trial/operands.py": {
+      "bytes": 17512,
+      "sha256": "b2faea755ac35c59547d5f329cb989d7babf36fe14902693321b0de63a0dead0"
+    },
+    "scripts/install/asahi_maintenance_trial/bootstrap.py": {
+      "bytes": 2335,
+      "sha256": "281192fb53c4e9d04b2c4242ca99c6d70d49a03962dccb27f26416878436d2ea"
+    },
+    "scripts/install/asahi_maintenance_trial/controller.py": {
+      "bytes": 18868,
+      "sha256": "1ab3457706793b2e23b78c1449ba309af1b76343bf5c0f947f7682adb0c059ef"
+    },
+    "scripts/install/asahi_maintenance_trial/guest.py": {
+      "bytes": 16922,
+      "sha256": "2df92fc3d1eadea719b45a7bd4a21dbb3ae414ae2e0f32ae6845e310fe1ac78b"
+    },
+    "scripts/install/asahi_maintenance_trial/operands.py": {
+      "bytes": 10258,
+      "sha256": "fec1a271379b00b1fb0355e2ee5d5996f0a845e4a1f55c6389d1f173cb7c1d58"
+    },
+    "scripts/install/overlay583_trial/controller.py": {
+      "bytes": 31524,
+      "sha256": "0a9c0bcae137dc27e9ffb1679c8f7c6dd36765193d82b490c731919e1580deb5"
+    },
+    "scripts/install/overlay583_trial/guest-init.sh": {
+      "bytes": 6356,
+      "sha256": "715404422e19c04fe14c444e83a860279c61451080c909bf38b0d9c9f2cabbd5"
+    },
+    "scripts/install/overlay583_trial/trial.py": {
+      "bytes": 62735,
+      "sha256": "6d048fb0a943c988a7cfb521d3173a7900932c2704250f0d1f20339474da9b45"
+    },
+    "scripts/integration/jbig_tiff_asahi629/glib_compat.py": {
+      "bytes": 6922,
+      "sha256": "32a07f3ad520384f88d041d245b9d8fc95058ef614ed07808560102f7b864601"
+    },
+    "scripts/integration/jbig_tiff_asahi629/guest_entry.py": {
+      "bytes": 14712,
+      "sha256": "c4ca7a6711255cb89c5af12f70e99ab2b3f6fafe9120baa1888ad9f88127371e"
+    },
+    "scripts/integration/jbig_tiff_asahi629/inputs.py": {
+      "bytes": 24649,
+      "sha256": "1d2b906a935dc4adb50f46915b63c734e7ef27b36e032be826c15534070122d0"
+    },
+    "scripts/integration/jbig_tiff_asahi629/readback.py": {
+      "bytes": 15478,
+      "sha256": "d3bfdf628c99778b38434b7670341ae1c10daa60e7d80a4cb0bbddfe87d5bb24"
+    },
+    "scripts/integration/jbig_tiff_asahi629/runner.py": {
+      "bytes": 14165,
+      "sha256": "edafdf9b7edce6954c8e2c8b1860f623e0e03a8e03282624c0e71d2f4e8da6c7"
+    },
+    "scripts/integration/jbig_tiff_asahi629/runtime.py": {
+      "bytes": 11737,
+      "sha256": "7010772df625d2538f26dc01e1f4bb0e8c518615fae3ad89565509885f84c0f8"
+    },
+    "scripts/integration/jbig_tiff_asahi629/stage.py": {
+      "bytes": 13814,
+      "sha256": "6b3fba6fab508d3dc2045be3aa9ba9a1bd01b69e2ed2e2ee36b5f3ad5a991cf8"
+    },
+    "scripts/integration/jbig_tiff_asahi629/transaction.py": {
+      "bytes": 14831,
+      "sha256": "995cf8bf875937678281360cfa796fd27799a290104d9c70fdc7b989a306eecb"
+    },
+    "scripts/integration/qt612_vulkan_md4c_successor/arm16k_inputs.py": {
+      "bytes": 14193,
+      "sha256": "4adcd63cdf9dbbbf9ffc61c487bf144c347ab158202ad612eba486b5a9b3defe"
+    },
+    "scripts/release/release.py": {
+      "bytes": 54615,
+      "sha256": "68ffb4b9af09204d56fe12a400b41994a027618adb98314745ecc2a5835ed45c"
+    },
+    "scripts/update/asahi629_guest_entry.py": {
+      "bytes": 23066,
+      "sha256": "c8e5a765adae0050b9eacb27c0aa012d7f12336ec9110357922e99ad2d9849ea"
+    },
+    "scripts/update/asahi629_guest_policy.py": {
+      "bytes": 5561,
+      "sha256": "ec68b7f70a55ff0e25481f60702b9406684f20a9e06de17e36ec509cf98ecb47"
+    },
+    "scripts/update/asahi629_guest_runner.py": {
+      "bytes": 15433,
+      "sha256": "4d34a6b4a125ca89823a72fe6a2fd89d103ed295c1cb9291eb449141e829c34d"
+    },
+    "scripts/update/asahi629_installed_inverse.py": {
+      "bytes": 11567,
+      "sha256": "ee34658a6abc766f751849123a8eeeffdc5e9129dbaa8cf6e67346b10df40e22"
+    },
+    "scripts/update/asahi629_inverse_alpm.py": {
+      "bytes": 10706,
+      "sha256": "cd6e76dd1afb6971ec4d21ed6cff6b7aa4a4b1d9565602496dfe8e039891c4c6"
+    },
+    "scripts/update/asahi629_inverse_preview.py": {
+      "bytes": 6338,
+      "sha256": "fe0626ab4e70ef831602313902058a5bdefb36a0ff4781ba18c109b7e1705a1f"
+    },
+    "scripts/update/asahi629_preflight.py": {
+      "bytes": 11360,
+      "sha256": "70d5a908492fcc0bb54b5a03bb2d7c14ac600622a7a99caebf446bcb5afad110"
+    },
+    "scripts/update/asahi629_recovery_rehearsal.py": {
+      "bytes": 18345,
+      "sha256": "f8e4578441d71b6e0776e6b75711fdb01a432f6d19fb4b7c410bb96e9b96e620"
+    }
+  },
+  "source_commit": "04f27f092ad935d3c9f598f06afa1f3cb1d9fcb8"
+}

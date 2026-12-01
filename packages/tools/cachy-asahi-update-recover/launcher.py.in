@@ -1,0 +1,86 @@
+#!/usr/bin/python3 -IB
+# SPDX-License-Identifier: MIT
+"""Launch the exact installed Asahi629 inverse in an isolated interpreter."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+from runpy import run_path
+import stat
+import sys
+
+ENTRY = "scripts/update/asahi629_installed_inverse.py"
+PIN_SHA256 = "@RUNTIME_PINS_SHA256@"
+RUNTIME_RELATIVE = Path("lib/cachy-asahi/update-recover")
+PINS = "runtime-pins.json"
+
+
+def read_owned(path, uid, max_bytes):
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+        before = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(before.st_mode) or before.st_uid != uid or before.st_nlink != 1
+                or stat.S_IMODE(before.st_mode) != 0o644 or before.st_size > max_bytes):
+            raise ValueError(f"Invalid runtime file: {path.name}")
+        data = stream.read(max_bytes + 1)
+        after = os.fstat(stream.fileno())
+    fields = ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns")
+    expected = tuple(getattr(before, field) for field in fields)
+    if (len(data) != before.st_size or expected != tuple(getattr(after, field) for field in fields)
+            or expected != tuple(getattr(path.lstat(), field) for field in fields)):
+        raise ValueError(f"Runtime file changed: {path.name}")
+    return data
+
+
+def check_directory(path, uid):
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != uid or info.st_mode & 0o022:
+        raise ValueError(f"Invalid runtime directory: {path.name}")
+
+
+def checked_runtime():
+    if not sys.flags.isolated or not sys.dont_write_bytecode:
+        raise ValueError("Expected isolated Python and disabled bytecode writes")
+    launcher = Path(__file__).absolute()
+    if launcher != launcher.resolve(strict=True):
+        raise ValueError("Aliased launcher path")
+    uid = launcher.stat().st_uid
+    if os.geteuid() == 0 and uid != 0:
+        raise ValueError("Privileged launch requires a root-owned prefix")
+    prefix = launcher.parents[1]
+    runtime = prefix / RUNTIME_RELATIVE
+    for parent in (launcher.parent, prefix, runtime.parent.parent, runtime.parent, runtime):
+        check_directory(parent, uid)
+    manifest = read_owned(runtime / PINS, uid, 64 << 10)
+    if hashlib.sha256(manifest).hexdigest() != PIN_SHA256:
+        raise ValueError("Runtime manifest checksum differs")
+    pins = json.loads(manifest)["files"]
+    dirs = {directory.as_posix() for leaf in pins for directory in Path(leaf).parents
+            if directory != Path(".")}
+    found = set()
+    for node in runtime.rglob("*"):
+        name = node.relative_to(runtime).as_posix()
+        if name in dirs:
+            check_directory(node, uid)
+        elif name != PINS:
+            if name not in pins:
+                raise ValueError(f"Unexpected runtime file: {name}")
+            checked = read_owned(node, uid, 256 << 10)
+            if pins[name] != {"bytes": len(checked), "sha256": hashlib.sha256(checked).hexdigest()}:
+                raise ValueError(f"Runtime checksum differs: {name}")
+            found.add(name)
+    if found != pins.keys() or ENTRY not in found:
+        raise ValueError("Runtime file set differs")
+    return runtime
+
+
+def main():
+    try:
+        runtime = checked_runtime()
+        run_path(str(runtime / ENTRY), run_name="__main__")
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"Asahi629 recovery package refused: {error}") from None
+
+
+if __name__ == "__main__":
+    main()
