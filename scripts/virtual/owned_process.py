@@ -111,10 +111,6 @@ def _rss_identity(row):
     return {key: value for key, value in row.items() if key not in ('state', 'rss_kib')}
 
 
-class _RSSMembershipChanged(Exception):
-    """An unstable snapshot that does not establish a custody error."""
-
-
 def _rss_sample(pid, start_ticks, deadline, owned, remaining):
     """Bounded original-group RSS DATA; no public callback or signaling path."""
     report = dict(status='incomplete', group_id=pid, rss_sum_kib=None, members=[],
@@ -130,40 +126,19 @@ def _rss_sample(pid, start_ticks, deadline, owned, remaining):
             owned()
             if time.monotonic() >= deadline:
                 raise TimeoutError('RSS status deadline')
+            fd = os.open('/proc/' + str(member) + '/status',
+                         os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW)
             try:
-                fd = os.open('/proc/' + str(member) + '/status',
-                             os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW)
-                try:
-                    raw = os.read(fd, 16385)
-                finally:
-                    os.close(fd)
-            except (FileNotFoundError, ProcessLookupError) as exc:
-                if member == pid:
-                    raise
-                raise _RSSMembershipChanged('RSS member disappeared during status read') from exc
+                raw = os.read(fd, 16385)
+            finally:
+                os.close(fd)
             if len(raw) > 16384:
                 raise ValueError('RSS proc input byte bound')
             fields = [line.split() for line in raw.splitlines()]
             tgid = [row for row in fields if row and row[0] == b'Tgid:']
             if len(tgid) != 1 or len(tgid[0]) != 2 or int(tgid[0][1]) != member:
                 raise ValueError('RSS requires thread-group leader')
-            owned()
-            if time.monotonic() >= deadline:
-                raise TimeoutError('RSS identity deadline')
-            try:
-                current = _stat(member)
-            except (FileNotFoundError, ProcessLookupError) as exc:
-                if member == pid:
-                    raise
-                raise _RSSMembershipChanged('RSS member disappeared during identity recheck') from exc
-            if (current[0], current[2], current[3], current[4]) != (
-                    member, identity['group'], identity['session'], identity['start_ticks']):
-                raise ValueError('RSS process identity/group changed')
             zombie = identity['state'] in ('Z', 'X')
-            if (current[1] in (b'Z', b'X')) != zombie:
-                if zombie:
-                    raise ValueError('RSS terminal process became live')
-                raise _RSSMembershipChanged('RSS process exited during status read')
             rss = [row for row in fields if row and row[0] == b'VmRSS:']
             if zombie:
                 value = 0
@@ -172,29 +147,27 @@ def _rss_sample(pid, start_ticks, deadline, owned, remaining):
                 live += 1
             else:
                 raise ValueError('live workload RSS missing/unreadable')
+            owned()
+            if time.monotonic() >= deadline:
+                raise TimeoutError('RSS identity deadline')
+            current = _stat(member)
+            if ((current[0], current[2], current[3], current[4]) !=
+                    (member, identity['group'], identity['session'], identity['start_ticks'])
+                    or (current[1] in (b'Z', b'X')) != zombie):
+                raise ValueError('RSS process exited/reused/changed group')
             report['members'].append(dict(identity, rss_kib=value))
         after = _rss_members(pid, deadline, owned)
-        if pid not in after or after[pid]['start_ticks'] != start_ticks:
-            raise ValueError('RSS reserved leader identity unavailable during membership recheck')
-        if any(_rss_identity(before[p]) != _rss_identity(after[p]) for p in before.keys() & after.keys()):
-            raise ValueError('RSS process identity/group changed during membership recheck')
-        before_zombies = {p for p in before if before[p]['state'] in ('Z', 'X')}
-        after_zombies = {p for p in after if after[p]['state'] in ('Z', 'X')}
-        if (before_zombies & after.keys()) - after_zombies:
-            raise ValueError('RSS terminal process became live during membership recheck')
-        if before.keys() != after.keys():
-            raise _RSSMembershipChanged('RSS group membership changed during sample')
-        if before_zombies != after_zombies:
-            raise _RSSMembershipChanged('RSS process exited during membership recheck')
+        if {p: _rss_identity(r) for p, r in before.items()} != {p: _rss_identity(r) for p, r in after.items()}:
+            raise ValueError('RSS group membership changed during sample')
+        if any((before[p]['state'] in ('Z', 'X')) != (after[p]['state'] in ('Z', 'X')) for p in before):
+            raise ValueError('RSS process exited during membership recheck')
         owned()
         if time.monotonic() >= deadline:
             raise TimeoutError('RSS sample deadline')
         report.update(status='complete' if live else 'exited',
                       rss_sum_kib=sum(row['rss_kib'] for row in report['members']) if live else None)
-    except _RSSMembershipChanged as exc:
-        report.update(kind='membership_churn', reason=str(exc))
-    except (OSError, ValueError) as exc:
-        report.update(reason=type(exc).__name__ + ': ' + str(exc)[:200])
+    except (OSError, ValueError, TimeoutError, UnicodeError) as exc:
+        report.update(status='incomplete', reason=type(exc).__name__ + ': ' + str(exc)[:200])
     finally:
         report['monotonic_end_ns'] = time.monotonic_ns()
     return report
@@ -249,9 +222,8 @@ def supervise(child, *, cap, retirement=1.0, grace=0.2, group=True,
     rss_interval optionally enables bounded built-in original-group RSS samples
     while WNOWAIT-owned. There is no arbitrary observation callback. This mode
     replaces post-reap census with a reserved-terminal-leader-only proof before
-    reap; no numeric child/proc access follows reap in this mode. Membership
-    churn invalidates RSS without initiating retirement. Incomplete RSS fails
-    evidence admission; diagnostic observed peaks never substitute for data.
+    reap; no numeric child/proc access follows reap in this mode. Incomplete RSS
+    fails the optional run; diagnostic observed peaks never substitute for data.
     """
     started = time.monotonic()
     for value in (cap, retirement, grace):
@@ -403,12 +375,8 @@ def supervise(child, *, cap, retirement=1.0, grace=0.2, group=True,
                     rss_rows += len(sample['members'])
                     rss_due = sample['monotonic_start_ns'] / 1e9 + rss_interval
                     if sample['status'] == 'incomplete':
-                        if sample.get('kind') == 'membership_churn':
-                            rss_problem = rss_problem or sample['reason']
-                            verify()
-                        else:
-                            rss_problem = sample['reason']
-                            fail(ValueError(rss_problem))
+                        rss_problem = sample['reason']
+                        fail(ValueError(rss_problem))
                     if ownership != 'OWNED':
                         raise ValueError('RSS observation lost child wait ownership')
             try:
@@ -537,9 +505,8 @@ def supervise(child, *, cap, retirement=1.0, grace=0.2, group=True,
                      or (rss_interval is not None and census == 'RESERVED_LEADER_ONLY')))
     if rss_interval is not None:
         if ownership != 'REAPED':
-            if not any(row['status'] == 'incomplete' and row.get('kind') != 'membership_churn'
-                       for row in rss_samples):
-                rss_problem = 'RSS wait ownership/reap unconfirmed'
+            rss_problem = rss_problem or 'RSS wait ownership/reap unconfirmed'
+            if not any(row['status'] == 'incomplete' for row in rss_samples):
                 rss_samples.append(_rss_failure(pid, rss_problem))
         result['rss'] = _rss_summary(rss_samples, rss_interval, rss_problem)
         if result['rss']['status'] != 'complete' or result['rss']['leader_sampled_rss_kib'] is None:
