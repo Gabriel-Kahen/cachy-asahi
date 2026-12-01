@@ -109,6 +109,33 @@ class PlanTests(unittest.TestCase):
         with self.assertRaisesRegex(runner.Invalid, "candidate state file changed"):
             runner.load_plan(self.plan_path)
 
+    def test_artifact_pins_stream_but_still_reject_changes(self):
+        artifact = self.root / "archive.tar.gz"
+        artifact.write_bytes(b"retained build export")
+        alias = self.root / "input.tar.gz"
+        alias.symlink_to(artifact)
+        self.config["inputs"].append(str(alias))
+        read_bytes = Path.read_bytes
+
+        def refuse_artifact_read(path):
+            if path.resolve() == artifact:
+                raise AssertionError("artifact pin materialized the entire file")
+            return read_bytes(path)
+
+        with patch.object(Path, "read_bytes", refuse_artifact_read):
+            self.freeze()
+            runner.load_plan(self.plan_path)
+            artifact.write_bytes(b"changed build export!")
+            with self.assertRaisesRegex(runner.Invalid, "input changed after declaration"):
+                runner.load_plan(self.plan_path)
+            artifact.write_bytes(b"retained build export")
+            copy = self.root / "copy.tar.gz"
+            copy.write_bytes(read_bytes(artifact))
+            alias.unlink()
+            alias.symlink_to(copy)
+            with self.assertRaisesRegex(runner.Invalid, "input changed after declaration"):
+                runner.load_plan(self.plan_path)
+
     def test_loading_requires_bound_and_valid_hardware_gate(self):
         self.freeze()
         plan = runner.read_json(self.plan_path)

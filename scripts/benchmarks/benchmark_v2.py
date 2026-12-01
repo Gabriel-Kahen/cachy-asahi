@@ -48,7 +48,8 @@ class Invalid(ValueError):
 
 
 def digest(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    with Path(path).open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
 
 
 def canonical(value):
@@ -88,13 +89,16 @@ def pin_file(path):
     return {"path": str(path), "resolved_path": str(path.resolve(strict=True)), "sha256": digest(path)}
 
 
-def check_pin(pin, label):
+def check_pin(pin, label, *, read_bytes=False):
     path = Path(pin["path"])
     resolved = path.resolve(strict=True)
-    raw = resolved.read_bytes()
-    if (str(resolved) != pin["resolved_path"] or path.resolve(strict=True) != resolved
-            or hashlib.sha256(raw).hexdigest() != pin["sha256"]):
-        raise Invalid(f"{label} changed after declaration: {pin['path']}")
+    changed = f"{label} changed after declaration: {pin['path']}"
+    if str(resolved) != pin["resolved_path"]:
+        raise Invalid(changed)
+    raw = resolved.read_bytes() if read_bytes else None
+    sha256 = digest(resolved) if raw is None else hashlib.sha256(raw).hexdigest()
+    if path.resolve(strict=True) != resolved or sha256 != pin["sha256"]:
+        raise Invalid(changed)
     return raw
 
 
@@ -319,7 +323,7 @@ def package_inventory(value):
 
 
 def plan_states(config, bindings):
-    states = {v: json.loads(check_pin(pin, f"{v} state file")) for v, pin in bindings.items()}
+    states = {v: json.loads(check_pin(pin, f"{v} state file", read_bytes=True)) for v, pin in bindings.items()}
     identities = {v: state_identity(s) for v, s in states.items()}
     inventories = {}
     for variant, identity in identities.items():
@@ -412,7 +416,7 @@ def workload_argv(plan):
 def validate_hardware_gates(config, pins, declared_from):
     if config.get("hardware_gate_evidence"):
         path = str(declared_from / config["hardware_gate_evidence"])
-        gates = json.loads(check_pin(pins[path], "hardware gate evidence"))
+        gates = json.loads(check_pin(pins[path], "hardware gate evidence", read_bytes=True))
         if (gates.get("machine_id") != config["machine_id"] or gates.get("base_id") != config["base_id"]
                 or gates.get("baseline_functional") != "PASS" or gates.get("recovery") != "PASS"
                 or not gates.get("evidence") or not gates.get("reviewer")):
@@ -765,7 +769,8 @@ def paired_replay(plan):
     pin = next(pin for pin in plan["inputs"] if pin["path"] == str(PAIRED_ZLIB_SOURCE))
     module = ModuleType("benchmark_paired_zlib_replay")
     module.__file__ = str(PAIRED_ZLIB_SOURCE)
-    exec(compile(check_pin(pin, "paired zlib verifier"), module.__file__, "exec"), vars(module))
+    source = check_pin(pin, "paired zlib verifier", read_bytes=True)
+    exec(compile(source, module.__file__, "exec"), vars(module))
     module.validate(plan, plan["config"]["paired_zlib"] == "control-only", replay=True)
     return module.workload_check(plan)
 
