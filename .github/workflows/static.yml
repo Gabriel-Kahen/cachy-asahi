@@ -784,7 +784,7 @@ jobs:
                       raise SystemExit(filename + ': failures, skips, or incomplete control suite')
 
           import shutil, subprocess, sys
-          for version in ('v3', 'v4'):
+          for version in ('v3', 'v4', 'v5'):
               recipe = Path('packages/tools/cachy-asahi-repository-enrollment-' + version).resolve()
               with tempfile.TemporaryDirectory(prefix='enrollment-' + version + '-ci-source-') as temporary:
                   source = Path(temporary)

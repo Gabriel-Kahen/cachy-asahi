@@ -48,6 +48,8 @@ def snapshot_url(value):
          re.fullmatch(r'[a-z0-9]+(?:[.-][a-z0-9]+)*', parsed.hostname), 'canonical HTTPS hostname required; no credentials/port/query/fragment')
     need(re.fullmatch(r'(?:/[A-Za-z0-9_-]+)*/generations/[0-9a-f]{64}/release/repo', parsed.path),
          'use an explicit generations/<64 lowercase hex>/release/repo location')
+    # urlsplit normalizes control characters and discards empty delimiters.
+    need(value == 'https://' + parsed.hostname + parsed.path, 'canonical HTTPS URL required')
     return value
 
 
