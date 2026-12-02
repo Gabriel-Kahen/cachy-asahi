@@ -156,9 +156,20 @@ container and the user scope retired. Physical M2 validation remains open.
 The separate GLib 2.90.1-1 service guest passed private NetworkManager
 D-Bus and loopback checks and a byte-exact PipeWire and WirePlumber PCM
 round trip. Independent stopped readback verified the 629-package
-inventory, 362 protected entries and complete retirement. Candidate
-TIFF/GTK and portal compatibility and composition approval remain open.
+inventory, 362 protected entries and complete retirement.
 [GLib service replay](../scripts/integration/asahi629_glib_desktop_matrix/README.md#december-2-service-replay)
+
+A separate AArch64 16 KiB guest with GLib 2.90.1-1 ran vendor `tiffgt`
+4.7.2-1 as UID 65534 on XWayland 24.1.14-1 and signed Weston 15 in
+headless software-rendering mode. Two in-guest builds produced identical
+X11 witnesses, which matched all four sampled TIFF pixels and the
+viewer's window PID. The viewer, XWayland and Weston exited zero. QEMU
+powered down normally, and independent stopped readback verified the
+unchanged 629 package rows and 362 protected entries. The stopped receipt
+SHA-256 is `9c85ff6b8e5e871966ea6a2a7bb3d8dc74900d2bb861354271646fbdfb54eb5a`.
+This covers the vendor viewer checkpoint. Wider GTK, candidate portal,
+composition approval and physical M2 acceptance remain open.
+[TIFF viewer runner](../scripts/integration/asahi629_glib_tiff/README.md)
 
 On the same day, a separate TEST-signed Asahi629 guest installed and rolled
 back the scoped Perl and Python project builds. Stopped readback verified
