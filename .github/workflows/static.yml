@@ -462,7 +462,8 @@ jobs:
           python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_xwayland_probe/test_wait.py
           python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_xwayland_probe/test_witness.py
           python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_desktop_trial/test_readback.py
-          for lane in scripts/integration/qt629_portal_probe scripts/integration/qt629_portal_fuse_probe; do
+          for lane in scripts/integration/qt629_portal_probe scripts/integration/qt629_portal_fuse_probe \
+                      scripts/integration/qt629_provider_matrix; do
             python3 -I -B -Werror::ResourceWarning -m unittest discover -s "$lane"
           done
       - name: Check offline Asahi629 JBIG and TIFF integration
