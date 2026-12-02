@@ -2,13 +2,11 @@
 """Scope and refusal controls for the stopped interpreter evidence reader."""
 
 import hashlib
-import io
 import os
 from pathlib import Path
 from runpy import run_path
 import shutil
 import subprocess
-import tarfile
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -193,23 +191,28 @@ class CheckpointTests(unittest.TestCase):
 
 def image_from_data(parent, path, files, uuid):
     directories = {p.as_posix() for name in files for p in Path(name).parents if p != Path(".")}
-    archive = parent / (path.stem + ".tar")
-    with tarfile.open(archive, "w") as carrier:
-        for name in sorted(directories):
-            info = tarfile.TarInfo(name)
-            info.type, info.mode = tarfile.DIRTYPE, 0o755
-            carrier.addfile(info)
-        for name, body in sorted(files.items()):
-            info = tarfile.TarInfo(name)
-            info.size, info.mode = len(body), 0o644
-            carrier.addfile(info, io.BytesIO(body))
+    tree = parent / (path.stem + "-tree")
+    tree.mkdir()
+    for name in sorted(directories):
+        leaf = tree / name
+        leaf.mkdir()
+        leaf.chmod(0o755)
+    for name, body in files.items():
+        leaf = tree / name
+        leaf.write_bytes(body)
+        leaf.chmod(0o644)
     with path.open("xb") as image:
         image.truncate(FIXTURE_BYTES)
-    subprocess.run(["/usr/bin/mke2fs", "-q", "-t", "ext4", "-F", "-b", "4096", "-U", uuid, "-d", archive, path],
+    subprocess.run([shutil.which("mke2fs"), "-q", "-t", "ext4", "-F", "-b", "4096", "-U", uuid, "-d", tree, path],
+                   check=True, capture_output=True, timeout=15)
+    ownership = parent / (path.stem + "-ownership")
+    ownership.write_text("".join(f"set_inode_field /{name} {field} 0\n"
+                                 for name in sorted(directories | files.keys()) for field in ("uid", "gid")))
+    subprocess.run([shutil.which("debugfs"), "-w", "-f", ownership, path],
                    check=True, capture_output=True, timeout=15)
 
 
-@unittest.skipUnless(shutil.which("mke2fs") and R.CAPTURE.DEBUGFS.is_file(), "ext4 tooling required")
+@unittest.skipUnless(shutil.which("mke2fs") and shutil.which("debugfs"), "ext4 fixture tools required")
 class StoppedRootTests(unittest.TestCase):
     def test_result_disk_uuid_is_derived_from_one_use_nonce(self):
         reader = L.C.module(L.C.PERL / "frozen/independent_readback.py")
@@ -262,6 +265,7 @@ class StoppedRootTests(unittest.TestCase):
         # Replace only the fixed package and platform content pins for synthetic ext4.
         with patch.object(I, "OPERANDS", operands), patch.object(I, "REASONS", T.pin(T.encoded(reasons))), \
              patch.object(I, "PROTECTED", T.pin(T.encoded(protected))), \
+             patch.object(R.CAPTURE, "DEBUGFS", Path(shutil.which("debugfs")).resolve()), \
              patch.dict(R.restored_state.__globals__, DBUS=dbus):
             root_pin = T.read(disk, cap=FIXTURE_BYTES, collect=False)
             return R.read_root(T, disk, dict(bytes=FIXTURE_BYTES, uuid=ROOT_UUID), root_pin,

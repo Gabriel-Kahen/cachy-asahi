@@ -138,12 +138,12 @@ def create_ext4(root, body, *, name="result.raw", uuid=RESULT_UUID):
     disk = root / name
     with disk.open("xb") as stream:
         stream.truncate(S.RESULT_SIZE)
-    subprocess.run(["/usr/bin/mke2fs", "-q", "-t", "ext4", "-b", "4096", "-U", uuid, "-d", directory, disk],
+    subprocess.run([shutil.which("mke2fs"), "-q", "-t", "ext4", "-b", "4096", "-U", uuid, "-d", directory, disk],
                    timeout=10, check=True, capture_output=True)
     script = root / "synthetic-ownership"
     script.write_text("".join(f"set_inode_field /{member.relative_to(directory)} {field} 0\n"
                               for member in sorted(directory.rglob("*")) for field in ("uid", "gid")))
-    subprocess.run(["/usr/bin/debugfs", "-w", "-f", script, disk], timeout=10, check=True, capture_output=True)
+    subprocess.run([shutil.which("debugfs"), "-w", "-f", script, disk], timeout=10, check=True, capture_output=True)
     return disk
 
 
@@ -188,7 +188,8 @@ class ImageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="stopped-addon-target-") as work:
             disk = create_ext4(Path(work), body, name="scratch.raw")
             capture = S.helpers(S.CAPTURE)
-            with S.open_fd(disk, os.O_RDONLY) as image, S.open_fd(capture.DEBUGFS, os.O_RDONLY) as tool:
+            debugfs = Path(shutil.which("debugfs")).resolve()
+            with S.open_fd(disk, os.O_RDONLY) as image, S.open_fd(debugfs, os.O_RDONLY) as tool:
                 identity = T.identity(os.fstat(image))
                 _, uuid = capture.ext4(T, image, S.RESULT_SIZE)
                 self.assertEqual(uuid, RESULT_UUID)

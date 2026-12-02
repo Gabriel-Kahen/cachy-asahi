@@ -8,7 +8,6 @@ from pathlib import Path
 import shutil
 import stat
 import subprocess
-import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -270,21 +269,25 @@ class HandoffTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "stopped candidate lock"):
             R.root_readbacks(self.selection, self.binding, self.owner, self.entry, self.stop, self.state)
 
-    @unittest.skipUnless(shutil.which("mke2fs"), "mke2fs is required for the synthetic sparse result media")
+    @unittest.skipUnless(shutil.which("mke2fs") and shutil.which("debugfs"), "ext4 fixture tools required")
     def test_real_small_stopped_ext4_result_files_and_wrong_uuid(self):
         directory = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="asahi629-test-services-result-")))
-        root_tar, image = directory / "result.tar", directory / "result.raw"
+        tree, image = directory / "tree", directory / "result.raw"
+        tree.mkdir()
         bodies, uart = self.envelope()
-        with tarfile.open(root_tar, "w") as tar:
-            for key, body in sorted(bodies.items()):
-                info = tarfile.TarInfo(key)
-                info.size = len(body)
-                info.mode = 0o600
-                tar.addfile(info, io.BytesIO(body))
+        for key, body in bodies.items():
+            leaf = tree / key
+            leaf.write_bytes(body)
+            leaf.chmod(0o600)
         with image.open("wb") as file:
             file.truncate(P.RESULT_BYTES)
-        subprocess.run(["/usr/bin/mke2fs", "-F", "-q", "-t", "ext4", "-b", "4096", "-O", "^orphan_file",
-                        "-U", self.owner["result_uuid"], "-d", str(root_tar), str(image)], check=True, timeout=10)
+        subprocess.run([shutil.which("mke2fs"), "-F", "-q", "-t", "ext4", "-b", "4096", "-O", "^orphan_file",
+                        "-U", self.owner["result_uuid"], "-d", str(tree), str(image)], check=True, timeout=10)
+        commands = directory / "ownership"
+        commands.write_text("".join(f"set_inode_field /{key} {field} 0\n"
+                                    for key in bodies for field in ("uid", "gid")))
+        subprocess.run([shutil.which("debugfs"), "-w", "-f", commands, image],
+                       check=True, capture_output=True, timeout=10)
         expected, _info = R.hash_result(image)
         result = R.result_files(image, self.owner["result_uuid"], expected)
         self.assertEqual(result, bodies)

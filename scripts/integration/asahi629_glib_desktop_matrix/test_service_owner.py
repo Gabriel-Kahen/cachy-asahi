@@ -1,13 +1,11 @@
 # SPDX-License-Identifier: MIT
 
 from contextlib import nullcontext
-import io
 import shutil
 from pathlib import Path
 from runpy import run_path
 import subprocess
 import sys
-import tarfile
 import tempfile
 import threading
 import time
@@ -176,22 +174,34 @@ class OwnerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "destination already exists"):
             G.bootstrap_plan(SimpleNamespace(path=path))
 
-    @unittest.skipUnless(shutil.which("mke2fs"), "mke2fs performs the synthetic ext4 construction")
+    @unittest.skipUnless(all(shutil.which(tool) for tool in ("mke2fs", "e2fsck", "debugfs")),
+                         "ext4 fixture tools required")
     def test_exact_small_input_and_empty_result_images(self):
         root = self.directory()
         reader = A.R.load_exact(A.R.RESULT_READER, A.R.RESULT_READER_SHA)["Ext4Reader"]
         sample = b"only selected bytes"
-        with tarfile.open(root / "fixture.tar", "w") as archive:
-            row = tarfile.TarInfo("selected")
-            row.mode = 0o444
-            row.size = len(sample)
-            archive.addfile(row, io.BytesIO(sample))
-        by_role = {"input": (A.P.INPUT_BYTES, root / "fixture.tar", {"selected": sample}),
+        tree = root / "tree"
+        tree.mkdir()
+        (tree / "selected").write_bytes(sample)
+        (tree / "selected").chmod(0o444)
+        ownership = root / "ownership"
+        ownership.write_text("set_inode_field /selected uid 0\nset_inode_field /selected gid 0\n")
+        by_role = {"input": (A.P.INPUT_BYTES, tree, {"selected": sample}),
                    "result": (A.P.RESULT_BYTES, None, {})}
+        command = G.command
+
+        def fixture_command(argv, timeout):
+            executable, *arguments = argv
+            return command([shutil.which(Path(executable).name), *arguments], timeout)
+
         for role, (size, tree, files) in by_role.items():
             uuid = A.P.media_uuid(NONCE, role)
             image = root / (role + ".raw")
-            G.filesystem(image, uuid, size, tree)
+            with patch.object(G, "command", side_effect=fixture_command):
+                G.filesystem(image, uuid, size, tree)
+            if files:
+                subprocess.run([shutil.which("debugfs"), "-w", "-f", ownership, image],
+                               check=True, capture_output=True, timeout=10)
             row = {"bytes": size, "uuid": uuid}
             G.media_inventory(reader, image, row, files)
             with self.assertRaisesRegex(ValueError, "filesystem or selected small media UUID"):
