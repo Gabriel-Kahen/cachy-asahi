@@ -863,6 +863,7 @@ jobs:
         run: |
           python3 -B -Werror::ResourceWarning scripts/platform/test_recovery_preflight.py
           python3 -B -Werror::ResourceWarning scripts/platform/test_stock_boot_intake.py
+          for tool in mkfs.fat fsck.fat blkid mmd mcopy mdir; do command -v "$tool"; done
           python3 -B -Werror::ResourceWarning scripts/platform/test_stock_boot_esp.py
           python3 -I -B -Werror::ResourceWarning scripts/update/test_platform_policy.py
           python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_preflight.py
