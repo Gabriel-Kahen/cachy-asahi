@@ -57,11 +57,12 @@ restoring vendor Qt. Physical M2 qualification remains open.
 The stock Asahi kernel with an auxiliary VirtIO initramfs reached installed
 systemd's default target and a serial login prompt in an emulated 16 KiB
 guest. The stock first-boot service rewrote both filesystem IDs, fstab and
-the GRUB fallback loader on a disposable snapshot. A separate generic UEFI
-run reached the stock GRUB entry. Physical Apple firmware boot, recovery
-and accelerated graphics on both M2 Air sizes remain open. Production
+the GRUB fallback loader on a disposable snapshot. A paired replay verified
+that those changes persisted through a stopped second boot. A separate
+generic UEFI run reached the stock GRUB entry. Physical Apple firmware boot,
+recovery and accelerated graphics on both M2 Air sizes remain open. Production
 publication and stable promotion also remain open.
-· [Stock first-boot evidence](validation/asahi626-maintenance-emulated-arm16k-20261118.md#december-2-installed-first-boot-rewrite)
+· [Stock first-boot evidence](validation/asahi626-maintenance-emulated-arm16k-20261118.md#december-2-persisted-second-boot)
 · [Implementation status](implementation-status.md)
 
 ## Five required workstreams

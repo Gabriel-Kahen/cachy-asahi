@@ -175,6 +175,23 @@ initialization. Key trust, authenticated login, a persisted second boot,
 the original initramfs and physical Apple firmware boot remain separate
 checks.
 
+### December 2 persisted second boot
+
+A later pair used one write-owned qcow2 overlay backed by the unchanged
+GPT. The first guest ran the stock first-boot service and powered off.
+The owner verified the stopped overlay hash, backing chain and qcow2
+integrity before the second guest opened the same inode. The second boot
+had a distinct boot ID and skipped first-boot through its stock condition.
+It reported the same rewritten root and EFI IDs, both FAT boot sectors,
+fstab, GRUB configuration, fallback EFI loader and m1n1 payload. Both
+guests offered a serial login prompt and powered off normally.
+
+Independent verification joined both consoles and natural QMP shutdowns,
+the stopped overlay and original input hashes. Its receipt SHA-256 is
+`7ec22778b1cbe7f2b459844a1ec390f18e9b0aac09d9739f215c16ab93af029d`.
+This pair used direct kernel boot and the auxiliary VirtIO initramfs.
+Authenticated login, key trust and physical Apple boot remain open.
+
 The [maintenance proposal](../workstreams/supported-composition-maintenance.md)
 remains **UNAPPROVED**. Physical M2 device validation and release acceptance
 remain open.
