@@ -14,7 +14,7 @@ PINS = {
         "bytes": 9373, "sha256": "b09e97e735ab3f21ec4bbc7ecd5a5fb994d8b1a0ac58c22bb4263438fa8b0c6b",
     },
     "scripts/integration/qt629_portal_probe/session.py": {
-        "bytes": 30743, "sha256": "06b0f24d6691bbe302c87a852409ec5bde54a9e27891453a07adfce80beef23d",
+        "bytes": 31091, "sha256": "2ce6a2d360802d92a9c0e20728c27b13c0ee30eed62aebde1bfde1634735b9f0",
     },
 }
 

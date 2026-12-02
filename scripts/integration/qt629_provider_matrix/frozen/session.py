@@ -62,6 +62,7 @@ COMPOSITOR_GRACE_SECONDS = 8
 MONITOR_READY_SECONDS = 15
 MONITOR_QUERY_SECONDS = 4
 MONITOR_RETRY_SECONDS = 0.25
+PICKER_INSPECTION_SECONDS = 8
 PR_SET_CHILD_SUBREAPER, PR_GET_CHILD_SUBREAPER = 36, 37
 HELPER_FAILURES = {
     "Probe helper timed out": "timed out",
@@ -261,7 +262,8 @@ def picker_step(args, env, backend, witness, identity, label, action, state):
             return None
         return observation(result.stdout, pid, action, state)
 
-    return ATSPI.wait(observed, (backend, witness), 4, "picker " + action)
+    seconds = PICKER_INSPECTION_SECONDS if action == "inspect" else 4
+    return ATSPI.wait(observed, (backend, witness), seconds, f"picker {action} ({state})")
 
 
 def frame(raw, nonce, portal_pid, width, height):
@@ -304,7 +306,7 @@ def session_stack():
 
 
 @contextmanager
-def package_query_reaping(lifetime):
+def reaping_scope(lifetime):
     prctl = ctypes.CDLL(None, use_errno=True).prctl
     zero = ctypes.c_ulong(0)
     owner = os.getpid()
@@ -312,7 +314,7 @@ def package_query_reaping(lifetime):
     def apply(option, argument):
         if prctl(option, argument, zero, zero, zero) != 0:
             reason = ctypes.get_errno()
-            raise OSError(reason, "Package-query child subreaper: " + os.strerror(reason))
+            raise OSError(reason, "ScreenCast child subreaper: " + os.strerror(reason))
 
     def state():
         current = ctypes.c_int()
@@ -321,17 +323,17 @@ def package_query_reaping(lifetime):
 
     def restore():
         apply(PR_SET_CHILD_SUBREAPER, zero)
-        need(state() == 0, "Package-query child subreaper did not retire")
+        need(state() == 0, "ScreenCast child subreaper did not retire")
 
     need(state() == 0 and not lifetime.children(owner), "Expected a childless ordinary session without a subreaper")
     with session_stack() as scope:
         apply(PR_SET_CHILD_SUBREAPER, ctypes.c_ulong(1))
         scope.callback(restore)
-        need(state() == 1, "Package-query child subreaper did not start")
+        need(state() == 1, "ScreenCast child subreaper did not start")
         yield lifetime.reap_group
-        need(not lifetime.children(owner), "Adopted child survived package-query retirement")
+        need(not lifetime.children(owner), "Adopted child survived ScreenCast group retirement")
         time.sleep(0.05)
-        need(not lifetime.children(owner), "Adopted child survived package-query retirement")
+        need(not lifetime.children(owner), "Adopted child survived ScreenCast group retirement")
 
 
 @contextmanager
@@ -438,7 +440,7 @@ def run(args):
     if shared:
         # The privileged supervisor rehashes this source into the root-owned executable stage.
         lifetime = SimpleNamespace(**run_path(str(PACKAGE_LIFETIME_SOURCE)))
-        with package_query_reaping(lifetime) as cleanup:
+        with reaping_scope(lifetime) as cleanup:
             packages = installed(args.qt_version, ATSPI.ENV, cleanup=cleanup)
     else:
         packages = installed(args.qt_version, ATSPI.ENV)
@@ -446,6 +448,9 @@ def run(args):
     card, connector = virtual_output()
     retired = {}
     with session_stack() as stack:
+        # The backend can exit before reaping its picker. Keep that adopted
+        # child with the process that owns and verifies the backend group.
+        cleanup = stack.enter_context(reaping_scope(lifetime)) if shared else None
         work = stack.enter_context(tempfile.TemporaryDirectory(
             dir=shared.runtime if shared else "/tmp", prefix="screencast-" if shared else "qtc-"))
         runtime = shared.runtime if shared else Path(work)
@@ -509,7 +514,7 @@ def run(args):
         ))
         env.update(ATSPI.wait(lambda: sockets(runtime, compositor), (compositor, policy), 60, "compositor sockets"))
         label = await_monitor(env, (compositor, policy), connector, args.width, args.height)
-        backend = start("backend", ["/usr/lib/xdg-desktop-portal-hyprland"])
+        backend = start("backend", ["/usr/lib/xdg-desktop-portal-hyprland"], cleanup=cleanup)
         await_name("Hyprland backend", BACKEND, backend)
         if shared:
             before, services = documents_readiness(args, shared, address)
