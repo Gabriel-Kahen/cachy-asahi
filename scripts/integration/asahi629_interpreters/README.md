@@ -99,6 +99,26 @@ the ALPM lock are absent. Candidate runtime evidence is read from the
 stopped guest's bound transcripts. Outer container removal and both
 absence scans are separately pinned owner observations.
 
+### December 2 guarded run
+
+The offline AArch64 16 KiB guest installed and rolled back TEST-signed
+Perl `5.42.3-1.3` and Python `3.14.8-1.1` in separate transactions.
+Perl restored vendor `5.42.2-2`. Python restored vendor `3.14.7-1` and
+removed the two transient Tcl/Tk packages in the same inverse. Ordinary-user
+probes verified the retained Perl XS fixture and the Python native caller,
+D-Bus bindings and virtual environment at the selected checkpoints.
+
+The corrected actor completed its whole stopped-root hash within the
+original memory guard. QEMU exited naturally and the host owner and scope
+exited zero. Independent readback with reader revision
+`b081a12f64fde60bde500dd7c5512017d309e7c9` verified all 629 restored package
+rows, all 1,926 ALPM metadata files, install reasons and 362 protected
+entries. The stopped receipt SHA-256 is
+`6bd2b65b66117f6b9c61c189ba442e244d08e054eb8861ef7ef5425e132388e1`.
+Physical M2 validation remains open.
+
+## Source controls
+
 ```sh
 for source in test_entry.py test_perl_probe.py test_python_probe.py test_readback.py; do
   python3 -I -B -Werror::ResourceWarning "$lane/$source" -v

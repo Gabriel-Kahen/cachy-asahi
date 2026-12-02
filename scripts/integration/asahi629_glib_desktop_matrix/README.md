@@ -11,14 +11,15 @@ mSBC plugin loader. It verified the vendor viewer's installed bytes and
 ownership. The December 1 stopped ScreenCast receipt exercised vendor
 Qt `6.12.0-3` and GLib `2.88.3-1`, including the real picker, a 1280×800
 frame, session closure and the same Documents FUSE mount through the
-session. ScreenCast on candidate GLib and project Qt `6.12.0-4` are
-separate open results. The November 29 project Qt result includes CUPS and
-AT-SPI under its earlier GLib composition. The project TIFF archive lacks
-`tiffgt`.
+session. The [December 2 Qt matrix](../../../docs/validation/asahi629-documents-screencast-20261201.md)
+also passed ScreenCast with project Qt `6.12.0-4` on GLib `2.88.3-1`.
+ScreenCast on candidate GLib remains open. The November 29 project Qt
+result includes CUPS and AT-SPI on the earlier GLib composition. The
+project TIFF archive lacks `tiffgt`.
 
-## Missing observations on the exact candidate
+## Checkpoints on the exact candidate
 
-| Checkpoint | Witness to collect |
+| Checkpoint | Required witness |
 | --- | --- |
 | NetworkManager | Start vendor `networkmanager 1.58.1-1` on an owned SYSTEM bus with DNS handling, connectivity checks, and automatic profiles disabled. Check the private socket peer, then query `org.freedesktop.NetworkManager` owner and PID before and after the commands. Query its `Version` and `GetDevices` on the private bus, then `org.freedesktop.NetworkManager.Device.Interface` for each returned path. Compare the sole `lo` result with the kernel and with `nmcli -t -f DEVICE,TYPE device status`. Record `nmcli --version`, `nmcli -g RUNNING general` and `nmcli -t -f DEVICE connection show --active`. Retire daemon and bus, and verify socket removal. This scopes daemon operation to offline discovery. |
 | PipeWire | On an owned PipeWire `1:1.6.9-1` and WirePlumber `0.5.18-1` graph, check the socket peer and core version. As UID/GID 65534, connect separate named source and sink clients, observe their live active link and exact format, and read back the nonce-derived 256-frame S16LE mono fixture at 48 kHz. Retain the graph snapshot and the exact bytes sent and received. Verify process groups and socket retirement. |

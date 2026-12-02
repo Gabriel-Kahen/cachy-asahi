@@ -160,6 +160,12 @@ inventory, 362 protected entries and complete retirement. Candidate
 TIFF/GTK and portal compatibility and composition approval remain open.
 [GLib service replay](../scripts/integration/asahi629_glib_desktop_matrix/README.md#december-2-service-replay)
 
+On the same day, a separate TEST-signed Asahi629 guest installed and rolled
+back the scoped Perl and Python project builds. Stopped readback verified
+both signed transaction journals, the 629 restored package rows and install
+reasons, all 1,926 ALPM metadata files and all 362 protected entries.
+[Interpreter lifecycle](../scripts/integration/asahi629_interpreters/README.md#december-2-guarded-run)
+
 Track current engineering follow-ups in
 [GitHub Issues](https://github.com/Gabriel-Kahen/cachy-asahi/issues).
 The [historical execution log](backlog.md) records earlier decisions and
