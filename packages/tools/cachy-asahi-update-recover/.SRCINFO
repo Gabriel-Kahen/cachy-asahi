@@ -1,0 +1,32 @@
+pkgbase = cachy-asahi-update-recover
+	pkgdesc = Experimental offline exact Asahi629 recovery for a disposable target
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://github.com/Gabriel-Kahen/cachy-asahi
+	arch = any
+	license = MIT
+	depends = python>=3.14
+	depends = pacman
+	depends = gnupg
+	depends = util-linux
+	noextract = runtime.tar.gz
+	options = !strip
+	options = !debug
+	source = runtime.tar.gz
+	source = runtime-pins.json
+	source = runtime-members.txt
+	source = launcher.py.in
+	source = build_runtime.py
+	source = test_package.py
+	source = README.md
+	source = LICENSE
+	sha256sums = caf458a188a9a2883fa1e85832a78770694333e6fdbeebeb14ff770abd774c70
+	sha256sums = 38d0ef6262c191219c36d1df6812fc7dc1f142e145a3519bbf2e9d839e95c0d3
+	sha256sums = b84d6fbf8a7e3b002c52920f1b44aac97c62cb61fbd063b2ba15c867a1796a1d
+	sha256sums = 7d467dabc925df363f7cfd4e2a5e056b4f26360bc4e32dbec961c87aa3d1951e
+	sha256sums = e1252e131b23d293cec09ad6d8b5043081e877ca5be5d2578a1edc57ee6435d4
+	sha256sums = c4bb0867786294bbf61e998fcb158eb725df5ea8d384351084f12491a673fb00
+	sha256sums = 1c5096cd7039e99674c84aab427da884f7d996f43d0fa35fe1a774becf946984
+	sha256sums = 51a352b3e94757560538ca5866bef929de5ec4864e5893fc635f291f7a5926c7
+
+pkgname = cachy-asahi-update-recover

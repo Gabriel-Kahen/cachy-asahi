@@ -868,7 +868,14 @@ jobs:
           python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_guest_policy.py
           python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_guest_runner.py
           python3 -I -B -Werror::ResourceWarning -m unittest discover -s scripts/update -p test_asahi629_inverse_preview.py
+          python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_installed_inverse.py
+          recipe=packages/tools/cachy-asahi-update-recover
+          (cd "$recipe" && makepkg --printsrcinfo) | diff -u "$recipe/.SRCINFO" -
+          python3 -I -B scripts/checks/package_checks_v2.py recipe "$recipe/PKGBUILD"
           python3 -I -B -Werror::ResourceWarning -m unittest discover -s scripts/integration/asahi629_glib_recovery
+      - name: Check exact First Login UI03 native provisioning inputs
+        if: ${{ matrix.shard == 'all' || matrix.shard == 'desktop' }}
+        run: python3 -I -B -Werror::ResourceWarning scripts/ci/first-login-ui03-native/test_contract.py
       - name: Verify live native updater workflow bootstrap pins
         if: ${{ matrix.shard == 'all' || matrix.shard == 'foundation' }}
         run: python3 -I -B -Werror::ResourceWarning scripts/port/updater-native-stage/test_stage.py WorkflowBootstrapTests -v
