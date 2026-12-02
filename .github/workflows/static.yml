@@ -881,10 +881,11 @@ jobs:
         run: |
           python3 -I -B -Werror::ResourceWarning scripts/ci/first-login-ui03-native/test_contract.py
           python3 -I -B -Werror::ResourceWarning scripts/ci/first-login-ui03-native/test_base_stage.py
-      - name: Check offline Asahi629 service, TIFF and add-on qualification
+      - name: Check offline Asahi629 desktop and add-on qualification
         if: ${{ matrix.shard == 'all' || matrix.shard == 'desktop' }}
         run: |
-          for lane in scripts/integration/asahi629_glib_desktop_matrix scripts/integration/asahi629_glib_tiff scripts/install/asahi629_addon; do
+          for lane in +            scripts/integration/asahi629_glib_desktop_matrix +            scripts/integration/asahi629_glib_tiff +            scripts/integration/asahi629_glib_gtk +            scripts/install/asahi629_addon
+          do
             python3 -I -B -Werror::ResourceWarning -m unittest discover -s "$lane"
           done
       - name: Select Python 3.14 for the interpreter qualification tests

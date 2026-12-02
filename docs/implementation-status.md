@@ -167,9 +167,19 @@ viewer's window PID. The viewer, XWayland and Weston exited zero. QEMU
 powered down normally, and independent stopped readback verified the
 unchanged 629 package rows and 362 protected entries. The stopped receipt
 SHA-256 is `9c85ff6b8e5e871966ea6a2a7bb3d8dc74900d2bb861354271646fbdfb54eb5a`.
-This covers the vendor viewer checkpoint. Wider GTK, candidate portal,
-composition approval and physical M2 acceptance remain open.
 [TIFF viewer runner](../scripts/integration/asahi629_glib_tiff/README.md)
+
+A separate emulated AArch64 guest with 16 KiB pages ran the native Wayland
+checkpoint with signed GTK 4.24.1 and GLib 2.90.1-1. An ordinary-user
+`GtkPicture` loaded the TIFF through
+GIO and GDK, then mapped under signed headless Weston. A separate
+Weston capture matched four expected pixels in the 384 × 288 frame.
+The two native witness builds were byte-identical. Independent stopped
+readback verified clean process and guest retirement, all 629 package
+rows and 362 protected entries. Its SHA-256 is
+`eb9d7f4bb7794d640eb88e08762b95c3a27aeaea0bbf6142194a297e2c1e3d3e`.
+Candidate portal, composition approval and physical M2 acceptance remain open.
+[GTK Wayland runner](../scripts/integration/asahi629_glib_gtk/README.md)
 
 On the same day, a separate TEST-signed Asahi629 guest installed and rolled
 back the scoped Perl and Python project builds. Stopped readback verified
