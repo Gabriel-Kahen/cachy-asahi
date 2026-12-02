@@ -1,0 +1,95 @@
+# Candidate GLib Wayland and ScreenCast qualification
+
+This integration target selects the stopped A candidate with GLib `2.90.1-1`,
+vendor Qt `6.12.0-3` and the exact 629-package and 362-entry platform locks.
+QEMU boots the pinned FUSE-enabled AArch64 16 KiB Image with a separate read-only
+control root. The session uses a disposable writable reflink of the candidate
+as its chroot. It shares one private Documents service and mount with the
+ordinary-user Hyprland, AT-SPI, PipeWire and portal session.
+
+The source projector binds the frozen AT-SPI, subreaper, picker and ScreenCast
+sources to the candidate SDK. It compiles all four witnesses against the
+installed candidate packages. The native Wayland witness checks the compositor
+socket peer, acknowledges an xdg-shell configure, commits a named SHM surface,
+and requires `wl_surface.enter` and `wl_surface.frame` on the unique `Virtual-1`
+output in current 1280×800 mode. The same live client requires a Wayland
+round trip after portal session closure. Any leave or change in the output,
+socket peer or client invalidates the two-transcript version 2 receipt. The existing
+ScreenCast witness independently verifies CreateSession, SelectSources, Start,
+a complete 1280×800 PipeWire frame and session closure.
+
+The UART includes nonce-bound startup diagnostics with the backend and
+frontend bus-owner queries, owned process exits, the native frame marker,
+and portal process log tails. The record gives each stream's byte length
+and retained offset with its unmodified bytes encoded in base64. Readiness
+windows and receipt acceptance are unchanged by diagnostic collection.
+The parent drains these streams into fixed-size buffers. The compositor,
+portal and picker inherit the normal guest file limits for Wayland SHM.
+The services acquire their names and expose the frontend ScreenCast interface
+before the native witness maps. The UART also retains one bounded backend
+`Properties.GetAll` probe before and after that mapping for startup diagnosis.
+
+## Prepare and check the owner
+
+Run from the selected source tree. Each path selects an existing reviewed input.
+The service run supplies the package and platform locks and independently
+stopped service evidence. The Preview directory supplies only two signed vendor
+archives for the control interpreter. The guest uses its selected installed
+candidate packages for the actual session.
+
+```sh
+lane=scripts/integration/asahi629_glib_portal
+python3 -I -B "$lane/selection.py" \
+  --root "$sealed_candidate" --observation "$candidate_observation" \
+  --control "$cold_control_raw" --kernel "$fuse_image" --config "$fuse_config" \
+  --device-help "$reviewed_qemu_device_help" --documents "$documents_stopped_pass" \
+  --service "$stopped_service_directory" --preview "$verified_preview_directory" \
+  --output "$stage"
+
+python3 -I -B "$lane/owner.py" stage-owner --staged "$stage" \
+  --preparation-sha256 "$preparation_sha" --donor "$stopped_screencast_owner_source"
+python3 -I -B "$lane/owner.py" check-cold --staged "$stage" \
+  --preparation-sha256 "$preparation_sha" --donor "$stopped_screencast_owner_source"
+```
+
+`check-cold` validates the owner arguments, input roles, the complete QEMU
+vector and the independently retained cold control image bytes without starting
+the container. When the coordinator selects the local actor
+slot, `owner.py cold` assembles and retires the media without booting a guest.
+Use the staged `cold-binding.UNISSUED.json` and its digest with
+`--binding` and `--binding-sha256`, and supply a fresh `--output` directory.
+The 6 GiB rootless container has zero swap, no devices or network, and no
+capabilities. Its only writable bind mount is the run output. QEMU, when
+authorized, selects 3 GiB of guest memory and uses cache-none scratch I/O.
+
+## Run and verify
+
+`owner.py live` requires the same preparation and donor, the separately issued
+coordinator binding, its digest and a fresh run directory. The grant schema has
+`kind` set to `ASAHI629_CANDIDATE_GLIB_PORTAL_OWNER_GRANT_V1`, `issuer` set to
+`Root`, `phase` set to `live`, the selection nonce, the preparation byte/digest
+pair, `qemu_sha256`, and integer `not_before` and `not_after` Unix seconds.
+Assemble the selected run only inside the serialized guarded slot.
+
+After natural exit and two observations of the absent owner scope, container
+and QEMU, the independent verifier opens the exact stopped result filesystem,
+checks the matching UART result digest, validates both frame witnesses and
+reacquires the canonical candidate state from the retained stopped reflink.
+
+```sh
+python3 -I -B "$lane/stopped.py" --staged "$stage" --run "$run" \
+  --packet "$reviewed_glib_packet_directory" --receipt "$receipt" \
+  --preparation-sha256 "$preparation_sha" --owner-sha256 "$owner_terminal_sha"
+```
+
+An independent PASS covers the virtual Documents, Wayland and ScreenCast
+checks. Physical M2 remains `NOT RUN` and permanent composition remains
+`UNAPPROVED` in the evidence envelope.
+
+`selection.py --profile screencast-only` schedules the original three witness
+roles and a distinct `PASS_STOPPED_CANDIDATE_GLIB_SCREENCAST_ONLY` receipt.
+That profile checks ordinary-user portal capture, picker, closure, shared
+Documents, retirement and the stopped candidate inventory. The combined
+profile includes the extra independently authenticated native mapping proof.
+Both preserve the first and last bounded picker readiness observation and
+the original picker timeout and required accessibility states.
