@@ -884,8 +884,13 @@ jobs:
       - name: Check offline Asahi629 desktop and add-on qualification
         if: ${{ matrix.shard == 'all' || matrix.shard == 'desktop' }}
         run: |
-          for lane in +            scripts/integration/asahi629_glib_desktop_matrix +            scripts/integration/asahi629_glib_tiff +            scripts/integration/asahi629_glib_gtk +            scripts/install/asahi629_addon
-          do
+          lanes=(
+            scripts/integration/asahi629_glib_desktop_matrix
+            scripts/integration/asahi629_glib_tiff
+            scripts/integration/asahi629_glib_gtk
+            scripts/install/asahi629_addon
+          )
+          for lane in "${lanes[@]}"; do
             python3 -I -B -Werror::ResourceWarning -m unittest discover -s "$lane"
           done
       - name: Select Python 3.14 for the interpreter qualification tests
