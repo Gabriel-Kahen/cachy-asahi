@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Limited native and refusal controls. No installed-root guest starts."""
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -9,6 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import collector as G
 import runtime as R
 
 NONCE = "e726105b3c8c9e76f47a804561980ac3"
@@ -47,6 +50,18 @@ class FixtureTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "offline guest"):
                 R.run(None)
             observe.assert_not_called()
+
+    def test_collector_reports_bounded_hold_and_exits_nonzero(self):
+        def fail(reached):
+            reached("native-build")
+            raise ValueError("long diagnostic " * 100)
+
+        output = StringIO()
+        with patch.object(G, "collect", side_effect=fail), redirect_stdout(output):
+            self.assertEqual(G.main(), 1)
+        report = G.P.canonical(output.getvalue().encode())
+        self.assertEqual((report["status"], report["phase"], report["error_type"]), ("HOLD", "native-build", "ValueError"))
+        self.assertEqual(len(report["error"]), 448)
 
     def test_retirement_record_needs_two_selected_processes(self):
         packages = {"glib2": "2.90.1-1", "libtiff": "4.7.2-1", "xorg-xwayland": "24.1.14-1"}

@@ -115,7 +115,8 @@ def weston_fixture(work, sdk):
     return root, receipt["inputs"]["archive"]
 
 
-def display(work, sdk, witness, binding, witness_pin):
+def display(work, sdk, witness, binding, witness_pin, reached):
+    reached("weston-fixture")
     root, archive = weston_fixture(work, sdk)
     private = work / "wayland"
     writable(private)
@@ -127,6 +128,7 @@ def display(work, sdk, witness, binding, witness_pin):
     env = ENV | {"HOME": str(private), "TMPDIR": str(private), "XDG_RUNTIME_DIR": str(private),
                  "LD_LIBRARY_PATH": f"{lib}:{lib}/weston",
                  "WESTON_MODULE_MAP": ";".join(f"{name}.so={path}" for name, path in modules.items())}
+    reached("weston-loader")
     loader_checks = []
     for name, path in (modules | {"weston": server}).items():
         listing = command([*IDENTITY, LOADER, "--list", str(path)], env)
@@ -135,17 +137,20 @@ def display(work, sdk, witness, binding, witness_pin):
     launch = [*IDENTITY, str(server), "-B", "headless", "--renderer=gl", "--shell=kiosk", f"--socket={socket.name}",
               "--width=640", "--height=480", "--idle-time=0", "--no-config"]
     retired = {}
+    reached("weston-start")
     with R.process(launch, env, private, retired, "weston") as (owner, log):
         deadline = time.monotonic() + 18
         while not socket.is_socket():
             need(time.monotonic() < deadline and owner.poll() is None,
                  "Signed private Weston did not create a socket: " + os.pread(log.fileno(), 2048, 0).decode(errors="replace"))
             time.sleep(.05)
+        reached("xwayland-viewer")
         report = command([*IDENTITY, "/usr/bin/python3", "-I", "-B", str(HERE / "runtime.py"),
                           "--binding", str(binding), "--candidate", str(INPUT / "candidate.lock"),
                           "--witness", str(witness), "--witness-bytes", str(witness_pin["bytes"]),
                           "--witness-sha256", witness_pin["sha256"], "--wayland-socket", str(socket),
                           "--compositor-pid", str(owner.pid)], ENV | {"TMPDIR": str(private)}, timeout=38)
+        reached("weston-retirement")
         need(owner.poll() is None and log.tell() < 64 << 10, "Owned Weston exited or emitted excessive diagnostics")
     need(retired["weston"]["exit"] == 0 and not os.path.lexists(socket)
          and not os.path.lexists(str(socket) + ".lock"), "Private compositor did not retire naturally")
@@ -153,19 +158,23 @@ def display(work, sdk, witness, binding, witness_pin):
                                                         "archive": archive, "loader_checks": loader_checks}
 
 
-def main():
+def collect(reached):
+    reached("guest-profile")
     need(os.getuid() == os.geteuid() == 0 and os.uname().machine == "aarch64"
          and os.sysconf("SC_PAGE_SIZE") == 16384 and {p.name for p in Path("/sys/class/net").iterdir()} == {"lo"}
          and Path("/proc/self/ns/mnt").stat().st_ino != Path("/proc/1/ns/mnt").stat().st_ino
          and Path("/proc/self/ns/net").stat().st_ino != Path("/proc/1/ns/net").stat().st_ino,
          "Expected the selected AArch64/16 KiB private mount and network namespaces")
     resource.setrlimit(resource.RLIMIT_FSIZE, (16 << 20, 16 << 20))
+    reached("boot-selection")
     sidecar = INPUT / "tiff.binding.json"
     binding_raw = R.read(sidecar, 4096)
     binding = R.selected(binding_raw, Path("/proc/cmdline").read_text().split())
     selection = P.canonical(R.read(INPUT / "service-selection.json", 32 << 10))
+    reached("sdk-readback")
     sdk = verified_sdk(R.read(INPUT / "sdk.json", 128 << 10, binding["sdk"]))
     need(binding["nonce"] == selection["nonce"], "Different TIFF boot namespace")
+    reached("private-tmp")
     command(["/usr/bin/mount", "--internal-only", "--no-mtab", "-t", "tmpfs", "-o", "mode=1777,nosuid,nodev,size=96m", "tmpfs", "/tmp"])
     try:
         sockets = Path("/tmp/.X11-unix")
@@ -174,18 +183,33 @@ def main():
         with tempfile.TemporaryDirectory(prefix="asahi629-tiff-owner-", dir="/tmp") as private:
             work = Path(private)
             work.chmod(0o755)
+            reached("native-build")
             witness, build = compile_witness(work, HERE / "tiff_x11.c", binding["witness_source"])
-            viewer, weston = display(work, sdk, witness, sidecar, build["outputs"][0])
+            viewer, weston = display(work, sdk, witness, sidecar, build["outputs"][0], reached)
     finally:
         command(["/usr/bin/umount", "--internal-only", "--no-mtab", "/tmp"])
-    result = {"status": "PASS", "run": P.run_context(selection, Path("/proc/sys/kernel/random/boot_id").read_text().strip()),
-              "lock": P.C.CANDIDATE, "binding": pin(binding_raw), "sdk": binding["sdk"], "build": build,
-              "weston": weston, "viewer": viewer}
+    reached("guest-report")
+    return {"status": "PASS", "run": P.run_context(selection, Path("/proc/sys/kernel/random/boot_id").read_text().strip()),
+            "lock": P.C.CANDIDATE, "binding": pin(binding_raw), "sdk": binding["sdk"], "build": build,
+            "weston": weston, "viewer": viewer}
+
+
+def main():
+    phase = "collector-start"
+
+    def reached(value):
+        nonlocal phase
+        phase = value
+
+    try:
+        result = collect(reached)
+    except (OSError, ValueError, KeyError, TypeError, IndexError, RuntimeError, subprocess.SubprocessError) as error:
+        report = {"status": "HOLD", "phase": phase, "error_type": type(error).__name__, "error": str(error)[:448]}
+        print(P.encode(report).decode(), end="", flush=True)
+        return 1
     print(P.encode(result).decode(), end="")
+    return 0
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
-        raise SystemExit(f"Vendor TIFF collector HOLD: {error}") from error
+    raise SystemExit(main())
