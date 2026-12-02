@@ -9,7 +9,7 @@ the [signing policy](recovery.md) for custody and incidents.
 | Owner | Required input |
 | --- | --- |
 | Coordinator and platform owners | An approved Asahi base, the exact predecessor and successor package sets, and the target install, update and recovery receipts for the supported M2 Air sizes. |
-| Release reviewer | The frozen source revision, archive/provenance and evidence hashes, distribution review, retained base inputs, and review of which files can be shared publicly. |
+| Release reviewer | The frozen source revision and package hashes, two raw native build records per selected archive, complete dependency locks, distribution review, retrievable base and recovery inputs, and review of which files can be shared publicly. |
 | Primary and alternate signing custodians | Named custody and recovery coverage, an independently authenticated public primary certificate, authorized signing-subkey fingerprint and validity, and a private backup/revocation exercise. |
 | Hosting and release operators | An approved HTTPS hostname and route, capacity for the retention policy, a way to exclude withdrawn generations from serving, and an authenticated channel for release, signer and withdrawal announcements. |
 
@@ -45,11 +45,14 @@ the [signing policy](recovery.md) for custody and incidents.
 2. In a private hosting rehearsal, use a fresh recipient to retrieve the exact
    approved generation paths. Check the database and file-list names, all
    aliases and detached signatures, and every package/signature pair against
-   the reviewed bytes. Check that private paths are inaccessible. Before
-   announcing a public URL, repeat the checks against the selected host and
-   verify effective required package and database signatures on the clients.
-   Pacman uses its global trust store. Use the independent generation check to
-   bind the advertised bytes to the project signer.
+   the reviewed bytes. Check that private paths are inaccessible. Repeat the
+   HTTPS preflight against the actual selected origin before announcing its
+   public URL. Verify effective
+   `PackageRequired PackageTrustedOnly DatabaseRequired DatabaseTrustedOnly`
+   on a fresh enrolled client with `pacman-conf --repo REPO SigLevel Server`.
+   Pacman uses its global trust store. The independent generation check binds
+   the advertised bytes to the authenticated project signer.
+   [HTTPS preflight](../../scripts/client/endpoint_https.py)
 3. Convey the exact generation, release, signer and public certificate through
    the approved authenticated channel. Keep previous authorized generations
    available according to the retention policy. Rehearse changing the pinned
@@ -64,7 +67,39 @@ the [signing policy](recovery.md) for custody and incidents.
    intact and the predecessor is compatible. After a withdrawal-only
    selection, advance through a reviewed compatible replacement.
 
-## Local readiness on November 25, 2026
+## Readiness on December 2, 2026
+
+Overlay Preview 1 publishes five unsigned archives for existing installations,
+their corresponding source bundle and the tagged checksums. All seven
+retained downloads matched GitHub's published lengths and digests. The
+November 30 native AArch64 build with 4 KiB pages reproduced the exact
+8,048-byte Zsh config `0.1.0-1` archive. Its SHA-256 is
+`24ba05b60e2740c2e3b97e91a0e502ba17e53c9c083ea6506d7a5e9de8fb8874`.
+[Public Preview 1](https://github.com/Gabriel-Kahen/cachy-asahi/releases/tag/overlay-preview-1)
+· [Hosted Zsh rebuild](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46342478184)
+
+The verified boot-bound Preview kit prepares a four-package shell trial for
+`apple,j413` and `apple,j415`. Each unit needs its own baseline, verified
+backup and recovery entry, effective pacman signature policy, operator and
+independent receipt. The isolated TEST rehearsal exercised both model
+selectors on a synthetic x86_64 fixture. Both physical records remain open.
+[Shell trial procedure](overlay-preview-1/m2-shell-trial.md)
+· [Per-unit receipt](overlay-preview-1/m2-shell-trial-receipt.md)
+
+The private TEST hosting rehearsal exercised signed package and database
+verification, independent signer matching and withdrawal of immutable URLs.
+Pacman accepted a database signed by a different globally trusted TEST key.
+The independent project-signer check refused that database.
+[Recipient verification](endpoint-client.md)
+
+Production still needs the approved supported Asahi composition and recovery
+set, release-bound records from both Air sizes, and the full stable build
+evidence for the selected packages. Name human signing custodians, exercise
+offline key recovery and revocation, and select the production HTTPS origin,
+retention coverage and authenticated trust channel before promotion.
+[Stable gate format](interface.md#stable-gate-envelope-version-1)
+
+## Local rehearsal on November 25, 2026
 
 On source `ea225d8e9b0aee46ae2b93aca022b5a94b6d0956`, six retained
 digests matched the [B08/B09 record](../validation/b08-b09-signed-staging-20261125.md).
@@ -81,5 +116,3 @@ the bound subkey using the pinned primary. An isolated HTTPS listener on
 loopback served 18 retained TEST staging repository names byte for byte,
 including four aliases. Four private or mutable path probes returned 404.
 The staging manifest digest served as a placeholder in the test route.
-Production custody, host selection, public trust and both physical target
-receipts remain open.
