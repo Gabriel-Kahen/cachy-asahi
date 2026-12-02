@@ -61,8 +61,13 @@ elif name == 'python3':
         print('a' * 64)
 ''')
         actor.chmod(0o755)
-        tools = next(line for line in (root / 'scripts/ci/static_apt_install.sh').read_text().splitlines() if line.startswith('for tool in '))
-        names = shlex.split(tools.split('for tool in ', 1)[1].split(';', 1)[0])
+        install_script = root / 'scripts/ci/static_apt_install.sh'
+        names = {
+            name
+            for line in install_script.read_text().splitlines()
+            if line.startswith('for tool in ')
+            for name in shlex.split(line.removeprefix('for tool in ').split(';', 1)[0])
+        }
         for name in {*names, 'sudo', 'dpkg-query', 'python3', 'timeout'}:
             (commands / name).symlink_to(actor.name)
         env = dict(PATH=str(commands) + ':/usr/bin:/bin', RUNNER_TEMP=str(self.root),
