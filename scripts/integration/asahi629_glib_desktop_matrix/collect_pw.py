@@ -20,6 +20,7 @@ C, A, V, PROC = N.C, N.A, N.V, N.PROC
 UID = GID = 65534
 KIND = "ASAHI629_PW_COLLECTOR_V1"
 SWITCH = "cachy_asahi_glib_desktop_pw_binding"
+MAX_FILE = 1 << 20
 
 
 def authority(ids, groups, status):
@@ -170,7 +171,8 @@ def collect(raw, raw_lock, row):
     row.update(run=run, lock=C.CANDIDATE, executables=observed, binding=C.pin(raw), uid=UID, gid=GID,
                credentials=cred, packages={name: packages[name] for name in C.PW_PACKAGES}, before=N.inventory(raw_lock))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (64 << 10, 64 << 10))
+    # This limit also applies to ftruncate on PipeWire's shared-memory files.
+    resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_FILE, MAX_FILE))
     with tempfile.TemporaryDirectory(dir="/tmp", prefix="asahi629-pw-") as work:
         observe(Path(work), run["nonce"], row)
     row["after"] = N.inventory(raw_lock)

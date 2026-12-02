@@ -31,6 +31,7 @@ EARLY = {
     "/usr/bin/umount": (133336, "b2399e51f6bc27be64ad94476153a53df216eea484bd2fca80ea5a9998b6fe9c"),
 }
 MAX_OUTPUT = 128 << 10
+PW_MAX_FILE = 1 << 20
 
 
 def need(ok, message):
@@ -296,7 +297,8 @@ def serve():
     nonce, digest, words, boot_id = guard()
     early_tools()
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_OUTPUT, MAX_OUTPUT))
+    # The PipeWire collector can raise its soft limit for shared-memory files.
+    resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_OUTPUT, PW_MAX_FILE))
     root = block_device("vda", 16 << 30, "725346d2-f127-47bc-b464-9dd46155e8d6", False)
     mounted(Path("/"), root, {"rw"})
     end = time.monotonic() + 15

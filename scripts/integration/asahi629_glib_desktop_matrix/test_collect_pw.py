@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import resource
 import subprocess
 import sys
 import tempfile
@@ -109,8 +110,13 @@ class PipeWireTests(unittest.TestCase):
         if "Linked with libpipewire 1.6.9" not in version:
             self.skipTest("exact PipeWire core API fixture is 1.6.9")
         row = {}
-        with tempfile.TemporaryDirectory(prefix="asahi629-pw-native-") as work:
-            P.observe(Path(work), NONCE, row)
+        original = resource.getrlimit(resource.RLIMIT_FSIZE)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (P.MAX_FILE, original[1]))
+        try:
+            with tempfile.TemporaryDirectory(prefix="asahi629-pw-native-") as work:
+                P.observe(Path(work), NONCE, row)
+        finally:
+            resource.setrlimit(resource.RLIMIT_FSIZE, original)
         self.assertEqual(row["sent_hex"], P.C.pcm(NONCE).hex())
         self.assertEqual(row["received_hex"], row["sent_hex"])
         self.assertEqual(P.C.pcm_offset(bytes.fromhex(row["capture_hex"]), P.C.pcm(NONCE)), row["capture_offset"])
