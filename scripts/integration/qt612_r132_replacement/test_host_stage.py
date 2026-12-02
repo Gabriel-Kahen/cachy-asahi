@@ -224,6 +224,32 @@ export_qt_evidence "$1" "$2"
                                     input=generated + command, capture_output=True)
             self.assertEqual(result.returncode == 0, destination == parity, result.stderr)
         self.assertEqual((parity / restored.name).read_bytes(), restored.read_bytes())
+        receipts = tuple(E["MATRIX_FILES"])
+        for name in receipts:
+            path = incoming / name
+            path.write_bytes(name.encode())
+            path.chmod(0o600)
+        with self.assertRaisesRegex(ValueError, "parity profile"):
+            S["guest_init"](INIT, matrix=True)
+        joined, _ = S["guest_init"](INIT, profile={}, matrix=True).split(b"[[ $$ == 1", 1)
+        for generated, destination, accepts in ((parity_function, self.root / "ordinary", False),
+                                                (joined, self.root / "joined", True)):
+            result = subprocess.run(["/usr/bin/bash", "-s", "--", str(incoming), str(destination)],
+                                    input=generated + command, capture_output=True)
+            self.assertEqual(result.returncode == 0, accepts, result.stderr)
+            self.assertEqual(destination.exists(), accepts)
+            if accepts:
+                self.assertEqual({name: (destination / name).read_bytes() for name in receipts},
+                                 {name: name.encode() for name in receipts})
+        large = incoming / receipts[0]
+        large.write_bytes(b"X" * (E["MATRIX_LIMIT"] + 1))
+        oversized = self.root / "oversized"
+        result = subprocess.run(["/usr/bin/bash", "-s", "--", str(incoming), str(oversized)],
+                                input=joined + command, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(oversized.exists())
+        for name in receipts:
+            (incoming / name).unlink()
         restored.unlink()
         (incoming / "unexpected").symlink_to(journal)
         refused = self.root / "refused"
@@ -278,6 +304,61 @@ class CheckpointTests(unittest.TestCase):
                 self.assertEqual(returned, code)
                 self.assertEqual(result["qt_checkpoint"], expected)
                 self.assertEqual(result["trust_retired_at_ns"], 101)
+
+    def test_exact_frozen_worker_replaces_solo_execution_and_retains_failure_pins(self):
+        lane = ROOT / "scripts/install/asahi629_trial"
+        frozen = ROOT / "scripts/integration/qt629_portal_fuse_probe/frozen/asahi629_guest.py"
+        raw, operands = frozen.read_bytes(), (lane / "operands.py").read_bytes()
+        with self.assertRaisesRegex(ValueError, "Exact frozen FUSE worker"):
+            S["guest_checkpoint"](raw + b"# changed", operands, {}, matrix=True)
+        with self.assertRaisesRegex(ValueError, "Exact retained Qt operand reader"):
+            S["guest_checkpoint"](raw, operands + b"# changed", {}, matrix=True)
+        worker, _ = S["guest_checkpoint"](raw, operands, {}, matrix=True)
+        self.assertEqual(C.pin(frozen.read_bytes()), S["FROZEN_PORTAL_WORKER"])
+        self.assertIn(b"joined.guest_selection(T, sys.modules[__name__], GUEST_CODE, plan, tokens)", worker)
+        self.assertNotIn(b"screencast_raw = screencast_checkpoint", worker)
+        self.assertNotIn(b'result["screencast_portal"]', worker)
+
+        original = run_path(str(lane / "test_guest.py"))
+        T, _, O = original["modules"]()
+        guest = ModuleType("qt629_mocked_matrix_guest")
+        guest.__file__ = str(lane / "guest.py")
+        exec(compile(worker, guest.__file__, "exec"), guest.__dict__)
+        execute = guest.execute
+        key, field = S["LANE"] + "guest_entry.py", S["MATRIX_FIELD"]
+        guest.execute = lambda T, O, plan: execute(T, O, plan | {"code": {key: {}}, "qt_media": {}})
+        for failed in (False, True):
+            with self.subTest(failed=failed), TemporaryDirectory() as tmp:
+                transaction = dict(status="PASS_QT629_PROVIDER_ROUND_TRIP")
+                root = Path(tmp)
+                receipts = {phase: phase.encode() for phase in E["MATRIX_PHASES"] if not failed or phase == "replacement"}
+                expected = dict(nonce="0" * 32, transaction=transaction, runtime_probe=C.pin(b"probe"))
+                expected[field] = {phase: C.pin(body) for phase, body in receipts.items()}
+
+                def checkpoint(_T, ops, _G, _plan, *, deadline):
+                    self.assertGreater(deadline, guest.time.monotonic())
+                    self.assertTrue((ops.WORK / "verify-project-test").is_dir())
+                    retained = ops.WORK / E["ACTOR_DIR"]
+                    retained.mkdir()
+                    (retained / "runtime-probes.json").write_bytes(b"probe")
+                    rows = (dict(phase="entry", nonce=expected["nonce"]), dict(phase="terminal", at_ns=100, **transaction))
+                    (retained / "transaction.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+                    for phase, body in receipts.items():
+                        (retained / (phase + "-screencast.json")).write_bytes(body)
+                    if failed:
+                        expected["failure"] = dict(error_type="ValueError", error="Source-only control")
+                        raise ValueError("Source-only control")
+                    return expected
+
+                pinned = SimpleNamespace(run_checkpoint=checkpoint)
+                with (patch.dict(sys.modules, {guest.__name__: guest}),
+                      patch.object(guest, "pinned_module", return_value=pinned),
+                      patch.object(guest, "review_extra")):
+                    _, _, _, result, _, status, _ = original["exercise"](T, guest, O, root, expired=False)
+                self.assertEqual(status, 75 if failed else 0)
+                self.assertEqual(result["qt_checkpoint"], expected)
+                self.assertGreater(result["trust_retired_at_ns"], 100)
+                self.assertNotIn("screencast_portal", result)
 
     def test_host_joins_returned_disposition_runtime_pin_and_real_cleanup(self):
         nonce, probe = "a" * 32, b"runtime evidence"
@@ -393,10 +474,11 @@ class ExportTests(unittest.TestCase):
         path.write_bytes(body)
         path.chmod(0o600)
 
-    def image(self):
+    def image(self, size=None):
+        size = E["RESULT_BYTES"] if size is None else size
         path = self.root / "result.raw"
         with path.open("xb") as stream:
-            stream.truncate(E["RESULT_BYTES"])
+            stream.truncate(size)
         subprocess.run(["mke2fs", "-q", "-t", "ext4", "-b", "4096", "-O", "^orphan_file", "-d", str(self.tree),
                         str(path)], check=True, capture_output=True)
         for entry in self.tree.rglob("*"):
@@ -404,7 +486,7 @@ class ExportTests(unittest.TestCase):
             for field in ("uid", "gid"):
                 subprocess.run(["debugfs", "-w", "-R", f"set_inode_field {name} {field} 0", str(path)],
                                check=True, capture_output=True)
-        return path, C.read(path, E["RESULT_BYTES"], collect=False)[1]
+        return path, C.read(path, size, collect=False)[1]
 
     def test_exports_partial_hold_from_both_namespaces_without_touching_disk(self):
         disk, pin = self.image()
@@ -420,6 +502,52 @@ class ExportTests(unittest.TestCase):
         self.assertEqual((qt / "weston-lifecycle.json").read_bytes(), b'{"status":"HOLD"}\n')
         self.assertEqual((asahi / "result.json").read_bytes(), self.result)
         self.assertEqual(C.identity(disk.lstat()), before)
+
+    def test_matrix_export_joins_exact_small_volume_with_independent_plan_before_publish(self):
+        for leaf in ("transaction.jsonl", "weston-lifecycle.json"):
+            (self.tree / E["ACTOR_DIR"] / leaf).unlink()
+        P = S["P"]
+        review = dict(fingerprint="A" * 40, not_before=100, not_after=200,
+                      certificate=C.pin(b"matrix test cert"), signature=C.pin(b"matrix test signature"))
+        profile = dict(kind=P["PARITY_KIND"], official_version=P["VERSION"], project_version=P["PARITY_PROJECT_VERSION"],
+                       recipe=P["PARITY_RECIPE"], test_review=review,
+                       **{name: C.pin(name.encode()) for name in P["PARITY_INPUT_CAPS"]})
+        nonce, field = "a" * 32, S["MATRIX_FIELD"]
+        addon = dict(project_review=review, wayland_socket="/run/qt629-wl/wayland-0", parity_profile=profile)
+        validator = run_path(str(ROOT / "scripts/integration/qt629_provider_matrix/stopped_matrix.py"))
+        selection = validator["MATRIX"]["plan_selection"](nonce, validator["CAPSULE"]["DOCUMENTS_STOPPED"])
+        plan = dict(kind=S["KIND"], nonce=nonce, qt_replacement=addon, **{field: selection})
+        plan_raw = C.wire(plan)
+        plan_pin = C.pin(plan_raw)
+        name = "replacement-screencast.json"
+        raw = C.wire(dict(nonce="b" * 32, status="inert receipt"))
+        checkpoint = dict(nonce=nonce, transaction=None, runtime_probe=None,
+                          failure={"error_type": "ValueError", "error": "inert fallback"},
+                          **{field: {"replacement": C.pin(raw)}})
+        owner = dict(nonce=nonce, qt_checkpoint=checkpoint, trust_retired_at_ns=None, plan=plan_pin)
+        self.put("evidence/result.json", C.wire(owner))
+        self.put(f'{E["ACTOR_DIR"]}/{name}', raw)
+        disk, pin = self.image(2 << 20)
+        qt, asahi = self.root / "matrix-qt", self.root / "matrix-asahi"
+        export = S["export_result"]
+        with patch.dict(E["actor_bodies"].__globals__, RESULT_BYTES=2 << 20):
+            with self.assertRaisesRegex(ValueError, "Unexpected result member"):
+                export(disk, pin, qt, held=True, expected_nonce=nonce, profile=profile)
+            args = dict(held=True, expected_nonce=nonce, profile=profile, matrix=True, asahi_bundle=asahi)
+            with self.assertRaisesRegex(ValueError, "independently selected guest plan"):
+                export(disk, pin, qt, plan_raw=plan_raw + b" ", plan_pin=plan_pin, **args)
+            selection["phases"]["replacement"]["request_nonce"] = nonce
+            refused = C.wire(plan)
+            with self.assertRaisesRegex(ValueError, "phase plan differs"):
+                export(disk, pin, qt, plan_raw=refused, plan_pin=C.pin(refused), **args)
+            self.assertFalse(qt.exists())
+            self.assertFalse(asahi.exists())
+            result = export(disk, pin, qt, plan_raw=plan_raw, plan_pin=plan_pin, **args)
+        summary = result[field]
+        self.assertEqual((summary["status"], summary["phases"]), ("HOLD", {}))
+        self.assertEqual(summary["uncredited"], {"replacement": C.pin(raw)})
+        self.assertEqual((qt / name).read_bytes(), raw)
+        self.assertEqual((asahi / "result.json").read_bytes(), C.wire(owner))
 
     def test_refuses_partial_disk_when_outer_reports_completion(self):
         disk, pin = self.image()

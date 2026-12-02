@@ -1,0 +1,46 @@
+{
+  "base_revision": "583f9d77cfceedb9d92575c8e80fa74aaa58b493",
+  "vendor_reader_revision": "05c5ff2eaff43fd3359baa2a074374c11618e903",
+  "evidence": {
+    "vendor_stopped": {
+      "path": "cachy-asahi-development-coordination.HFvHgt6Q/portal/screencast-round/attempt-08/INDEPENDENT-STOPPED-PASS.json",
+      "bytes": 8619,
+      "sha256": "70adde5ade56d7161c32a18127dcfd85008f11c87c2073332b9d2063148b26c9"
+    },
+    "vendor_preparation": {
+      "path": "cachy-asahi-development-coordination.HFvHgt6Q/portal/screencast-round/attempt-08/PREPARATION.json",
+      "bytes": 9808,
+      "sha256": "44cf9b1072297aace34b0f959ef46b4c346f7ea1e0d79c824767930eed20558b"
+    },
+    "preview_review": {
+      "path": "cachy-asahi-development-coordination.HFvHgt6Q/portal/screencast-round/preview-dec01/INDEPENDENT-VERIFIED.json",
+      "bytes": 2272,
+      "sha256": "090ce711128b9e6bc9f87afa97b9061046b45e10897bb8e10e0b7ab92d95d235"
+    },
+    "historical_profile": {
+      "path": "qt629-parity-test-signing-20261128.o3r5ug8a/parity-profile.UNISSUED.json",
+      "bytes": 1285,
+      "sha256": "b6ad58e3ab8877ec95832d1ac60797366a9995cca950db9885fd2632ac7f7ace"
+    },
+    "historical_handoff": {
+      "path": "qt629-parity-test-signing-20261128.o3r5ug8a/handoff.UNISSUED.json",
+      "bytes": 5263,
+      "sha256": "0ab6438d0b05a230192f50c6cd1195147e1593df8881c845c964d793b69adee6"
+    },
+    "desktop_readback": {
+      "path": "qt629-xwayland-scratch-direct-3072-unissued.qU7lJJNx/DESKTOP-INDEPENDENT-READBACK.json",
+      "bytes": 13488,
+      "sha256": "0ce0fe64cb6af37e42e7c9d180ffef4a5a027dfc852450ba66279cdab8eb5804"
+    },
+    "desktop_stopped": {
+      "path": "qt629-scratch-direct-3072-independent.Xqf7uKbg/XWAYLAND-INDEPENDENT-STOPPED.json",
+      "bytes": 19370,
+      "sha256": "655807d7050e5762bacec2af82f4d9a6c2ed30c70c937c4bb03d1287d58295ee"
+    },
+    "desktop_provider_receipt": {
+      "path": "qt629-xwayland-scratch-direct-3072-unissued.qU7lJJNx/owned-run/qt-evidence/receipt.json",
+      "bytes": 8111,
+      "sha256": "45215a97a58ff2b8a1d832a629c087d9ca1642a5d99d56d6c60debe12b4e1c8c"
+    }
+  }
+}

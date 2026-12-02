@@ -32,6 +32,9 @@ WESTON_SOURCES = {LANE + name for name in ("weston_fixture.py", "weston_run.py")
 QT_ALARM_NAME = "alarm-public-key.gpg"
 MAX_SOURCE = 128 << 10
 MAX_PLAN = 512 << 10
+MATRIX_FIELD = E["MATRIX_FIELD"]
+MATRIX_ADAPTER = "scripts/integration/qt629_provider_matrix/guest_adapter.py"
+FROZEN_PORTAL_WORKER = C.file_pin(29940, "008aef20cb259d7f366e3fa05ec28c9151e8ddf80563c8e7d9708ef1e813a8dd")
 BASE = {
     "asahi-guest.py": ("scripts/install/asahi629_trial/guest.py", 21854,
                        "19ce3dafe0b626d5a1b9fe2f4333d50a30f2c22fced4e2c7e026cca793b233a4"),
@@ -57,13 +60,24 @@ def replace_once(source, before, after):
     return source.replace(before, after, 1)
 
 
-def guest_checkpoint(worker, operands, qt_media):
+def guest_checkpoint(worker, operands, qt_media, *, matrix=False):
+    need(type(matrix) is bool, "Select an exact Qt guest worker profile")
+    deadline = ", deadline=deadline" if matrix else ""
+    matrix_hold = f'''                phase_pins = {{}}
+                for label in {E["MATRIX_PHASES"]!r}:
+                    try:
+                        phase_pins[label] = T.read(retained / (label + "-screencast.json"),
+                                                   cap={E["MATRIX_LIMIT"]}, collect=False)
+                    except (OSError, ValueError):
+                        pass
+                qt_checkpoint[{MATRIX_FIELD!r}] = phase_pins
+''' if matrix else ""
     checkpoint = f'''
             phase = "qt-provider-checkpoint"
             try:
                 checkpoint = pinned_module(GUEST_CODE / "{LANE}guest_entry.py",
                                            selected["code"]["{LANE}guest_entry.py"])
-                qt_checkpoint = checkpoint.run_checkpoint(T, O, sys.modules[__name__], selected)
+                qt_checkpoint = checkpoint.run_checkpoint(T, O, sys.modules[__name__], selected{deadline})
             except Exception as error:
                 failure = dict(error_type=type(error).__name__, error=str(error)[:384])
                 retained = O.WORK / "qt-replacement-evidence"
@@ -82,13 +96,18 @@ def guest_checkpoint(worker, operands, qt_media):
                     pass
                 qt_checkpoint = dict(nonce=selected["nonce"], transaction=disposition,
                                      runtime_probe=runtime_pin, failure=failure)
-                raise ValueError(f"Qt provider checkpoint failed: {{failure['error_type']}}: {{failure['error']}}") from error
+{matrix_hold}                raise ValueError(f"Qt provider checkpoint failed: {{failure['error_type']}}: {{failure['error']}}") from error
             T.need(qt_checkpoint["nonce"] == selected["nonce"]
                    and qt_checkpoint["transaction"]["status"] == "PASS_QT629_PROVIDER_ROUND_TRIP",
                    "Qt provider checkpoint held: " + qt_checkpoint["transaction"]["status"])
 '''.encode("ascii")
-    worker = replace_once(worker, b'                query(stage)\n        phase = "seal"\n',
-                          b'                query(stage)\n' + checkpoint + b'        phase = "seal"\n')
+    if matrix:
+        _, size, digest = BASE["operands.py"]
+        need(C.pin(operands) == C.file_pin(size, digest), "Exact retained Qt operand reader required")
+        worker = matrix_worker(worker, checkpoint)
+    else:
+        worker = replace_once(worker, b'                query(stage)\n        phase = "seal"\n',
+                              b'                query(stage)\n' + checkpoint + b'        phase = "seal"\n')
     worker = replace_once(worker, b"O.rehash(T, O.IN, manifest, observed=observed)",
                           b'O.rehash(T, O.IN, manifest, observed=observed, qt_media=selected["qt_media"])')
     start = b'    commands = command_plan(O, manifest)\n'
@@ -117,8 +136,42 @@ def guest_checkpoint(worker, operands, qt_media):
     return worker, operands
 
 
-def guest_init(body, *, profile=None):
-    allowed = E["actor_files"](profile)
+def matrix_worker(worker, checkpoint):
+    need(C.pin(worker) == FROZEN_PORTAL_WORKER, "Exact frozen FUSE worker source required")
+    solo = b'''            if "screencast_portal" in selected:
+                phase = "screencast-portal"
+                screencast_raw = screencast_checkpoint(T, selected, env, deadline)
+            elif "documents_portal" in selected:
+                phase = "documents-portal"
+                documents_raw = documents_checkpoint(T, selected, env, deadline)
+'''
+    worker = replace_once(worker, solo, checkpoint.lstrip(b"\n"))
+    worker = replace_once(worker, b"    documents_raw = None\n    screencast_raw = None\n", b"")
+    vendor_result = b'''    if final == PASS and documents_raw is not None:
+        with (evidence / DOCUMENTS_RECEIPT).open("xb") as stream:
+            stream.write(documents_raw)
+        result["documents_portal"] = T.pin(documents_raw)
+    if final == PASS and screencast_raw is not None:
+        with (evidence / SCREENCAST_RECEIPT).open("xb") as stream:
+            stream.write(screencast_raw)
+        result["screencast_portal"] = T.pin(screencast_raw)
+'''
+    worker = replace_once(worker, vendor_result, b"")
+    vendor_stdout = b'''    if "documents_portal" in result:
+        print(f'DOCUMENTS_PORTAL {selected["nonce"]} PASS {result["documents_portal"]["sha256"]}', flush=True)
+    if "screencast_portal" in result:
+        print(f'SCREENCAST_PORTAL {selected["nonce"]} PASS {result["screencast_portal"]["sha256"]}', flush=True)
+'''
+    worker = replace_once(worker, vendor_stdout, b"")
+    prefix = f'''    leaf = {MATRIX_ADAPTER!r}
+    joined = pinned_module(GUEST_CODE / leaf, plan["code"][leaf])
+    joined.guest_selection(T, sys.modules[__name__], GUEST_CODE, plan, tokens)
+'''.encode("ascii")
+    return replace_once(worker, b"    screencast_selection(T, plan, tokens)\n", prefix)
+
+
+def guest_init(body, *, profile=None, matrix=False):
+    allowed = E["actor_files"](profile, matrix=matrix)
     cases = "\n".join(f"            {name}) limit={cap} ;;" for name, cap in sorted(allowed.items()))
     function = r'''export_qt_evidence() {
     local source=$1 dest=$2 file name metadata links bytes uid gid mode limit
@@ -297,7 +350,7 @@ def stage(*, retained_source, retained_init, qt_source, qt_source_pins, baseline
                 files={name: C.pin(body) for name, body in files.items()})
 
 
-def checkpoint_observations(asahi, qt, *, held, profile=None):
+def checkpoint_observations(asahi, qt, *, held, profile=None, matrix=False):
     restored = qt.get(E["R"]["RESTORED_REPORT"]) if profile is not None else None
     if "result.json" not in asahi:
         need(held and restored is None, "Completed Qt result requires the Asahi owner result")
@@ -319,6 +372,8 @@ def checkpoint_observations(asahi, qt, *, held, profile=None):
              "Trust retirement time requires retired keyrings and target submounts")
     if checkpoint is not None:
         keys = {"nonce", "transaction", "runtime_probe"}
+        if matrix:
+            keys.add(MATRIX_FIELD)
         need(type(checkpoint) is dict and checkpoint.keys() in (keys, keys | {"failure"})
              and checkpoint["nonce"] == owner["nonce"], "Expected the structured checkpoint for this guest nonce")
         probe = qt.get("runtime-probes.json")
@@ -351,12 +406,21 @@ def checkpoint_observations(asahi, qt, *, held, profile=None):
 
 
 def export_result(disk_path, disk_pin, bundle, *, held, originals=None, test_inputs=None, asahi_bundle=None,
-                  expected_nonce=None, profile=None):
+                  expected_nonce=None, profile=None, matrix=False, plan_raw=None, plan_pin=None):
     """Validate both result namespaces, then publish separate inert readback bundles."""
     need(type(held) is bool, "Expected explicit outer hold observation")
+    allowed = E["actor_files"](profile, matrix=matrix)
+    if matrix:
+        need(type(plan_raw) is bytes and C.check_pin(plan_pin, MAX_PLAN) and C.pin(plan_raw) == plan_pin,
+             "Matrix export requires the independently selected guest plan bytes")
+        plan = C.json_body(plan_raw, canonical=True)
+        need(expected_nonce is not None and plan["nonce"] == expected_nonce
+             and P["plan_profile"](plan["qt_replacement"]) == profile,
+             "Matrix export operands differ from the selected guest plan")
+    else:
+        need(plan_raw is None and plan_pin is None, "The ordinary Qt export does not select a matrix plan")
     before = C.identity(disk_path.lstat())
-    allowed = E["actor_files"](profile)
-    present, qt = E["actor_bodies"](disk_path, disk_pin, expected_nonce=expected_nonce, profile=profile)
+    present, qt = E["actor_bodies"](disk_path, disk_pin, expected_nonce=expected_nonce, profile=profile, matrix=matrix)
     asahi = {}
     with C.ext4_reader()(disk_path, max_nodes=64, max_file_bytes=E["MAX_NODE_BYTES"]) as disk:
         need(C.identity(os.fstat(disk.fd)) == before, "Stopped result disk changed before Asahi evidence check")
@@ -382,7 +446,15 @@ def export_result(disk_path, disk_pin, bundle, *, held, originals=None, test_inp
         need(C.identity(os.fstat(disk.fd)) == before, "Stopped result disk changed during Asahi evidence check")
     need(C.identity(disk_path.lstat()) == before, "Stopped result disk pathname changed")
     profile_arg = {"profile": profile} if profile is not None else {}
-    checkpoint, stamp = checkpoint_observations(asahi, qt, held=held, **profile_arg)
+    checkpoint, stamp = checkpoint_observations(asahi, qt, held=held, matrix=matrix, **profile_arg)
+    matrix_report = {}
+    if matrix:
+        validator = run_path(str(HERE.parent / "qt629_provider_matrix/stopped_matrix.py"))
+        owner = C.json_body(asahi["result.json"], canonical=True) if "result.json" in asahi else None
+        if "rollback.lock" in asahi:
+            need(C.pin(asahi["rollback.lock"]) == P["PINS"]["rollback_lock"],
+                 "Stopped Asahi matrix rollback lock differs from the original")
+        matrix_report[MATRIX_FIELD] = validator["validate"](plan_raw, plan_pin, owner, qt, held=held)
     original_bodies, test_bodies = E["reviewed_bodies"](originals, test_inputs, **profile_arg)
     need(all(qt[name] == test_bodies[name] for name in qt.keys() & test_bodies.keys()),
          "Guest evidence differs from reviewed TEST operand")
@@ -396,4 +468,4 @@ def export_result(disk_path, disk_pin, bundle, *, held, originals=None, test_inp
                 qt_checkpoint=checkpoint, trust_retired_at_ns=stamp,
                 original_inputs={name: C.pin(body) for name, body in original_bodies.items()},
                 evidence={name: C.pin(body) for name, body in evidence.items()},
-                asahi={name: C.pin(body) for name, body in asahi.items()})
+                asahi={name: C.pin(body) for name, body in asahi.items()}, **matrix_report)
