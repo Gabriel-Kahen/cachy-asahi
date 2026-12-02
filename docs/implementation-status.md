@@ -144,6 +144,39 @@ qualification for that preflight remain open.
 · [PR #626](https://github.com/Gabriel-Kahen/cachy-asahi/pull/626)
 · [Hosted source registration](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46149954725/job/140994219537)
 
+**December 2, 2026.** In the offline AArch64 16 KiB Qt matrix, ScreenCast
+passed with project Qt 6.12.0-4 and again after restoring vendor Qt
+6.12.0-3. Independent stopped-disk readback verified a 1280 × 800
+PipeWire frame and clean portal-session closure at both checkpoints,
+with Documents mounted through both observations. The restored inventory
+matched all 629 package rows and 362 protected entries. QEMU, the actor
+container and the user scope retired. Physical M2 validation remains open.
+[Documents and ScreenCast evidence](validation/asahi629-documents-screencast-20261201.md)
+
+The separate GLib 2.90.1-1 service guest passed private NetworkManager
+D-Bus and loopback checks and a byte-exact PipeWire and WirePlumber PCM
+round trip. Independent stopped readback verified the 629-package
+inventory, 362 protected entries and complete retirement. Candidate
+TIFF/GTK and portal compatibility and composition approval remain open.
+[GLib service replay](../scripts/integration/asahi629_glib_desktop_matrix/README.md#december-2-service-replay)
+
+On the same day, a separate TEST-signed Asahi629 guest installed and rolled
+back the scoped Perl and Python project builds. Stopped readback verified
+both signed transaction journals, the 629 restored package rows and install
+reasons, all 1,926 ALPM metadata files and all 362 protected entries.
+[Interpreter lifecycle](../scripts/integration/asahi629_interpreters/README.md#december-2-guarded-run)
+
+The TEST-signed add-on guest then installed and removed Topmem
+`0.1.0-1` and Fish Bang Bang `0.1.0-2` one at a time. Each transaction
+pair went from 629 to 630 packages and back to the exact 629-row lock.
+The ordinary-user probes verified Topmem's owned helper RSS, Fish history
+expansion and key-binding precedence, and preserved Fish configuration and
+history after removal. The clean stopped disk matched all 1,926 ALPM
+metadata files and 362 protected entries. QEMU, the actor container and the
+user scope retired. The independent receipt SHA-256 is
+`08f177deced8d2ba3a7892aebf8ca9feec2b4bdbed88d2880b3cb59e77b23163`.
+Physical M2 and production release gates remain open.
+
 Track current engineering follow-ups in
 [GitHub Issues](https://github.com/Gabriel-Kahen/cachy-asahi/issues).
 The [historical execution log](backlog.md) records earlier decisions and
