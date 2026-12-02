@@ -859,7 +859,7 @@ jobs:
                   raise SystemExit(f'{directory}: failures, skips, or empty suite')
           PY
       - name: Check offline platform, recovery and Asahi629 updater preflight
-        if: ${{ matrix.shard == 'all' || matrix.shard == 'foundation' }}
+        if: ${{ matrix.shard == 'all' || matrix.shard == 'source-data' }}
         run: |
           python3 -B -Werror::ResourceWarning scripts/platform/test_recovery_preflight.py
           python3 -B -Werror::ResourceWarning scripts/platform/test_stock_boot_intake.py
