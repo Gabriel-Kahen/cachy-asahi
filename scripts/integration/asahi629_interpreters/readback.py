@@ -291,7 +291,21 @@ class StoppedRoot:
     def entries(self, inode, parent):
         key = inode, parent
         if key not in self.directories:
-            self.directories[key] = CAPTURE.listing(self.T, self.invoke, inode, parent)[0]
+            lines = self.invoke(f"ls -p <{inode}>", 1 << 20).splitlines()
+            self.T.need(len(lines) <= 8192, "Stopped root directory exceeds the entry bound")
+            ancestry, body = [], []
+            for line in filter(None, lines):
+                fields = line.split(b"/")
+                self.T.need(len(fields) == 8, "Malformed stopped root directory listing")
+                (ancestry if fields[5] in {b".", b".."} else body).append(line)
+            entries = {}
+            # Installed payload directories exceed the ALPM directory parser's entry limit.
+            for offset in range(0, max(1, len(body)), 1000):
+                raw = b"\n".join(ancestry + body[offset:offset + 1000]) + b"\n"
+                rows, _ = CAPTURE.listing(self.T, lambda _request, _cap: raw, inode, parent)
+                self.T.need(not entries.keys() & rows.keys(), "Repeated stopped root directory entry")
+                entries.update(rows)
+            self.directories[key] = entries
         return self.directories[key]
 
     def lookup(self, path):

@@ -242,6 +242,7 @@ class StoppedRootTests(unittest.TestCase):
         protected |= {path: dict(type="file", uid=0, gid=0, mode=0o644, links=1, pin=T.pin(body))
                       for path, body in boot.items()}
         files |= boot | {"var/tmp/operator-unrelated": b"preserved"}
+        files.update({f"usr/lib/sibling-{index:04d}": b"" for index in range(1200)})
         operands = {label: spec.copy() for label, spec in I.OPERANDS.items()}
         for label in ("perl_restore", "python_restore"):
             payloads = {path: path.encode() for path in operands[label]["payloads"]}
