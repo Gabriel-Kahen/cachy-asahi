@@ -137,6 +137,24 @@ a fresh `--output` image. It uses dosfstools, mtools and blkid without
 mounting the image. Target GPT identity, machine firmware and installer data,
 Apple firmware boot and physical recovery still require device evidence.
 
+### December 2 generic UEFI diagnostic
+
+Two read-only QEMU `virt` runs used a diagnostic GPT containing the exact
+stock root and the reconstructed EFI filesystem. EDK II loaded the
+`BOOTAA64.EFI` fallback entry. On Cortex-A72, the stock kernel stub
+reported that the CPU did not support its 16 KiB granule. A second run with
+QEMU's `max` CPU showed GRUB choosing the stock Arch Linux entry and
+displaying loading messages for `linux-asahi` and its initramfs. Installed
+systemd was not observed. Both runs exited after a QMP quit request, and
+the disk hash was unchanged after retirement. Default Apple firmware boot,
+interactive login and stock recovery still require physical testing.
+
+| Retained evidence | SHA-256 |
+| --- | --- |
+| Cortex-A72 UART | `e436ca771717f9cc38520d7ad0050af53657e85d87b4c305b3cea908584871a1` |
+| QEMU max UART | `8cbde7e8f82f02392954592a6a082204d666fb1beb057776b5e523ca1a7be005` |
+| GRUB framebuffer | `ee52c48f7f870049b714f408ad324f7f406ed7bbbf6e01c9a1103f7495cdfee7` |
+
 The [maintenance proposal](../workstreams/supported-composition-maintenance.md)
 remains **UNAPPROVED**. Physical M2 device validation and release acceptance
 remain open.
