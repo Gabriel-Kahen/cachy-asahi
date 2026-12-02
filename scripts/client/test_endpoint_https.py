@@ -26,6 +26,7 @@ def module(name, path):
 
 p = module("endpoint_https", HERE / "endpoint_https.py")
 fixture = module("endpoint_fixture", HERE / "test_endpoint.py")
+recovery_fixture = module("recovery_endpoint_fixture", HERE / "test_endpoint_v2.py")
 
 
 @contextmanager
@@ -182,6 +183,56 @@ class PreflightTests(unittest.TestCase):
                     "https://localhost:0", "https://localhost/"):
             with self.subTest(url=url), self.assertRaises(p.c.Error):
                 p.origin(url)
+
+
+@unittest.skipUnless(shutil.which("openssl"), "OpenSSL needed for localhost TLS")
+class RecoveryPreflightTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        recovery_fixture.RecoveryEndpointTests.setUpClass.__func__(cls)
+        cls.certificate = cls.producer.inputs / "localhost.pem"
+        cls.tls_key = cls.producer.inputs / "localhost.key"
+        make_tls_cert(cls.certificate, cls.tls_key)
+
+    setUp = recovery_fixture.RecoveryEndpointTests.setUp
+    replace = recovery_fixture.RecoveryEndpointTests.replace
+    rehash = recovery_fixture.RecoveryEndpointTests.rehash
+
+    def check(self, url):
+        return p.verify(url, self.generation, self.ident, self.keyring, self.producer.key,
+                        ca_file=self.certificate)
+
+    def test_recovery_verifies_signed_lineage_and_exact_public_routes(self):
+        routes = served_paths(self.generation, self.ident, repo=True)
+        with serve(self.certificate, self.tls_key, routes) as (url, seen):
+            with self.assertRaisesRegex(p.c.Error, "synthetic fixtures cannot enter stable"):
+                self.check(url)
+            self.assertEqual(seen, [])
+            # Only native and M2 gate admission is modeled for this fixture.
+            with mock.patch.object(p.recovery.v2.R, "gates_check", side_effect=lambda *a: p.recovery.v2.R.load(a[-1])):
+                result = self.check(url)
+            for field in ("generation", "selected_release", "previous_selection", "authorization_sha256"):
+                self.assertEqual(result[field], self.produced[field])
+            self.assertEqual(result["withdrawn_releases"], ["successor"])
+            self.assertEqual(set(seen), routes.keys())
+            self.assertFalse(result["installation_authorized"])
+            self.assertFalse(result["production_accepted"])
+
+    def test_recovery_malformed_signature_and_unknown_marker_refused_before_fetch(self):
+        self.replace(self.signature, b"invalid detached signature\n")
+        self.rehash()
+        with serve(self.certificate, self.tls_key, {}) as (url, seen):
+            with self.assertRaisesRegex(p.c.Error, "GPG rejected detached signature"):
+                self.check(url)
+            self.signature.unlink()
+            self.rehash()
+            with self.assertRaisesRegex(p.c.Error, "complete signed plan"):
+                self.check(url)
+            self.plan.rename(self.generation / "unknown-recovery-plan.json")
+            self.rehash()
+            with self.assertRaisesRegex(p.c.Error, "unrecognized endpoint member"):
+                self.check(url)
+            self.assertEqual(seen, [])
 
 
 if __name__ == "__main__":

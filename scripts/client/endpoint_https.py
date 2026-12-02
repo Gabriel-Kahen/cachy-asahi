@@ -19,6 +19,7 @@ spec = importlib.util.spec_from_file_location("local_endpoint", Path(__file__).w
 endpoint = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(endpoint)
 c, e = endpoint.c, endpoint.e
+recovery = endpoint.module("https_recovery_endpoint", Path(__file__).with_name("endpoint_v2.py"))
 MAX_SECONDS = 30 * 60
 
 
@@ -39,19 +40,30 @@ def origin(value):
 
 
 def verified_objects(generation, digest, public_keyring, signer):
-    result = endpoint.verify(generation, digest, public_keyring, signer)
     generation = e.canonical(generation)
-    raw = c.read_path(generation / "export.json", c.MAX_JSON)
-    c.need(c.digest(raw) == digest, "verified inventory changed")
+    inventory = generation / "export.json"
+    raw = c.read_path(inventory, c.MAX_JSON)
+    c.need(c.digest(raw) == digest, "generation differs from independently supplied identity")
     plan = c.decode(raw)
+    files, symlinks = plan.get("files"), plan.get("symlinks")
+    c.need(isinstance(files, dict) and isinstance(symlinks, dict), "missing endpoint inventory maps")
+    # A partial recovery marker belongs to the recovery verifier too, so it is
+    # refused there instead of trying ordinary endpoint verification.
+    if {recovery.PLAN, recovery.SIGNATURE} & (files.keys() | symlinks.keys()):
+        try:
+            result = recovery.verify(generation, digest, public_keyring, signer)
+        except (recovery.c.Error, recovery.e.r.Error, recovery.v2.R.Error, recovery.v2.C.r.Error) as error:
+            raise c.Error(str(error)) from error
+    else:
+        result = endpoint.verify(generation, digest, public_keyring, signer)
+    c.need(c.read_path(inventory, c.MAX_JSON) == raw, "verified inventory changed")
     if result["repository_relative_path"] is None:
-        files = dict(plan["files"], **{"export.json": digest})
+        files = dict(files, **{"export.json": digest})
         names = {name: name for name in files}
     else:
-        files = plan["files"]
         names = {name: name for name in files if name.startswith("release/repo/")}
         names.update({name: (PurePosixPath(name).parent / target).as_posix()
-                      for name, target in plan["symlinks"].items() if name.startswith("release/repo/")})
+                      for name, target in symlinks.items() if name.startswith("release/repo/")})
         c.need(result["repository_relative_path"] in names, "verified repository route is absent")
     objects = {name: (files[target], e.regular(generation / target).st_size) for name, target in names.items()}
     return result, objects
