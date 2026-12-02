@@ -207,6 +207,51 @@ def wait_for_observation(path, config, step, requested_at, deadline):
         return receipt, dict(path=str(path), bytes=len(raw), **receipt)
 
 
+def conditions_directory(path, output):
+    path = path.absolute()
+    need(path.is_dir() and not any(p.is_symlink() for p in (path, *path.parents))
+         and not output.is_relative_to(path) and not path.is_relative_to(output),
+         'ordinary separate conditions directory required')
+    return path
+
+
+def submit_conditions(args):
+    """Publish manually observed conditions for the captured live request."""
+    output = args.session.absolute()
+    session_path = output / 'session.json'
+    session = json.loads(ordinary(session_path))
+    snapshot = json.loads(ordinary(args.request.absolute()))
+    need(type(session) is dict and type(snapshot) is dict, 'session records must be JSON objects')
+    request = snapshot.get('awaiting_conditions')
+    need(session['status'] == 'RUNNING' and session['conditions_mode'] == 'observed'
+         and type(request) is dict and request == session.get('awaiting_conditions')
+         and request['session_id'] == session['session_id'], 'no matching active conditions request')
+    step = B.paired_step({key: request[key] for key in ('session_id', 'phase', 'index')}, request['slot'])
+    filename = f"{step['phase']}-{step['index']:02d}.json"
+    need(request['filename'] == filename, 'condition filename differs from the requested step')
+    destination = conditions_directory(Path(session['conditions_root']), output) / filename
+    plan_path = output / 'plan.json'
+    raw_plan = ordinary(plan_path)
+    need(Z.sha(raw_plan) == session['plan']['sha256'], 'session plan pin differs')
+    plan = B.load_plan(plan_path, raw=raw_plan)
+    conditions = json.loads(ordinary(args.readings.absolute(), B.OBSERVED_CONDITIONS_MAX_BYTES))
+    need(type(conditions) is dict and 'observation' not in conditions,
+         'readings must contain operator conditions and a top-level observed_at')
+    conditions['observation'] = dict(**step, observed_at=conditions.pop('observed_at'))
+    B.validate_conditions(plan['config'], conditions)
+    with tempfile.TemporaryDirectory(prefix='.conditions-', dir=destination.parent) as staging:
+        temporary = Path(staging) / filename
+        B.write_json(temporary, conditions)
+        temporary.chmod(0o600)
+        raw = B.read_observed_conditions(temporary)
+        need(json.loads(ordinary(session_path)) == session, 'conditions request changed during submission')
+        now = B.now()
+        receipt = dict(requested_at=request['requested_at'], received_at=now, sha256=Z.sha(raw))
+        B.validate_observed_conditions(conditions, step, receipt, now)
+        os.link(temporary, destination)
+    return dict(status='CONDITIONS_SUBMITTED', path=str(destination), sha256=receipt['sha256'])
+
+
 def run(args):
     need(os.getuid() == os.geteuid() > 0, 'ordinary nonroot measurement only')
     plan_path = args.plan.absolute()
@@ -222,10 +267,7 @@ def run(args):
     B.number(args.session_seconds, 'session_seconds', c['timeout_seconds'] + 2, 14400)
     output = args.output.absolute()
     need(not output.exists() and not any(p.is_symlink() for p in output.parents), 'fresh ordinary session directory required')
-    conditions_root = args.conditions_root.absolute()
-    need(conditions_root.is_dir() and not any(p.is_symlink() for p in (conditions_root, *conditions_root.parents))
-         and not output.is_relative_to(conditions_root) and not conditions_root.is_relative_to(output),
-         'ordinary separate conditions directory required')
+    conditions_root = conditions_directory(args.conditions_root, output)
     conditions = {}
     if mode == 'prewritten':
         for step in steps:
@@ -237,7 +279,7 @@ def run(args):
     output.mkdir(mode=0o700)
     (output / 'plan.json').write_bytes(plan_raw)
     session = dict(schema_version=1, session_id=uuid4().hex, status='RUNNING', plan=plan_pin, started_at=B.now(),
-                   conditions_mode=mode, session_seconds=args.session_seconds,
+                   conditions_mode=mode, conditions_root=str(conditions_root), session_seconds=args.session_seconds,
                    scope='CONTROL_ONLY' if args.control_only else 'EXACT_ARM_PAIRED_MEASUREMENT_PENDING_REVIEW',
                    schedule=steps, completed=[], warmups_excluded=True, environment_sha256=B.canonical(dict(os.environ)),
                    hardware_validation='NOT RUN', optimization_acceptance='NOT RUN', release='NOT ADMITTED',
@@ -395,11 +437,17 @@ def main(argv=None):
     runner.add_argument('--conditions-mode', choices=('observed', 'prewritten'), default='observed',
                         help='request fresh observations for each slot, or use prewritten control fixtures')
     runner.add_argument('--control-only', action='store_true')
+    submit = commands.add_parser('submit-conditions', help='Publish manual readings for a saved active request')
+    for name in ('session', 'request', 'readings'):
+        submit.add_argument('--' + name, type=Path, required=True)
     def interrupted(*_):
         raise KeyboardInterrupt('paired session interrupted')
     previous = signal.signal(signal.SIGTERM, interrupted)
     try:
         args = p.parse_args(argv)
+        if args.command == 'submit-conditions':
+            print(json.dumps(submit_conditions(args)))
+            return 0
         r = stage(args) if args.command == 'stage' else prepare(args) if args.command == 'prepare' else run(args)
         print(json.dumps(dict(status=r['status'], scope=r.get('scope', 'PREPARED_NOT_EXECUTED'),
                               preliminary_result=r.get('preliminary_result', 'NOT RUN'), optimization_acceptance='NOT RUN')))

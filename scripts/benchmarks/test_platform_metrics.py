@@ -67,6 +67,18 @@ class MetricsTests(unittest.TestCase):
         report = m.summarize(self.inventory, samples, gap)
         return next(s for s in report['sensors'] if s['id'] == self.sensor(name, family)['id'])
 
+    def test_capture_reader_caps_actual_bytes_even_with_inexact_stat_size(self):
+        path = self.root / 'capture.json'
+        path.touch()
+        empty_stat = path.stat()
+        content = b'{}' * (40 * 1024)
+        path.write_bytes(content)
+
+        with patch.object(m.os, 'fstat', return_value=empty_stat):
+            self.assertEqual(m.ordinary(path, len(content)), content)
+            with self.assertRaisesRegex(m.Invalid, 'input byte bound'):
+                m.ordinary(path, len(content) - 1)
+
     def test_discovery_uses_actual_names_paths_labels_and_units(self):
         self.assertEqual(self.sensor('energy_now', 'power_supply')['unit'], 'uWh')
         self.assertEqual(self.sensor('energy2_input')['unit'], 'uJ')

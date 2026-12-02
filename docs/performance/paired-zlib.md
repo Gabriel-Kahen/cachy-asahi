@@ -38,7 +38,15 @@ These paths describe future operator inputs, not supplied hardware evidence. Pre
 
 Start with an empty, separate conditions directory. The runner publishes one `awaiting_conditions` request at a time in its output `session.json`. The request includes a filename such as `correctness-00.json` or `measured-00.json`, the session ID, phase, index, variant, and a timezone-aware `requested_at`. Wait for the request, let the machine settle within the declared bands, then observe the conditions for that slot.
 
-Use the [normal conditions fields](cli.md#record-conditions-and-execute-the-declared-order) and add an `observation` object. Copy `session_id`, `phase`, and `index` from the request and set `observed_at` to the actual observation time in ISO 8601 with a timezone. Record the instruments and settling procedure in `notes`. Write the JSON to a temporary file in the conditions directory, then rename it to the requested filename once complete.
+Copy `session.json` to a private request snapshot once the slot is pending. Collect the [normal conditions fields](cli.md#record-conditions-and-execute-the-declared-order) in a separate readings JSON file with a top-level `observed_at` set to the actual observation time in ISO 8601 with a timezone. Record the instruments and settling procedure in `notes`. Submit those two files while the request is still active.
+
+```sh
+python3 -B scripts/benchmarks/paired_zlib_v2.py submit-conditions \
+  --session /absolute/new-session --request /absolute/saved-request.json \
+  --readings /absolute/actual-readings.json
+```
+
+Submission checks the active request and the copied plan, adds the session/phase/index binding, and publishes a private receipt without replacing an existing one. Keep request snapshots and readings outside the conditions directory. Use a fresh conditions directory for each session.
 
 Physical sessions require this observed mode. The runner accepts a receipt of at most 64 KiB, checks its order from request to receipt and launch, and checks that the observation is at most 30 seconds old immediately before calling the workload runner. Waiting ends when the session has only the frozen trial timeout plus two seconds left. Stale, invalid, or missing receipts stop the session with the request retained. Raw receipts and their hashes remain in the trial evidence for replay. These timestamps and readings are operator observations. They do not independently establish ambient temperature, cache state, background load, or thermal settling.
 
