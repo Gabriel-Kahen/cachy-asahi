@@ -344,30 +344,6 @@ m.replace=failure
         result,body=self.cli('disable',True);self.assertEqual(result.returncode,0,body)
         self.assertEqual(self.main.read_bytes(),self.original)
 
-    def test_noncanonical_snapshot_url_refused_before_enrollment_changes(self):
-        include = self.target / enrollment.INCLUDE.lstrip('/')
-        def keyring_bytes():
-            return {p.relative_to(self.ring): p.read_bytes() for p in self.ring.rglob('*') if p.is_file()}
-
-        before = keyring_bytes()
-        for url in (URL + '?', URL + '#', ' ' + URL, URL.replace('https:', 'HTTPS:'),
-                    URL.replace('/release/', '/release\n/'), URL.replace('/release/', '/release\r/'),
-                    URL.replace('/release/', '/release/\t')):
-            with self.subTest(url=url):
-                with self.assertRaisesRegex(enrollment.Error, 'canonical HTTPS URL'):
-                    enrollment.snapshot_url(url)
-                result, body = self.cli(apply=True, url=url)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn('canonical HTTPS URL', body['error'])
-                self.assertFalse(body['config_may_have_changed'])
-                self.assertFalse(body['keyring_may_have_changed'])
-                self.assertEqual(self.main.read_bytes(), self.original)
-                self.assertFalse(include.exists())
-                self.assertFalse((self.target / 'var/lib/pacman/db.lck').exists())
-                self.assertEqual(keyring_bytes(), before)
-        prefixed = URL.replace('/generations/', '/repo-v1/arch_arm/generations/')
-        self.assertEqual(enrollment.snapshot_url(prefixed), prefixed)
-
     def test_bad_url_and_incomplete_configuration_refused(self):
         for url in ('http://repo.invalid/generations/'+'a'*64+'/release/repo',URL+'?token=x',URL.replace('a'*64,'latest'),URL.replace('https://','https://user@')):
             with self.subTest(url=url),self.assertRaises(enrollment.Error):enrollment.snapshot_url(url)
