@@ -331,7 +331,7 @@ def main():
     parser.add_argument("--fixture-dir", type=Path, required=True)
     args = parser.parse_args()
     try:
-        print(json.dumps(run(args.kind, args.root, args.fixture_dir), sort_keys=True))
+        print(json.dumps(run(args.kind, args.root, args.fixture_dir), indent=2, sort_keys=True, allow_nan=False))
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         parser.exit(1, f"Asahi629 ordinary-user probe held: {error}\n")
 

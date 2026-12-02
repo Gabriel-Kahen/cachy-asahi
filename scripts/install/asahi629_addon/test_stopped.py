@@ -1,14 +1,19 @@
 # SPDX-License-Identifier: MIT
 """Finite hostile evidence controls and read-only ext4 fixture checks."""
 
-from pathlib import Path
+from contextlib import redirect_stdout
+from io import StringIO
 import os
+from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
+import probes
 import stopped as S
 
 T = S.helpers(S.ROOT / "scripts/install/overlay583_trial/trial.py")
@@ -81,6 +86,11 @@ def collect(plan, result, files):
 class ResultTests(unittest.TestCase):
     def test_exact_add_remove_result(self):
         plan, receipt, files = fixture()
+        output = StringIO()
+        argv = ["probes.py", "topmem", "--root", "/", "--fixture-dir", "/unused"]
+        with patch.object(probes, "run", return_value=topmem()), patch.object(sys, "argv", argv), redirect_stdout(output):
+            probes.main()
+        files["topmem-probe.json"] = output.getvalue().encode()
         observed = collect(plan, receipt, files)
         self.assertEqual(observed["status"], S.PASS)
         self.assertEqual(observed["packages"].keys(), S.PREFIXES.keys())
