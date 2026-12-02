@@ -51,12 +51,15 @@ mount -n -t tmpfs -o mode=0755,nosuid,nodev,noexec,size=64m tmpfs /run
 mount -n -t tmpfs -o mode=1777,nosuid,nodev,noexec,size=64m tmpfs /tmp
 mkdir -m 0755 "$base" "$base/in" "$base/out" "$base/work"
 mount -n -t tmpfs -o mode=0700,nosuid,nodev,noexec,size=32m tmpfs "$base/work"
-[[ $(blockdev --getsize64 /dev/vda) == 17179869184
-   && $(blkid -c /dev/null -s UUID -o value /dev/vda) == 725346d2-f127-47bc-b464-9dd46155e8d6
-   && $(findmnt -nro MAJ:MIN /) == "$(lsblk -dn -o MAJ:MIN /dev/vda)" ]]
-input_device=$(blkid -c /dev/null -U "$input")
-result_device=$(blkid -c /dev/null -U "$result")
-[[ $input_device =~ ^/dev/vd[a-z]$ && $result_device =~ ^/dev/vd[a-z]$ && $input_device != "$result_device" ]]
+[[ -b /dev/vda && $(blockdev --getsize64 /dev/vda) == 17179869184 ]]
+[[ $(blkid -p -s UUID -o value /dev/vda) == 725346d2-f127-47bc-b464-9dd46155e8d6 ]]
+[[ $(findmnt -nro MAJ:MIN /) == "$(lsblk -dnro MAJ:MIN /dev/vda)" ]]
+# The pinned reversed MMIO order assigns vdb to inputs and vdc to results.
+input_device=/dev/vdb
+result_device=/dev/vdc
+[[ -b $input_device && -b $result_device ]]
+[[ $(blkid -p -s UUID -o value "$input_device") == "$input" ]]
+[[ $(blkid -p -s UUID -o value "$result_device") == "$result" ]]
 [[ $(blockdev --getro "$input_device") == 1 && $(blockdev --getro "$result_device") == 0 ]]
 [[ $(blockdev --getsize64 "$input_device") == 16777216 && $(blockdev --getsize64 "$result_device") == 67108864 ]]
 mount -n -t ext4 -o ro,noload,nosuid,nodev,noexec "$input_device" "$base/in"
