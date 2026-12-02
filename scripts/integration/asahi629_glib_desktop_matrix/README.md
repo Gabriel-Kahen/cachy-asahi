@@ -172,6 +172,22 @@ the stopped receipt files and writes the independently selected
 `owner.json` for `service_readback.py`. Keep the coordinator slot until
 that separate stopped root readback completes.
 
+### December 2 service replay
+
+The independently read stopped AArch64 guest passed NetworkManager
+`1.58.1-1` private D-Bus and loopback checks and the PipeWire
+`1:1.6.9-1` and WirePlumber `0.5.18-1` 256-frame PCM round trip with
+GLib `2.90.1-1`. The stopped inventory matched all 629 package rows and
+362 protected entries. The dedicated guest powered off naturally and the
+outer owner verified scope, container and QEMU absence twice.
+
+Collector revision `d7079735b78fe4f7b7e9cd0e5919a99c29480bd1` handles
+scalar D-Bus property replies and allows PipeWire to allocate its
+shared-memory files under a 1 MiB ceiling. The independent stopped receipt
+SHA-256 is `b027202de7eb1af711fd243838c19447445b3bda67b38708ce04266ed8d859e2`.
+The candidate vendor TIFF/GTK and Hyprland portal checks, composition
+approval and physical M2 validation remain open.
+
 ## Offline use
 
 Supply the packet's reproduced `candidate.lock`, the exact December 1

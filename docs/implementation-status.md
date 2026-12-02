@@ -153,6 +153,13 @@ matched all 629 package rows and 362 protected entries. QEMU, the actor
 container and the user scope retired. Physical M2 validation remains open.
 [Documents and ScreenCast evidence](validation/asahi629-documents-screencast-20261201.md)
 
+The separate GLib 2.90.1-1 service guest passed private NetworkManager
+D-Bus and loopback checks and a byte-exact PipeWire and WirePlumber PCM
+round trip. Independent stopped readback verified the 629-package
+inventory, 362 protected entries and complete retirement. Candidate
+TIFF/GTK and portal compatibility and composition approval remain open.
+[GLib service replay](../scripts/integration/asahi629_glib_desktop_matrix/README.md#december-2-service-replay)
+
 Track current engineering follow-ups in
 [GitHub Issues](https://github.com/Gabriel-Kahen/cachy-asahi/issues).
 The [historical execution log](backlog.md) records earlier decisions and
