@@ -8,21 +8,25 @@ base=/run/asahi629-addon
 nonce=unknown
 
 poweroff() {
+    local work_root=$1 owner_nonce=$2 outcome=$3 m
     trap - ERR INT HUP TERM
     set +e
-    sync
-    for m in "$base/out" "$base/in" "$base/work" /tmp /run /dev/pts; do
-        if mountpoint -q -- "$m"; then umount -n -- "$m"; fi
+    if [[ $outcome == PASS ]]; then
+        rm -- /usr/lib/cachy-asahi-addon-init || outcome=HOLD
+    fi
+    sync || outcome=HOLD
+    for m in "$work_root/out" "$work_root/in" "$work_root/work" /tmp /run /dev/pts; do
+        if mountpoint -q -- "$m"; then umount -n -- "$m" || outcome=HOLD; fi
     done
-    sync
-    mount -n -o remount,ro /dev/vda / || :
+    sync || outcome=HOLD
+    mount -n -o remount,ro /dev/vda / || outcome=HOLD
+    printf 'ASAHI629-ADDON %s %s\n' "$owner_nonce" "$outcome"
     /usr/bin/systemctl --force --force poweroff
     while :; do sleep 60; done
 }
 hold() {
     printf 'Asahi629 add-on bootstrap held at line %s\n' "$1" >&2
-    printf 'ASAHI629-ADDON %s HOLD\n' "$nonce"
-    poweroff
+    poweroff "$base" "$nonce" HOLD
 }
 trap 'hold "$LINENO"' ERR INT HUP TERM
 [[ $$ == 1 && $# == 0 && $EUID == 0 ]]
@@ -67,7 +71,6 @@ mount -n -t ext4 -o rw,nosuid,nodev,noexec "$result_device" "$base/out"
 guest="$base/in/guest.py"
 [[ $(sha256sum "$guest") == "$worker  $guest" ]]
 /usr/bin/python3 -I -B "$guest" "$nonce" "$plan" "$worker"
-# The clone-only boot adapter is gone before the independent stopped inspection.
-rm -- /usr/lib/cachy-asahi-addon-init
-printf 'ASAHI629-ADDON %s PASS\n' "$nonce"
-poweroff
+# Re-exec PID 1 so Bash closes the bootstrap script before unlinking it.
+exec /usr/bin/bash --noprofile --norc -c "$(declare -f poweroff)
+poweroff \"\$@\"" addon-shutdown "$base" "$nonce" PASS
