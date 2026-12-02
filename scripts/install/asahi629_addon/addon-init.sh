@@ -15,15 +15,16 @@ poweroff() {
         if mountpoint -q -- "$m"; then umount -n -- "$m"; fi
     done
     sync
-    mount -n -o remount,ro / || :
+    mount -n -o remount,ro /dev/vda / || :
     /usr/bin/systemctl --force --force poweroff
     while :; do sleep 60; done
 }
 hold() {
+    printf 'Asahi629 add-on bootstrap held at line %s\n' "$1" >&2
     printf 'ASAHI629-ADDON %s HOLD\n' "$nonce"
     poweroff
 }
-trap hold ERR INT HUP TERM
+trap 'hold "$LINENO"' ERR INT HUP TERM
 [[ $$ == 1 && $# == 0 && $EUID == 0 ]]
 mount -n -t proc -o nosuid,nodev,noexec proc /proc
 read -r -a cmdline < /proc/cmdline
@@ -42,6 +43,8 @@ uuid='^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$'
    && $input =~ $uuid && $result =~ $uuid && $input != "$result" ]]
 [[ $(uname -m) == aarch64 && $(getconf PAGESIZE) == 16384 ]]
 if ! mountpoint -q /dev; then mount -n -t devtmpfs -o nosuid devtmpfs /dev; fi
+[[ ! -L /dev/pts ]]
+mkdir -p -m 0755 /dev/pts
 mount -n -t devpts -o nosuid,noexec,mode=620,ptmxmode=666,gid=5 devpts /dev/pts
 mount -n -t sysfs -o ro,nosuid,nodev,noexec sysfs /sys
 mount -n -t tmpfs -o mode=0755,nosuid,nodev,noexec,size=64m tmpfs /run
