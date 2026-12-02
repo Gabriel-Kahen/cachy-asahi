@@ -155,6 +155,26 @@ interactive login and stock recovery still require physical testing.
 | QEMU max UART | `8cbde7e8f82f02392954592a6a082204d666fb1beb057776b5e523ca1a7be005` |
 | GRUB framebuffer | `ee52c48f7f870049b714f408ad324f7f406ed7bbbf6e01c9a1103f7495cdfee7` |
 
+### December 2 installed first-boot rewrite
+
+The exact stock kernel used an auxiliary VirtIO initramfs and a disposable
+snapshot of the reconstructed GPT. Installed systemd used the original
+fstab and reached its default `graphical.target`. A dedicated console
+recorded both original filesystem IDs and EFI payloads before the installed
+`first-boot.service` ran. The stock service exited zero and rewrote both
+filesystem IDs and the corresponding fstab entries. Both FAT boot sectors
+reported the new volume ID. The regenerated fallback EFI loader matched
+`core.efi`, GRUB referenced the new root UUID, and the m1n1 payload kept
+its original hash. The installed serial getty showed a login prompt.
+
+Independent readback verified guest-originated poweroff, unchanged input
+hashes and retirement. The receipt SHA-256 is
+`3e482070c2a11585f1b0b8c80c4f139b40fa4d4157fbad602a34f6b6ae09adbc`.
+The guest journal recorded six future-dated key warnings during keyring
+initialization. Key trust, authenticated login, a persisted second boot,
+the original initramfs and physical Apple firmware boot remain separate
+checks.
+
 The [maintenance proposal](../workstreams/supported-composition-maintenance.md)
 remains **UNAPPROVED**. Physical M2 device validation and release acceptance
 remain open.
