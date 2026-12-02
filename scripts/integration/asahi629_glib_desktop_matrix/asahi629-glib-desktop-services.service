@@ -1,0 +1,17 @@
+[Unit]
+Description=Asahi629 selected desktop service evidence
+ConditionKernelCommandLine=cachy_asahi_glib_desktop_services
+After=local-fs.target systemd-udev-trigger.service
+Wants=systemd-udev-trigger.service
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/python3 -I -B /usr/local/libexec/asahi629-desktop-services.py
+KillMode=control-group
+TimeoutStopSec=15s
+RuntimeMaxSec=280s
+StandardOutput=journal+console
+StandardError=inherit
+
+[Install]
+WantedBy=multi-user.target
