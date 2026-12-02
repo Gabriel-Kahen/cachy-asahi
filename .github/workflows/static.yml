@@ -875,7 +875,9 @@ jobs:
           python3 -I -B -Werror::ResourceWarning -m unittest discover -s scripts/integration/asahi629_glib_recovery
       - name: Check exact First Login UI03 native provisioning inputs
         if: ${{ matrix.shard == 'all' || matrix.shard == 'desktop' }}
-        run: python3 -I -B -Werror::ResourceWarning scripts/ci/first-login-ui03-native/test_contract.py
+        run: |
+          python3 -I -B -Werror::ResourceWarning scripts/ci/first-login-ui03-native/test_contract.py
+          python3 -I -B -Werror::ResourceWarning scripts/ci/first-login-ui03-native/test_base_stage.py
       - name: Verify live native updater workflow bootstrap pins
         if: ${{ matrix.shard == 'all' || matrix.shard == 'foundation' }}
         run: python3 -I -B -Werror::ResourceWarning scripts/port/updater-native-stage/test_stage.py WorkflowBootstrapTests -v
