@@ -103,7 +103,9 @@ cat "$trial/before-check.json"
 Review the receipt and the interactive pacman summary. Each must list exactly
 First Login `0.1.0-3`, Fish config `0.1.0-2`, Setup `0.3.0-1` and Zsh
 config `0.1.0-1`. Record the package transcript while keeping stdin attached
-to the terminal. Abort at an unexpected prompt, dependency, hook or package.
+to the terminal. Decline confirmation if pacman shows an unexpected prompt,
+dependency or package. If an unexpected hook appears after confirmation,
+let pacman finish, retain the transcript and hold before the shell exercise.
 
 ```bash
 archives=(
