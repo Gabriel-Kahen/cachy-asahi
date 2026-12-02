@@ -12,14 +12,32 @@ Asahi629 rehearsal with TEST-signed Preview inputs and 3,072 MiB of guest RAM.
 | --- | --- | --- |
 | November 29 Documents commissioning | **PASS**. The genuine Documents service returned a private `fuse.portal` mount and the owned helper retired. | **NOT RUN**. Documents-only guest. |
 | December 1 vendor-current Asahi629 with ALARM `qt6-base 6.12.0-3` | **PASS**. The same Documents daemon and mount were observed before the request and after session closure. | **PASS**. Real picker selection and one complete 1280 × 800 PipeWire frame from synthetic output `Virtual-1`, followed by explicit session closure. |
-| Project Qtbase replacement `6.12.0-4` | **NOT RUN** as a Documents checkpoint. | **HOLD** in the earlier replacement-checkpoint trial. A passing full-session receipt remains open. |
-| After restoring ALARM Qt following the project provider swap | **NOT RUN** for this checkpoint. | **NOT RUN** for this checkpoint. |
+| December 2 project Qtbase replacement `6.12.0-4` | **PASS**. The same private Documents mount stayed live through closure. | **PASS**. Picker selection, a 1280 × 800 PipeWire frame and explicit session closure. |
+| December 2 restored ALARM `qt6-base 6.12.0-3` | **PASS**. The same private Documents mount stayed live through closure. | **PASS**. A second picker session captured a 1280 × 800 PipeWire frame and closed. |
 | Physical M2 MacBook Air | **NOT RUN**. | **NOT RUN**. |
 
 The December 1 checkpoint used the retained Asahi629 rollback inventory
 with vendor Qt throughout. The provider replacement and restoration trials
 have their own lifecycle and runtime evidence.
 [Qtbase parity trial](../../scripts/integration/qt612_r132_replacement/PARITY-TRIAL.md)
+
+## December 2 provider replacement and restoration
+
+The corrected offline AArch64 guest ran both ScreenCast phases on a
+3,072 MiB QEMU TCG guest with 16 KiB pages. The observed command matched
+both denied-launch rehearsals. Independent stopped readback verified
+the picker, frame and session closure at each phase, the exact 629-row
+vendor inventory after rollback, and all 362 protected paths. QEMU
+powered off naturally and two independent checks found no QEMU,
+container or scope. The actor peaked at 4,433,797,120 bytes with zero
+swap and no OOM events.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Independent stopped matrix | `dbee65254d4d16835bf3fb57b3d81a9918a035e7461d3b532f4b0d366e8e50a3` |
+| Project Qt captured frame | `e621cc1f950cf0ebfc253d85a282eb2ebccf660c138f8a3d3bb6a5d23813c474` |
+| Restored vendor Qt captured frame | `c77214c75b6a83579a272b15a6babd96aa8f07c51594cba10c6a406ae2226fef` |
+| Restored package inventory | `f335e8430a1d6f8463e95e16524cf78fc224c24fb31cf8717723370490bae9fa` |
 
 ## Observations
 

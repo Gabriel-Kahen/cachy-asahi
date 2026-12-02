@@ -41,9 +41,9 @@ The ARM64 desktop trial verified XWayland EGL and GLX presentation,
 Qt widget accessibility focus, and CUPS submission with the matching
 spool PDF at all three checkpoints. In a separate Asahi629 guest,
 the vendor Qt provider passed full Hyprland ScreenCast with a live
-Documents FUSE mount and independent stopped readback. Full ScreenCast
-with project Qt and after restoring vendor Qt remain open, as does
-physical M2 qualification.
+Documents FUSE mount and independent stopped readback. The December 2
+matrix passed that same ScreenCast scope with project Qt and after
+restoring vendor Qt. Physical M2 qualification remains open.
 [Qtbase validation](validation/qtbase612-emulated-arm16k-configure-20261118.md)
 · [QtCore link](validation/qtbase612-emulated-arm16k-qtcore-link-20261118.md)
 · [QtGui link](validation/qtbase612-emulated-arm16k-qtgui-link-20261122.md)
