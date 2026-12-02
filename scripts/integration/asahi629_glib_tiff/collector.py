@@ -27,7 +27,8 @@ ENV = R.ENV | {"TZ": "UTC", "SOURCE_DATE_EPOCH": "0", "PKG_CONFIG_LIBDIR": "/usr
 
 
 def command(argv, env=ENV, *, directory=Path("/"), limit=64 << 10, timeout=18):
-    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+    # Keep capture descriptors on a separate mount while tearing down /tmp.
+    with tempfile.TemporaryFile(dir="/run") as out, tempfile.TemporaryFile(dir="/run") as err:
         result = subprocess.run(argv, env=env, cwd=directory, stdout=out, stderr=err, stdin=subprocess.DEVNULL,
                                 timeout=timeout, check=False)
         output, errors = os.pread(out.fileno(), limit + 1, 0), os.pread(err.fileno(), limit + 1, 0)

@@ -51,6 +51,17 @@ class FixtureTests(unittest.TestCase):
                 R.run(None)
             observe.assert_not_called()
 
+    def test_collector_command_keeps_captures_off_private_tmp(self):
+        open_capture = tempfile.TemporaryFile
+
+        def capture(*, dir):
+            self.assertEqual(dir, "/run")
+            return open_capture()
+
+        with patch.object(G.tempfile, "TemporaryFile", side_effect=capture) as selected:
+            self.assertEqual(G.command(["/usr/bin/printf", "capture"]), b"capture")
+        self.assertEqual(selected.call_count, 2)
+
     def test_collector_reports_bounded_hold_and_exits_nonzero(self):
         def fail(reached):
             reached("native-build")
