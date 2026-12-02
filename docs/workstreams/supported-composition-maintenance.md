@@ -417,8 +417,8 @@ GTK. Qualify that path on both physical M2 Air models before adoption.
 
 The signed GLib-only candidate cold-booted installed systemd in a generic
 offline AArch64 guest with 16 KiB pages. The `ttyAMA0` PAM recovery applied
-the signed inverse and verified restored GLib at a second login. Three
-separate desktop guests retained the candidate. Independent stopped
+the signed inverse and verified restored GLib at a second login. Separate
+desktop guests retained the candidate. Independent stopped
 readback verified the 629-package inventory, 362 protected platform
 entries and natural retirement for each guest.
 
@@ -428,9 +428,10 @@ entries and natural retirement for each guest.
 | Services | Private NetworkManager D-Bus and loopback checks and a byte-exact PipeWire and WirePlumber PCM round trip | `b027202de7eb1af711fd243838c19447445b3bda67b38708ce04266ed8d859e2` |
 | Vendor TIFF viewer | Installed `tiffgt` window under XWayland and signed Weston, with verified XRes ownership and four image pixels | `9c85ff6b8e5e871966ea6a2a7bb3d8dc74900d2bb861354271646fbdfb54eb5a` |
 | Native GTK display | GTK 4.24.1 used GIO and GDK to load and display TIFF over native Wayland. Stopped readback verified four pixels from the signed Weston's independent framebuffer capture. | `eb9d7f4bb7794d640eb88e08762b95c3a27aeaea0bbf6142194a297e2c1e3d3e` |
+| Hyprland ScreenCast | Vendor Qt 6.12.0-3 passed the real picker sequence, a complete 1280 × 800 PipeWire frame and portal session closure with Documents mounted. | `0f04208b504bd3e1dfb0d2293de53d4e8697301cc24bbafe76fb82d8df878b8d` |
 
-Remaining gates are candidate Hyprland portal behavior, normal Asahi
-EFI and firmware boot, physical boot and GTK-independent recovery on
+Remaining gates include normal Asahi EFI and firmware boot,
+physical boot and GTK-independent recovery on
 `apple,j413` and `apple,j415`, permanent composition approval, and
 production signing. The protected package catalog still selects GLib
 2.88.3-1.

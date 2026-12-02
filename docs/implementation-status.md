@@ -178,8 +178,18 @@ The two native witness builds were byte-identical. Independent stopped
 readback verified clean process and guest retirement, all 629 package
 rows and 362 protected entries. Its SHA-256 is
 `eb9d7f4bb7794d640eb88e08762b95c3a27aeaea0bbf6142194a297e2c1e3d3e`.
-Candidate portal, composition approval and physical M2 acceptance remain open.
 [GTK Wayland runner](../scripts/integration/asahi629_glib_gtk/README.md)
+
+A separate candidate GLib 2.90.1-1 and vendor Qt 6.12.0-3 guest
+completed Hyprland ScreenCast in a private ordinary-user session.
+The real picker passed its accessibility and selection sequence, the
+portal captured a 1280 × 800 PipeWire frame and closed the session, and
+Documents remained mounted through both observations. Independent
+stopped readback verified the 629 package rows, 362 protected entries
+and clean retirement. Its SHA-256 is
+`0f04208b504bd3e1dfb0d2293de53d4e8697301cc24bbafe76fb82d8df878b8d`.
+Composition approval and physical M2 acceptance remain open.
+[Candidate GLib ScreenCast runner](../scripts/integration/asahi629_glib_portal/README.md)
 
 On the same day, a separate TEST-signed Asahi629 guest installed and rolled
 back the scoped Perl and Python project builds. Stopped readback verified

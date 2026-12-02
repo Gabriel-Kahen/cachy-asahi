@@ -888,6 +888,7 @@ jobs:
             scripts/integration/asahi629_glib_desktop_matrix
             scripts/integration/asahi629_glib_tiff
             scripts/integration/asahi629_glib_gtk
+            scripts/integration/asahi629_glib_portal
             scripts/install/asahi629_addon
           )
           for lane in "${lanes[@]}"; do
