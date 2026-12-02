@@ -879,10 +879,11 @@ jobs:
         run: |
           python3 -I -B -Werror::ResourceWarning scripts/ci/first-login-ui03-native/test_contract.py
           python3 -I -B -Werror::ResourceWarning scripts/ci/first-login-ui03-native/test_base_stage.py
-      - name: Check offline Asahi629 desktop service and interpreter qualification
+      - name: Check offline Asahi629 service, interpreter, and add-on qualification
         if: ${{ matrix.shard == 'all' || matrix.shard == 'desktop' }}
         run: |
-          for lane in scripts/integration/asahi629_glib_desktop_matrix scripts/integration/asahi629_interpreters; do
+          for lane in scripts/integration/asahi629_glib_desktop_matrix scripts/integration/asahi629_interpreters \
+                      scripts/install/asahi629_addon; do
             python3 -I -B -Werror::ResourceWarning -m unittest discover -s "$lane"
           done
       - name: Verify live native updater workflow bootstrap pins
