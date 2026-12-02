@@ -93,3 +93,44 @@ Run portable controls with `python3 -I -B scripts/ci/first-login-ui03-native/tes
 These exercise the profile and archive gates and simulated container control.
 They supply no native provision, graphical ARM, signed UI lifecycle or hardware
 result.
+
+## Rebuild the base from reviewed package archives
+
+The package-only bootstrap is an alternative source for
+`REVIEWED_BASE_IMAGE_ID`. The input is the private custody manifest for all
+629 signed packages, bound by an independently reviewed whole-file SHA-256.
+The source URLs and local paths in that manifest stay outside Git. Stage the
+inputs with `bsdtar` available.
+
+```sh
+python3 -I -B "$slice/stage_base.py" "$CUSTODY" \
+  --custody-sha256 "$CUSTODY_SHA" --output "$BASE_CONTEXT" > "$BASE_CONTEXT_RECEIPT"
+```
+
+The private context carries the 629 exact archives, the 624 vendor detached
+signatures and two reviewed vendor public keys. The five Preview archives are
+bound to the published SHA-256 pins. The native actor signs those five with a
+new disposable TEST key and installs all 629 packages with
+`Required TrustedOnly`. The 41 masks generated from the package MTREE records
+suppress transaction hooks in the empty root, and scriptlets stay disabled.
+The actor explicitly prepares the linker and GSettings schema caches and a
+locked, ordinary build account. This profile is for the OCI software trial.
+
+On the native ARM64 runner with a local Docker driver, pull the same public
+bootstrap image used by the preview lifecycle. The wrapper verifies its
+platform and config ID. BuildKit mounts the package input read-only and uses a
+tmpfs for trust. The final scratch image receives the newly installed package
+root. The wrapper independently queries the final image and publishes its
+local ID only when the result exactly matches `base.lock`. [Docker BuildKit mounts](https://docs.docker.com/reference/dockerfile/#run---mount)
+
+```sh
+docker pull --platform linux/arm64 ghcr.io/menci/archlinuxarm@sha256:d2064fd353031cebad94bbc16dd3d5b30c77b8f68314d49b66d2784b7d65637b
+"$slice/build_base.sh" "$BASE_CONTEXT" "$REVIEWED_MEDIA_SHA" "$BASE_IMAGE_RECEIPT"
+REVIEWED_BASE_IMAGE_ID=$(cat "$BASE_IMAGE_RECEIPT/image-id")
+```
+
+Use the resulting image ID for the existing 632 and 636 profile provisioning.
+For the graphical trial, provide the session bus with a fresh runtime
+machine ID in its disposable environment if needed. Keep generated identity
+outside the base image. The package-only route uses no guest disk, guest
+accounts, fixture services, installed trust state or machine identity.
