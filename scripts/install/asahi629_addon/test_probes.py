@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from runpy import run_path
 import shutil
+import subprocess
 import tarfile
 from tempfile import TemporaryDirectory
 import unittest
@@ -81,6 +82,9 @@ class Probes(unittest.TestCase):
 
     @unittest.skipUnless(Path("/usr/bin/fish").exists(), "Fish 4.x required")
     def test_interactive_activation_and_fresh_restored_shell_preserve_user_state(self):
+        version = subprocess.check_output(["/usr/bin/fish", "--version"], text=True, timeout=5).strip()
+        if not version.startswith("fish, version 4."):
+            self.skipTest(f"Fish 4.x required, found {version}")
         shutil.copy2("/usr/bin/fish", self.root / "usr/bin/fish")
         installed = P["run"]("fish-bang-bang", self.root, self.fixture)
         self.assertTrue(installed["sessions"]["active"]["module_active"])

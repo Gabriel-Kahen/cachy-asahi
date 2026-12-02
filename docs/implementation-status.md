@@ -144,6 +144,15 @@ qualification for that preflight remain open.
 · [PR #626](https://github.com/Gabriel-Kahen/cachy-asahi/pull/626)
 · [Hosted source registration](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46149954725/job/140994219537)
 
+**December 2, 2026.** In the offline AArch64 16 KiB Qt matrix, ScreenCast
+passed with project Qt 6.12.0-4 and again after restoring vendor Qt
+6.12.0-3. Independent stopped-disk readback verified a 1280 × 800
+PipeWire frame and clean portal-session closure at both checkpoints,
+with Documents mounted through both observations. The restored inventory
+matched all 629 package rows and 362 protected entries. QEMU, the actor
+container and the user scope retired. Physical M2 validation remains open.
+[Documents and ScreenCast evidence](validation/asahi629-documents-screencast-20261201.md)
+
 Track current engineering follow-ups in
 [GitHub Issues](https://github.com/Gabriel-Kahen/cachy-asahi/issues).
 The [historical execution log](backlog.md) records earlier decisions and
