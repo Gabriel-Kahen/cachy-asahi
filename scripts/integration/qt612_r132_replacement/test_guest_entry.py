@@ -298,7 +298,13 @@ class CheckpointTests(unittest.TestCase):
     def test_parity_checkpoint_returns_completed_partial_restored_report(self):
         self.check_live_checkpoint(parity=True, restored_outcome="SKIP")
 
-    def check_live_checkpoint(self, *, parity, restored_outcome="PASS"):
+    def test_matrix_callbacks_run_inside_the_owned_parity_checkpoint(self):
+        self.check_live_checkpoint(parity=True, screencast=True)
+
+    def test_restored_matrix_hold_keeps_the_qt_runtime_report_pin(self):
+        self.check_live_checkpoint(parity=True, screencast=True, screencast_error=ValueError("invalid phase receipt"))
+
+    def check_live_checkpoint(self, *, parity, restored_outcome="PASS", screencast=False, screencast_error=None):
         profile = None
         if parity:
             P = X.P
@@ -355,6 +361,28 @@ class CheckpointTests(unittest.TestCase):
         context.base = SimpleNamespace(platform=Mock(return_value=PLATFORM))
 
         disposition = dict(status=self.tx.PASS)
+        matrix_pins = {}
+
+        def screen_phase(phase):
+            calls.append(phase + "-screencast")
+            if phase == "restoration" and screencast_error is not None:
+                raise screencast_error
+            matrix_pins[phase] = T.pin(phase.encode())
+            return matrix_pins[phase]
+
+        code = self.root / "code"
+        deadline = None
+        if screencast:
+            deadline = 500
+            self.plan[E["SCREENCAST_FIELD"]] = {"selected": "fixture"}
+            adapter = code / E["SCREENCAST_ADAPTER"]
+            adapter.parent.mkdir(parents=True)
+            adapter.write_bytes(b"fixture adapter")
+            pin = T.pin(adapter.read_bytes())
+            self.plan["code"][E["SCREENCAST_ADAPTER"]] = pin
+            bridge = SimpleNamespace(bind=Mock(return_value=screen_phase))
+            context.pinned_module = Mock(return_value=bridge)
+            self.tx.ProbeRetirementUncertain = X.ProbeRetirementUncertain
 
         def transact(*, project_review, probe, platform, nonce, **parity_args):
             self.assertEqual(parity_args.get("profile"), profile)
@@ -370,7 +398,9 @@ class CheckpointTests(unittest.TestCase):
                 expected_status = {"PASS": "PASS", "FAIL": "FAIL", "SKIP": "PARTIAL"}[restored_outcome]
                 self.assertEqual(T.decode(body)["status"], expected_status)
                 if expected_status == "PASS":
-                    self.assertIsNone(failure)
+                    self.assertIs(failure, screencast_error)
+                    if failure is not None:
+                        disposition["status"] = X.HOLD_RESTORED
                 else:
                     self.assertIsInstance(failure, R.RestoredCoverageError)
                     self.assertEqual(failure.status, expected_status)
@@ -384,21 +414,31 @@ class CheckpointTests(unittest.TestCase):
         self.tx.run = Mock(side_effect=transact)
         hook = E["run_checkpoint"]
         trust = Mock()
-        with patch.dict(hook.__globals__, environment=Mock(return_value=NONCE),
+        with patch.dict(hook.__globals__, environment=Mock(return_value=NONCE), CODE=code,
                         modules=Mock(return_value=(self.tx, actor, self.fixture, weston)), select_trust=trust):
-            output = hook(T, self.O, context, self.plan)
+            output = hook(T, self.O, context, self.plan, deadline=deadline)
             trust.assert_called_once_with(T, self.O, context, self.tx, self.plan["media"], self.folder,
                                           REVIEW, profile=profile)
-            self.assertEqual(output, dict(nonce=NONCE, transaction=disposition,
-                                          runtime_probe=T.pin(report_path.read_bytes())))
+            expected = dict(nonce=NONCE, transaction=disposition, runtime_probe=T.pin(report_path.read_bytes()))
+            if screencast:
+                context.pinned_module.assert_called_once_with(adapter, pin)
+                bridge.bind.assert_called_once_with(T, self.O, context, code, self.plan, profile, deadline,
+                                                    X.ProbeRetirementUncertain)
+                expected[E["SCREENCAST_FIELD"]] = matrix_pins
+                self.assertEqual(set(matrix_pins), {"replacement"} if screencast_error else {"replacement", "restoration"})
+            self.assertEqual(output, expected)
             expected_phases = ["ready", "vendor", "replacement"]
+            if screencast:
+                expected_phases.append("replacement-screencast")
             if parity:
                 expected_phases.append("restoration")
+            if screencast:
+                expected_phases.append("restoration-screencast")
             self.assertEqual(calls, [*expected_phases, "retired"])
             self.assertTrue((report_path.parent / R.VENDOR_REPORT).is_file())
             checkpoint.write_bytes(b"foreign data")
             with self.assertRaises(ValueError):
-                hook(T, self.O, context, self.plan)
+                hook(T, self.O, context, self.plan, deadline=deadline)
             self.tx.run.assert_called_once()
 
     def test_partial_runtime_report_is_preserved_but_cannot_back_a_pass(self):

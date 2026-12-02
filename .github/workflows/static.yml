@@ -462,9 +462,10 @@ jobs:
           python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_xwayland_probe/test_wait.py
           python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_xwayland_probe/test_witness.py
           python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_desktop_trial/test_readback.py
-          python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_portal_probe/test_session.py
-          python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_portal_probe/test_handoff.py
-          python3 -I -B -Werror::ResourceWarning scripts/integration/qt629_portal_probe/test_preflight.py
+          for lane in scripts/integration/qt629_portal_probe scripts/integration/qt629_portal_fuse_probe \
+                      scripts/integration/qt629_provider_matrix; do
+            python3 -I -B -Werror::ResourceWarning -m unittest discover -s "$lane"
+          done
       - name: Check offline Asahi629 JBIG and TIFF integration
         if: ${{ !cancelled() && (matrix.shard == 'all' || matrix.shard == 'foundation') && steps.static_checkout.outcome == 'success' && steps.static_prerequisites.outcome == 'success' }}
         run: |
@@ -784,7 +785,7 @@ jobs:
                       raise SystemExit(filename + ': failures, skips, or incomplete control suite')
 
           import shutil, subprocess, sys
-          for version in ('v3', 'v4'):
+          for version in ('v3', 'v4', 'v5'):
               recipe = Path('packages/tools/cachy-asahi-repository-enrollment-' + version).resolve()
               with tempfile.TemporaryDirectory(prefix='enrollment-' + version + '-ci-source-') as temporary:
                   source = Path(temporary)
@@ -795,7 +796,7 @@ jobs:
                   subprocess.run([sys.executable, '-I', '-B', '-Werror::ResourceWarning', str(source / 'test_package.py'),
                                   '--recipe-root', str(recipe), '--srcdir', str(source),
                                   '--hide-checkout', str(Path.cwd())], check=True)
-          for package in ('cachy-asahi-first-login-ui', 'cachy-asahi-first-login-ui02'):
+          for package in ('cachy-asahi-first-login-ui', 'cachy-asahi-first-login-ui02', 'cachy-asahi-first-login-ui03'):
               for filename in ('test_bridge.py', 'test_delivery.py'):
                   subprocess.run([sys.executable, '-I', '-B', '-Werror::ResourceWarning',
                                   str(Path('packages/tools') / package / filename)], check=True)
@@ -861,11 +862,23 @@ jobs:
         if: ${{ matrix.shard == 'all' || matrix.shard == 'foundation' }}
         run: |
           python3 -B -Werror::ResourceWarning scripts/platform/test_recovery_preflight.py
+          python3 -B -Werror::ResourceWarning scripts/platform/test_stock_boot_intake.py
           python3 -I -B -Werror::ResourceWarning scripts/update/test_platform_policy.py
           python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_preflight.py
           python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_recovery_rehearsal.py
           python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_guest_policy.py
           python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_guest_runner.py
+          python3 -I -B -Werror::ResourceWarning -m unittest discover -s scripts/update -p test_asahi629_inverse_preview.py
+          python3 -I -B -Werror::ResourceWarning scripts/update/test_asahi629_installed_inverse.py
+          recipe=packages/tools/cachy-asahi-update-recover
+          (cd "$recipe" && makepkg --printsrcinfo) | diff -u "$recipe/.SRCINFO" -
+          python3 -I -B scripts/checks/package_checks_v2.py recipe "$recipe/PKGBUILD"
+          python3 -I -B -Werror::ResourceWarning -m unittest discover -s scripts/integration/asahi629_glib_recovery
+      - name: Check exact First Login UI03 native provisioning inputs
+        if: ${{ matrix.shard == 'all' || matrix.shard == 'desktop' }}
+        run: |
+          python3 -I -B -Werror::ResourceWarning scripts/ci/first-login-ui03-native/test_contract.py
+          python3 -I -B -Werror::ResourceWarning scripts/ci/first-login-ui03-native/test_base_stage.py
       - name: Verify live native updater workflow bootstrap pins
         if: ${{ matrix.shard == 'all' || matrix.shard == 'foundation' }}
         run: python3 -I -B -Werror::ResourceWarning scripts/port/updater-native-stage/test_stage.py WorkflowBootstrapTests -v

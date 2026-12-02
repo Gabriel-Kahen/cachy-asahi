@@ -1,0 +1,7 @@
+Original cachy-asahi repository enrollment, release handoff, finite release verification,
+primary-revocation quarantine and same-primary certificate refresh tooling; MIT.
+
+Version 0.4.1-1 applies the canonical snapshot URL guard to the 0.4.0-1 runtime.
+Source revisions and per-file identities are in source-provenance.json.
+Bundled fixtures are check-only. No private key, package hook or production identity
+is bundled. TEST/disposable host results are not native ARM, M2 or release acceptance.

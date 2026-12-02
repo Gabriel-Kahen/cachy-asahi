@@ -35,12 +35,16 @@ only the Fish package and exercised staging, comparison and withdrawal.
   the updater's four package records to a copy of the captured ALPM database and
   verified the exact three-package update and inverse at 633 rows. Unsigned
   payloads and mismatched signatures were refused. The configured Asahi629
-  updater passed the forward CLI in a disposable 16 KiB guest and the
-  inverse passed against copied signed payloads. Installed inverse CLI,
-  coordinated platform update and boot recovery remain open.
+  updater passed the forward CLI in a disposable 16 KiB guest.
+  A separate signature-required pacman inverse restored all 633 package
+  rows and preserved the 362 protected paths. A read-only inverse planner
+  passed a signed database rehearsal with refusal of interrupted states.
+  Installed inverse CLI, coordinated platform update and boot recovery
+  remain open.
   [Build and installed Check evidence](validation/updater-native-45715088356.md)
   · [Emulated update and refusal](validation/updater-q3-emulated-arm16k-20261126.md)
   · [Asahi629 ALPM rehearsal](../scripts/update/ASAHI629_PREFLIGHT.md#database-only-update-and-recovery-rehearsal)
+  · [Exact inverse planner and rehearsal](../scripts/update/ASAHI629_INVERSE_REHEARSAL.md)
 - The [R132 source custody record](../scripts/port/supported-composition/README.md#recover-signed-maintenance-recipes)
   identifies the exact final Perl 5.42.3-1 and Python 3.14.8-1 `PKGBUILD`
   files still needed to complete source custody for the proposed Asahi
@@ -63,9 +67,14 @@ only the Fish package and exercised staging, comparison and withdrawal.
   requirement. A follow-up temporarily installed signed GLib 2.90.1-1,
   exercised the JBIG/TIFF consumer swap and inverse at all three checkpoints,
   and restored the original GLib, package lock and protected entries.
-  Composition approval remains open.
+  A separate two-boot QEMU trial retained the signed GLib candidate, booted
+  installed systemd and restored the original GLib through a serial PAM
+  session. A fresh login verified the inverse. Stopped readback matched all
+  629 restored records and 362 protected paths. Candidate desktop runtime,
+  physical recovery and composition approval remain open.
   [November 27 rehearsal](workstreams/supported-composition-maintenance.md#november-27-offline-installation-and-reversal)
   · [Renewed-input transaction evidence](workstreams/supported-composition-maintenance.md#november-28-renewed-input-transaction-evidence)
+  · [GLib serial recovery](../scripts/integration/asahi629_glib_recovery/README.md)
 - The Q3 Qtbase 6.12 build completed `all` in the replacement 8 GiB emulated
   AArch64 guest with 16 KiB pages. Independent readback verified 18 linked
   libraries and 1,216 distinct Ninja timing and command tuples. A separate
@@ -100,6 +109,12 @@ only the Fish package and exercised staging, comparison and withdrawal.
   with matching AT-SPI focus and CUPS spool evidence. The separate
   ScreenCast software DRM/GBM and seatd preflight passed. The first full
   ScreenCast run held during Hyprland shutdown and restored vendor Qt.
+  On December 1, an exact vendor Qt checkpoint passed picker selection,
+  a 1280 × 800 PipeWire frame and session closure with the same
+  Documents FUSE mount active until closure. Independent stopped
+  readback verified clean retirement, 629 restored package rows and
+  362 protected paths. Full ScreenCast with project Qt and with the
+  vendor provider restored after a swap still need their own receipts.
   [Full-build record](../scripts/integration/qt612_full_16k_preflight/README.md)
   · [Package evidence](../scripts/integration/qt612_full_16k_preflight/PACKAGING.md)
   · [Installed lifecycle](../scripts/integration/qt612_installed_16k_preflight/README.md#corrected-installed-trial-november-26-2026)
@@ -108,7 +123,7 @@ only the Fish package and exercised staging, comparison and withdrawal.
   · [6.12.0-3 scoped replacement](../scripts/integration/qt612_r132_replacement/README.md#corrected-scoped-guest-trial-november-27)
   · [6.12.0-4 verified parity lifecycle](../scripts/integration/qt612_r132_replacement/PARITY-TRIAL.md#verified-installed-lifecycle-on-november-28)
   · [Scoped desktop diagnostics](../scripts/integration/qt629_desktop_trial/README.md#november-29-lower-memory-arm64-run)
-  · [Full ScreenCast evidence](../scripts/integration/qt629_portal_probe/README.md#november-29-full-screencast-rehearsal)
+  · [Documents and ScreenCast evidence](validation/asahi629-documents-screencast-20261201.md)
 - The virtual desktop successor requires a terminal event after guest
   cleanup, bounded UART EOF, and outer-reader verification before accepting
   frames. The retained-input run `45731218357` authenticated all 45 tooling objects,

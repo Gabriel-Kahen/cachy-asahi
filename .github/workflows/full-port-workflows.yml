@@ -303,11 +303,11 @@ jobs:
           fi
       - name: Install hosted build-system prerequisites
         if: matrix.component == 'build-systems' || matrix.component == 'python-extension'
-        timeout-minutes: 7
+        timeout-minutes: 9
         run: |
           set -euo pipefail
           # A stalled mirror previously consumed the entire 15-minute job.
-          apt_get=(sudo -n timeout --verbose --kill-after=15s 180s apt-get
+          apt_get=(sudo -n timeout --verbose --kill-after=15s 240s apt-get
             -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
             -o Dir::Etc::sourceparts=-
             -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20

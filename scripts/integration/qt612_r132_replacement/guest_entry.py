@@ -21,6 +21,8 @@ NONCE_ARG = "cachy_overlay583_nonce"
 PACKAGE_POLICY = (b"[options]\nArchitecture = aarch64\nSigLevel = Required TrustedOnly\n"
                   b"LocalFileSigLevel = Required TrustedOnly\n")
 PROBE_FILE = "runtime-probes.json"
+SCREENCAST_FIELD = "qt_provider_screencast"
+SCREENCAST_ADAPTER = "scripts/integration/qt629_provider_matrix/guest_adapter.py"
 QT_ALARM_NAME = "alarm-public-key.gpg"
 ASAHI629_ALARM = dict(bytes=3098, sha256="6ce771e853f04a38a5b533cb33e61f877b9b06b58b6db051eb8a15d737a2332f")
 # transaction.py loads prepare.py, whose existing audit helpers resolve paths
@@ -57,10 +59,11 @@ SOURCES = frozenset({
 
 DESKTOP = "scripts/integration/qt629_desktop_trial/guest.py"
 DESKTOP_FIXTURE = "scripts/integration/qt629_xwayland_probe/weston_fixture.py"
+SCREENCAST_ATSPI = "scripts/integration/qt629_atspi_probe/run.py"
 DESKTOP_SOURCES = frozenset({
-    DESKTOP, DESKTOP_FIXTURE,
+    DESKTOP, DESKTOP_FIXTURE, SCREENCAST_ATSPI,
     *("scripts/integration/qt629_xwayland_probe/" + name for name in ("frame_probe.cpp", "run.py", "witness.py")),
-    *("scripts/integration/qt629_atspi_probe/" + name for name in ("run.py", "widget.cpp", "observe.c", "weston_keyboard.c")),
+    *("scripts/integration/qt629_atspi_probe/" + name for name in ("widget.cpp", "observe.c", "weston_keyboard.c")),
 })
 
 
@@ -77,16 +80,21 @@ def source_names(*, desktop_diagnostics=False, cups_diagnostics=False):
     return SOURCES | (DESKTOP_SOURCES if desktop_diagnostics else set()) | (CUPS_SOURCES if cups_diagnostics else set())
 
 
-def diagnostic_scope(pins):
+def diagnostic_scope(pins, *, screencast=False):
     selected = DESKTOP_SOURCES & pins.keys()
+    # The frozen ScreenCast capsule uses the AT-SPI helper to supervise its session.
+    if screencast:
+        if selected - {SCREENCAST_ATSPI}:
+            raise ValueError("The frozen ScreenCast capsule cannot select Qt desktop diagnostics")
+        return False
     if selected and selected != DESKTOP_SOURCES:
         raise ValueError("Incomplete Qt desktop diagnostic source selection")
     return bool(selected)
 
 
-def cups_scope(pins):
+def cups_scope(pins, *, screencast=False):
     selected = CUPS_SOURCES & pins.keys()
-    if selected and (selected != CUPS_SOURCES or not diagnostic_scope(pins)):
+    if selected and (selected != CUPS_SOURCES or not diagnostic_scope(pins, screencast=screencast)):
         raise ValueError("Incomplete Qt CUPS diagnostic source selection")
     return bool(selected)
 
@@ -134,7 +142,9 @@ def environment(T, O, G, selected):
 
 def modules(T, G, selected, observed):
     pins = selected["code"]
-    sources = source_names(desktop_diagnostics=diagnostic_scope(pins), cups_diagnostics=cups_scope(pins))
+    matrix = SCREENCAST_FIELD in selected
+    sources = source_names(desktop_diagnostics=diagnostic_scope(pins, screencast=matrix),
+                           cups_diagnostics=cups_scope(pins, screencast=matrix))
     T.need(sources <= pins.keys(), "Complete boot-pinned Qt checkpoint source selection required")
     for leaf in sorted(sources):
         T.read(CODE / leaf, pins[leaf], cap=128 << 10, collect=False, observed=observed)
@@ -287,7 +297,7 @@ def probe_evidence(T, R, path, socket, *, nonce, passed, restored=False, expecte
     return T.pin(body)
 
 
-def run_checkpoint(T, O, G, selected):
+def run_checkpoint(T, O, G, selected, *, deadline=None):
     """Return nonce, Qt transaction result and runtime report pin to the owner.
 
     The 629 runner owns the outer authority, mounts and all three keyrings.
@@ -296,14 +306,25 @@ def run_checkpoint(T, O, G, selected):
     """
     nonce = environment(T, O, G, selected)
     observed = {}
+    matrix = SCREENCAST_FIELD in selected
     tx, runtime, fixture, weston = modules(T, G, selected, observed)
     cups = (G.pinned_module(CODE / CUPS_FIXTURE, selected["code"][CUPS_FIXTURE])
-            if cups_scope(selected["code"]) else None)
+            if cups_scope(selected["code"], screencast=matrix) else None)
     inputs = {"cups": cups} if cups is not None else {}
     folder, review, socket = media(T, O, tx, fixture, weston, selected, observed, **inputs)
     profile = tx.P["plan_profile"](selected["qt_replacement"])
+    screencast = None
+    phase_reports = {}
+    if matrix:
+        T.need(profile is not None and socket is not None and deadline is not None,
+               "Qt ScreenCast needs the signed parity profile, Weston and the active guest deadline")
+        pin = selected["code"][SCREENCAST_ADAPTER]
+        T.read(CODE / SCREENCAST_ADAPTER, pin, cap=128 << 10, collect=False, observed=observed)
+        bridge = G.pinned_module(CODE / SCREENCAST_ADAPTER, pin)
+        screencast = bridge.bind(T, O, G, CODE, selected, profile, deadline, tx.ProbeRetirementUncertain)
+
     diagnostics = None
-    if diagnostic_scope(selected["code"]):
+    if diagnostic_scope(selected["code"], screencast=matrix):
         T.need(profile is not None and socket is not None, "Desktop diagnostics need the selected parity profile and Weston")
         diagnostics = G.pinned_module(CODE / DESKTOP, selected["code"][DESKTOP])
         expanded = G.pinned_module(CODE / DESKTOP_FIXTURE, selected["code"][DESKTOP_FIXTURE])
@@ -330,6 +351,8 @@ def run_checkpoint(T, O, G, selected):
         def replacement_probe():
             runtime.run(nonce=nonce, wayland_socket=socket, weston=compositor)
             desktop("replacement")
+            if screencast is not None:
+                phase_reports["replacement"] = screencast("replacement")
 
         def restored_probe():
             failure = None
@@ -342,6 +365,11 @@ def run_checkpoint(T, O, G, selected):
                                     expected_status=failure.status if failure is not None else None)
             if failure is None:
                 desktop("restoration")
+                if screencast is not None:
+                    try:
+                        phase_reports["restoration"] = screencast("restoration")
+                    except Exception as error:
+                        failure = error
             return report, failure
 
         parity = {"profile": profile, "restored_probe": restored_probe} if profile is not None else {}
@@ -379,4 +407,7 @@ def run_checkpoint(T, O, G, selected):
         os.umask(mask)
         T.unchanged(observed)
     evidence = probe_evidence(T, runtime, report_path, socket, nonce=nonce, passed=result["status"] == tx.PASS)
-    return dict(nonce=nonce, transaction=result, runtime_probe=evidence)
+    checkpoint = dict(nonce=nonce, transaction=result, runtime_probe=evidence)
+    if screencast is not None:
+        checkpoint[SCREENCAST_FIELD] = phase_reports
+    return checkpoint

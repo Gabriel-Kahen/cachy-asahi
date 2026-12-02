@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: MIT
+pkgname=cachy-asahi-repository-enrollment
+pkgver=0.4.1
+pkgrel=1
+pkgdesc='Explicit repository enrollment, certificate refresh, authenticated transitions and revocation quarantine'
+arch=('any')
+url='https://github.com/Gabriel-Kahen/cachy-asahi'
+license=('MIT')
+depends=('python>=3.11' 'gnupg' 'pacman' 'coreutils' 'libarchive')
+checkdepends=('bubblewrap' 'util-linux')
+options=('!strip' '!debug')
+source=('private-source.tar.gz' 'test_release.py' 'cachy-asahi-repository-enrollment' 'test_package.py' 'README.md' 'source-provenance.json' 'payload-map.json' 'NOTICE' 'LICENSE')
+sha256sums=(
+    '75813ec3948ae262af4cef39d3d873ef3546827b0d6f1d1c050de2fe2bdad3c4'
+    '7ee9e693d4574c6bb11dcc927937475742b9fa7a6f8e988608532c1e1bab5f2e'
+    '00bdeb9085ad3b12badc9a035ae3dfdfb7599ccf541fda9637d816b6beb0ecc5'
+    'b9a4c0d016c4791847e6e3428006f822c7e343efa72f553de4fc42b4065c8a19'
+    '5969fb354571b17c0036fee62e51c68012129927b4a0d99668201c659d944c9c'
+    'be1fb5c06ab92450392e00f2209059d72ec95928a9f137cdb77ca945c332753c'
+    'c6d1d5268e2a8ba95ec5dc51fd7972a1a9fa53e8a446f8137e551c46d665cda2'
+    '1f7211df407aefc6342510ec1d7d53f55252914a53886736a5d92debfb71e31e'
+    '51a352b3e94757560538ca5866bef929de5ec4864e5893fc635f291f7a5926c7'
+)
+
+check() {
+    python -I -B -Werror::ResourceWarning "$srcdir/test_package.py" --recipe-root "$startdir" --srcdir "$srcdir" --hide-checkout "${REPOSITORY_ENROLLMENT_HIDE_ROOT:-$startdir}"
+}
+
+package() {
+    [[ -n ${srcdir:-} && ${pkgdir:-} = /* && $pkgdir != / && $pkgdir != "$srcdir" ]] || return 1
+    install -Dm755 "$srcdir/cachy-asahi-repository-enrollment" "$pkgdir/usr/bin/cachy-asahi-repository-enrollment" || return
+    local path leaf
+    for path in scripts/repository/refresh.py scripts/repository/enroll.py scripts/repository/rotate.py scripts/repository/transition.py scripts/repository/revoke.py scripts/release/signing_transition.py scripts/release/compare_releases_v2.py scripts/release/release.py scripts/release/source_delivery.py scripts/maintenance/signing_expiry.py; do
+        install -Dm644 "$srcdir/private/$path" "$pkgdir/usr/lib/cachy-asahi/repository-enrollment/$path" || return
+    done
+    for leaf in README.md source-provenance.json payload-map.json; do
+        install -Dm644 "$srcdir/$leaf" "$pkgdir/usr/share/doc/$pkgname/$leaf" || return
+    done
+    for leaf in LICENSE NOTICE; do
+        install -Dm644 "$srcdir/$leaf" "$pkgdir/usr/share/licenses/$pkgname/$leaf" || return
+    done
+}

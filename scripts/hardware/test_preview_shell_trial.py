@@ -31,10 +31,12 @@ class TrialChecks(unittest.TestCase):
         self.before = {"pacman": "7.1.0-1", "linux-asahi": "6.19-1"}
         self.current = self.before.copy()
         self.plan = trial.OVERLAY.copy()
+        self.removal = trial.OVERLAY.copy()
+        self.boot_id = "11111111-2222-4333-8444-555555555555"
         self.local = "PackageOptional\nPackageTrustedOnly"
         self.global_policy = "PackageRequired\nPackageTrustedOnly\nDatabaseOptional"
         self.calls = []
-        self.args = SimpleNamespace(phase="before", packages=self.root, before=None,
+        self.args = SimpleNamespace(phase="before", packages=self.root, before=None, model_id=None,
                                     baseline=self.capture("before", self.before))
         rows = []
         for filename in trial.ARCHIVES:
@@ -55,7 +57,10 @@ class TrialChecks(unittest.TestCase):
         path = self.root / f"{name}.json"
         path.write_text(json.dumps(dict(self.identity, schema_version=1, record_type="environment-baseline",
                                         execution_context="physical", validation_result="NOT RUN",
-                                        m2_air_size="13-inch", packages={"command": ["pacman", "-Q"],
+                                        boot_id=self.boot_id,
+                                        m2_air_size=trial.CAPTURE.exact_target_size(
+                                            self.identity["architecture"], self.identity["device_tree_compatible"]),
+                                        packages={"command": ["pacman", "-Q"],
                                         "returncode": 0, "stdout": pacman_output(packages)})))
         return path
 
@@ -63,7 +68,7 @@ class TrialChecks(unittest.TestCase):
         self.calls.append((tool, op, *args))
         return {"RootDir": "/", "DBPath": "/var/lib/pacman/", "LocalFileSigLevel": self.local,
                 "SigLevel": self.global_policy, "-Q": pacman_output(self.current),
-                "-T": "", "-U": pacman_output(self.plan)}[op]
+                "-T": "", "-U": pacman_output(self.plan), "-R": pacman_output(self.removal)}[op]
 
     def test_exact_before_plan_and_passive_commands(self):
         self.local = ""
@@ -122,6 +127,68 @@ class TrialChecks(unittest.TestCase):
         self.current |= {"cachy-asahi-setup": "0.3.0-1"}
         self.args.baseline = self.capture("with-existing", self.current)
         with self.assertRaisesRegex(ValueError, "already installed"):
+            trial.check(self.args)
+
+    def test_selected_model_and_same_boot_required_for_day_of_checkpoints(self):
+        for model in ("apple,j413", "apple,j415"):
+            with self.subTest(model=model):
+                self.args.model_id = model
+                self.identity["device_tree_compatible"] = f"{model}\napple,t8112"
+                self.args.phase = "before"
+                self.current = self.before.copy()
+                self.args.baseline = self.capture("before", self.before)
+                with patch.object(trial.CAPTURE, "read_text", return_value=self.boot_id):
+                    result = trial.check(self.args)
+                    self.assertEqual((result["model_id"], result["boot_id"]), (model, self.boot_id))
+                self.args.phase = "installed"
+                self.args.before = self.args.baseline
+                self.current |= trial.OVERLAY
+                other_boot = "99999999-2222-4333-8444-555555555555"
+                with patch.object(self, "boot_id", other_boot):
+                    self.args.baseline = self.capture("installed", self.current)
+                with patch.object(trial.CAPTURE, "read_text", return_value=other_boot):
+                    with self.assertRaisesRegex(ValueError, "different or unknown boot"):
+                        trial.check(self.args)
+
+        self.args.model_id = "apple,j413"
+        with self.assertRaisesRegex(ValueError, "selected Air model"):
+            trial.check(self.args)
+
+    def test_capture_binds_successful_frozen_baseline_to_current_boot(self):
+        output = self.root / "bound.json"
+        original = self.args.baseline.read_text()
+        process = SimpleNamespace(returncode=0, stdout=original)
+        with patch.object(trial.CAPTURE, "read_text", return_value=self.boot_id), \
+             patch.object(trial.subprocess, "run", return_value=process) as runner:
+            trial.capture("Fixture operator", output)
+        self.assertEqual(json.loads(output.read_text()), json.loads(original))
+        self.assertEqual(output.stat().st_mode & 0o777, 0o600)
+        self.assertIn("--require-m2-air", runner.call_args.args[0])
+
+    def test_capture_leaves_no_output_if_baseline_or_boot_verification_fails(self):
+        output = self.root / "invalid.json"
+        other_boot = "99999999-2222-4333-8444-555555555555"
+        for status, boots, error in (
+            (2, [self.boot_id], "baseline capture failed"),
+            (0, [self.boot_id, other_boot], "boot identifier changed"),
+        ):
+            with self.subTest(status=status), \
+                 patch.object(trial.CAPTURE, "read_text", side_effect=boots), \
+                 patch.object(trial.subprocess, "run", return_value=SimpleNamespace(returncode=status)):
+                with self.assertRaisesRegex(ValueError, error):
+                    trial.capture("Fixture operator", output)
+            self.assertFalse(output.exists())
+
+    def test_removal_plan_must_match_exact_installed_overlay(self):
+        self.args.before = self.args.baseline
+        self.args.phase = "remove-plan"
+        self.current = self.before | trial.OVERLAY
+        self.args.baseline = self.capture("pre-remove", self.current)
+        self.assertEqual(trial.check(self.args)["planned_packages"], trial.OVERLAY)
+        plans = [command for command in self.calls if command[:2] == ("pacman", "-R")]
+        self.assertEqual(plans, [("pacman", "-R", "--print-format", "%n %v", "--", *trial.OVERLAY)])
+        self.removal["extra"] = "1"
+        with self.assertRaisesRegex(ValueError, "removal plan differs"):
             trial.check(self.args)
 
 

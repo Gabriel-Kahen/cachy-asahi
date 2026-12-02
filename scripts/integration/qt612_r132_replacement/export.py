@@ -34,10 +34,17 @@ MAX_NODE_BYTES = 14 << 20
 ACTOR_DIR = "qt-replacement-evidence"
 TEST_SIGNATURE = "test-signature.sig"
 TEST_FILES = {"test-certificate.gpg", TEST_SIGNATURE}
+MATRIX_FIELD = "qt_provider_screencast"
+MATRIX_PHASES = ("replacement", "restoration")
+MATRIX_LIMIT = 16 << 10
+MATRIX_FILES = {phase + "-screencast.json": MATRIX_LIMIT for phase in MATRIX_PHASES}
 
 
-def actor_files(profile):
-    return {name: cap for name, cap in R["evidence_files"](profile).items() if name != TEST_SIGNATURE}
+def actor_files(profile, *, matrix=False):
+    need(type(matrix) is bool and (not matrix or profile is not None),
+         "ScreenCast result members require the selected Qt parity profile")
+    files = {name: cap for name, cap in R["evidence_files"](profile).items() if name != TEST_SIGNATURE}
+    return files | MATRIX_FILES if matrix else files
 
 
 ACTOR_FILES = actor_files(None)
@@ -85,12 +92,12 @@ def member_body(disk, node, cap, scope, name):
     return body
 
 
-def actor_bodies(disk_path, disk_pin, *, expected_nonce=None, profile=None):
+def actor_bodies(disk_path, disk_pin, *, expected_nonce=None, profile=None, matrix=False):
     need(C.check_pin(disk_pin, RESULT_BYTES) and disk_pin["bytes"] == RESULT_BYTES,
          "Exact stopped result-disk pin required")
     before = C.identity(disk_path.lstat())
     C.read(disk_path, RESULT_BYTES, disk_pin, collect=False)
-    bodies, allowed = {}, actor_files(profile)
+    bodies, allowed = {}, actor_files(profile, matrix=matrix)
     with C.ext4_reader()(disk_path, max_nodes=64, max_file_bytes=MAX_NODE_BYTES) as disk:
         need(C.identity(os.fstat(disk.fd)) == before, "Stopped result disk changed before inventory")
         nodes = disk.inventory()["nodes"]

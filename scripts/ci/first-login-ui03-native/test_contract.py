@@ -1,0 +1,217 @@
+# SPDX-License-Identifier: MIT
+"""Offline profile, archive and Docker command controls."""
+import copy
+import io
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import unittest
+from unittest.mock import patch
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import contract
+import read_pair
+
+
+class ProfileTests(unittest.TestCase):
+    def test_both_profiles_are_additive(self):
+        locks = contract.locks()
+        self.assertEqual([len(locks[x]) for x in ('base', 'build', 'gui')], [629, 632, 636])
+        self.assertEqual(set(locks['build']) - set(locks['base']), {
+            'gobject-introspection-runtime', 'libgirepository', 'python-gobject'})
+        self.assertEqual(set(locks['gui']) - set(locks['build']), {
+            'libxmu', 'xdotool', 'xorg-server-xvfb', 'xorg-xauth'})
+
+    def test_pinned_lock_rejects_changed_bytes(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for name in ('base', 'build', 'gui'):
+                shutil.copyfile(HERE / f'{name}.lock', root / f'{name}.lock')
+            (root / 'build.lock').write_bytes((root / 'build.lock').read_bytes().replace(b'zsh 5.9.2', b'zsh 5.9.3'))
+            with patch.object(contract, 'HERE', root), self.assertRaisesRegex(ValueError, 'inventory digest'):
+                contract.locks()
+
+    def test_changed_existing_version_rejected_even_with_new_digest(self):
+        data = copy.deepcopy(contract.PROFILE)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for name in ('base', 'build', 'gui'):
+                path = root / f'{name}.lock'
+                path.write_bytes((HERE / path.name).read_bytes())
+            build = root / 'build.lock'
+            build.write_bytes(build.read_bytes().replace(b'zsh 5.9.2', b'zsh 5.9.3'))
+            data['locks']['build']['sha256'] = contract.sha(build.read_bytes())
+            with patch.object(contract, 'HERE', root), patch.object(contract, 'PROFILE', data):
+                with self.assertRaisesRegex(ValueError, 'changes an unrelated package'):
+                    contract.locks()
+
+    def test_operating_inventory_must_match_selected_profile(self):
+        for scope in ('build', 'gui'):
+            rows = (HERE / f'{scope}.lock').read_bytes().splitlines(keepends=True)
+            result = subprocess.CompletedProcess(['pacman', '-Q'], 0, b''.join(reversed(rows)))
+            with patch.object(contract, 'run', return_value=result):
+                contract.inventory(scope)
+            result.stdout = b''.join(rows[:-1])
+            with patch.object(contract, 'run', return_value=result):
+                with self.assertRaisesRegex(ValueError, 'Installed inventory differs'):
+                    contract.inventory(scope)
+
+    def test_input_length_and_hash_checked(self):
+        pin = {'name': 'archive', 'bytes': 3, 'sha256': contract.sha(b'arm')}
+        contract.pinned(b'arm', pin)
+        for changed in (b'amd', b'arm\n'):
+            with self.assertRaisesRegex(ValueError, 'Wrong length or SHA-256'):
+                contract.pinned(changed, pin)
+
+    def test_archive_identity_and_installed_hashes(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            path = root / 'test.pkg.tar.xz'
+            body = b'expected binary fixture'
+            with tarfile.open(path, 'w:xz') as archive:
+                for name, data in {'.PKGINFO': b'pkgname = fixture\npkgver = 1-1\narch = aarch64\n',
+                                   'usr/bin/tool': body}.items():
+                    member = tarfile.TarInfo(name)
+                    member.size = len(data)
+                    archive.addfile(member, io.BytesIO(data))
+            row = {'version': '1-1', 'arch': 'aarch64', 'installed_files': ['usr/bin/tool']}
+            files = contract.archive_files('fixture', row, path)
+            with self.assertRaisesRegex(ValueError, 'Archive identity differs'):
+                contract.archive_files('different', row, path)
+            tool = root / 'usr/bin/tool'
+            tool.parent.mkdir(parents=True)
+            tool.write_bytes(body)
+            receipt = {'fixture': {'installed_files': files}}
+            contract.installed(receipt, root)
+            tool.write_bytes(b'changed binary fixture!')
+            with self.assertRaisesRegex(ValueError, 'Installed payload differs'):
+                contract.installed(receipt, root)
+
+    def test_exact_archive_payload_policy(self):
+        with tempfile.TemporaryDirectory() as td:
+            recipe = Path(td)
+            members = {name: {'type': '0'} for name in ('.PKGINFO', '.BUILDINFO', '.MTREE')}
+            for name in read_pair.PAYLOAD:
+                source = recipe / Path(name).name
+                source.write_text(name)
+                members[name] = {'type': '0', 'mode': 0o755 if name.startswith('usr/bin/') else 0o644,
+                                 'uid': 0, 'gid': 0, 'sha256': contract.sha(name.encode())}
+            artifact = {'members': members, 'errors': [], 'elf': {}}
+            read_pair.check_payload(artifact, recipe)
+            members['usr/lib/cachy-asahi/first-login-ui/gui.py']['sha256'] = '0' * 64
+            with self.assertRaisesRegex(ValueError, 'Archived payload differs'):
+                read_pair.check_payload(artifact, recipe)
+
+
+FAKE_DOCKER = r'''
+import json, os, sys
+from pathlib import Path
+root = Path(os.environ['FIXTURE'])
+args = sys.argv[1:]
+tag = 'sha256:' + 'b' * 64
+base = 'sha256:' + 'a' * 64
+cid = 'c' * 64
+actorfile = root / 'actor'
+commands = root / 'commands'
+with commands.open('a') as stream:
+    stream.write(json.dumps(args) + '\n')
+if args[0] == 'info':
+    print('aarch64')
+elif args[:2] == ['image', 'inspect']:
+    if args[-1] == base:
+        print(f'linux/arm64 {base} 0')
+    else:
+        owner = actorfile.read_text()
+        if '{{.Os}}' in args[3]:
+            status = 'linux/amd64' if os.environ.get('FAIL_AFTER_COMMIT') == 'yes' else 'linux/arm64'
+            print(f'{status} {tag} {owner}')
+        else:
+            print(f'{tag} {owner}')
+elif args[:2] == ['container', 'ls']:
+    if (root / 'alive').exists():
+        print(cid)
+elif args[0] == 'create':
+    actorfile.write_text(args[args.index('--name') + 1])
+    (root / 'alive').touch()
+    print(cid)
+elif args[0] == 'inspect':
+    pattern = args[2]
+    if '.HostConfig' in pattern:
+        print(base + ' none 1073741824 1073741824 1000000000 128 false '
+              '/ui03-input:false /ui03-tools/scripts/ci/first-login-ui03-native:false ')
+    elif '.State' in pattern:
+        print('exited 0 false')
+    else:
+        owner = actorfile.read_text()
+        print(f'/{owner} {owner} {base}')
+elif args[0] == 'start':
+    if os.environ.get('FAIL_PROVISION') == 'yes':
+        sys.exit(3)
+    print('PASS_UI03_NATIVE_PROVISION_' + os.environ['SCOPE'].upper())
+elif args[0] == 'commit':
+    print(tag)
+elif args[:2] == ['container', 'rm']:
+    (root / 'alive').unlink()
+elif args[:2] != ['image', 'rm']:
+    raise SystemExit('unexpected docker argv: ' + repr(args))
+'''
+
+
+@unittest.skipIf(os.geteuid() == 0, 'controller requires an ordinary account')
+class ControllerTests(unittest.TestCase):
+    def simulate(self, scope, fail=False, after_commit=False):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            bin_dir = root / 'bin'
+            bin_dir.mkdir()
+            scripts = {'uname': '#!/bin/sh\necho aarch64\n', 'python3': '#!/bin/sh\nexit 0\n',
+                       'docker': f'#!{sys.executable}\n' + FAKE_DOCKER}
+            for name, body in scripts.items():
+                entry = bin_dir / name
+                entry.write_text(body)
+                entry.chmod(0o700)
+            (root / f'{scope}.json').write_text('{}')
+            output = root / 'out'
+            result = subprocess.run(
+                ['bash', str(HERE / 'provision.sh'), scope, 'sha256:' + 'a' * 64, str(root), str(output)],
+                env=dict(os.environ, PATH=f'{bin_dir}:{os.environ["PATH"]}', FIXTURE=str(root),
+                         FAIL_PROVISION='yes' if fail else 'no', SCOPE=scope,
+                         FAIL_AFTER_COMMIT='yes' if after_commit else 'no'),
+                capture_output=True, text=True, timeout=12)
+            self.assertFalse((root / 'alive').exists())
+            self.assertIn('owned_container_absent=2', (output / 'cleanup.log').read_text())
+            commands = (root / 'commands').read_text()
+            self.assertIn('"--network", "none"', commands)
+            self.assertNotIn('--privileged', commands)
+            if fail:
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse((output / 'image-id').exists())
+                self.assertNotIn('"commit"', commands)
+            elif after_commit:
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse((output / 'image-id').exists())
+                self.assertIn('"image", "rm", "--no-prune", "sha256:' + 'b' * 64, commands)
+                self.assertIn('cleanup_exit=0', (output / 'cleanup.log').read_text())
+            else:
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual((output / 'image-id').read_text().strip(), 'sha256:' + 'b' * 64)
+
+    def test_two_independent_provision_selections(self):
+        for scope in ('build', 'gui'):
+            with self.subTest(scope=scope):
+                self.simulate(scope)
+
+    def test_failed_provision_retires_without_image(self):
+        self.simulate('build', fail=True)
+
+    def test_bad_committed_image_readback_retires_owned_image(self):
+        self.simulate('gui', after_commit=True)
+
+
+if __name__ == '__main__':
+    unittest.main()

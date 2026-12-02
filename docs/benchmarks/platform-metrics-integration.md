@@ -1,13 +1,13 @@
 # Optional platform capture in the benchmark harness
 
-`benchmark.py run --platform-metrics` is an explicit, frozen instrumentation mode.
+`benchmark_v2.py run --platform-metrics` is an explicit, frozen instrumentation mode.
 It runs the trusted argv workload, samples the pinned read-only platform collector
 concurrently, and stores raw readings plus a summary clipped to that workload's
 same-boot monotonic window. It starts no collector subprocess, changes no system
 settings and makes no optimization or M2 acceptance decision.
 
 All platform trials pin `scripts/benchmarks/platform_metrics.py` at SHA256
-`5975d376fa7b1b7321d4b663f1aea030539e4fdd073c671f5c2cfcf3e86ca2b3`.
+`02a6126a009321a0ffd26e1aa0853e3b3aaec78f17845adc95d101a50165304f`.
 Plain platform capture and the v1 caller select `scripts/virtual/owned_process.py`
 at SHA256 `83444522f4dfede67f6965ea75de8411b9e34510c04d40571fe439c223294e8f`.
 The adapter's explicit v2 RSS selection uses `scripts/benchmarks/benchmark_owned_process_v2.py`
@@ -15,6 +15,8 @@ at SHA256 `bd1c18c0c8f05462d3d175fceaeda559f422cc1cfd40dfce6244e71df482d42d`.
 Platform capture and replay bind the selected owner digest.
 Frozen plans pin the harness and platform sources. Redeclare plans frozen against
 earlier source revisions before running them with this revision.
+Replay older plans using the source revision and absolute inputs recorded at declaration.
+The reader enforces the byte limit over the returned data and reads in small blocks.
 
 ## Declare, freeze, run, compare
 
@@ -27,10 +29,10 @@ Add this field to the existing complete experiment config *before* freezing:
 Use the established state, conditions and workload preparation procedure:
 
 ```bash
-python3 -I -B scripts/benchmarks/benchmark.py prepare-plan \
+python3 -I -B scripts/benchmarks/benchmark_v2.py prepare-plan \
   --config experiment.json --baseline baseline.json \
   --candidate-state candidate.json --output frozen-plan.json
-python3 -I -B scripts/benchmarks/benchmark.py run \
+python3 -I -B scripts/benchmarks/benchmark_v2.py run \
   --plan frozen-plan.json --slot 0 --state baseline.json \
   --conditions conditions.json --cwd /existing/private-workload-dir \
   --output /existing/private-parent/fresh-trial-0 --platform-metrics

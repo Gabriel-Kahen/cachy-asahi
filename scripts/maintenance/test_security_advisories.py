@@ -77,4 +77,45 @@ class Controls(unittest.TestCase):
    with self.assertRaises(M.Error):M.read(p)
    p.unlink();p.write_bytes(b'{}');os.link(p,root/'alias')
    with self.assertRaises(M.Error):M.read(p)
+ def test_cli_freshness_gate_preserves_historical_reports(self):
+  with tempfile.TemporaryDirectory() as td:
+   root = Path(td)
+   feed = M.encoded([group(fixed=None)])
+   inputs = {
+    'inventory': M.encoded([item()]),
+    'advisories': feed,
+    'provenance': M.encoded(meta(feed)),
+   }
+   command = [sys.executable, '-I', '-B', str(HERE / 'security_advisories.py')]
+   for name, raw in inputs.items():
+    path = root / (name + '.json')
+    path.write_bytes(raw)
+    command.extend(['--' + name, str(path)])
+
+   reports = {}
+   for label, as_of, require_fresh, status in (
+    ('boundary', '2026-10-19T20:00:00Z', True, 0),
+    ('strict-stale', '2026-10-19T20:00:01Z', True, 3),
+    ('replay-stale', '2026-10-19T20:00:01Z', False, 0),
+    ('future-input', '2026-10-19T18:59:59Z', True, 2),
+   ):
+    with self.subTest(label=label):
+     output = root / label
+     options = ['--output', str(output), '--as-of', as_of, '--max-age-hours', '1']
+     if require_fresh:
+      options.append('--require-fresh')
+     result = subprocess.run(command + options, capture_output=True, timeout=15)
+     self.assertEqual(result.returncode, status, result.stderr)
+     if status == 2:
+      self.assertFalse(output.exists())
+      self.assertEqual(result.stdout, b'')
+      continue
+     summary = json.loads(result.stdout)
+     self.assertEqual(summary['cache_stale'], label.endswith('-stale'))
+     self.assertEqual(summary['arm_security_status'], 'UNKNOWN')
+     for name, raw in inputs.items():
+      self.assertEqual((output / (name + '.json')).read_bytes(), raw)
+     reports[label] = [(output / name).read_bytes() for name in ('report.json', 'report.txt')]
+   self.assertEqual(reports.get('strict-stale'), reports.get('replay-stale'))
+
 if __name__=='__main__':unittest.main()

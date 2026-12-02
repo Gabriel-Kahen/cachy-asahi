@@ -596,9 +596,17 @@ class V2AdmissionTests(unittest.TestCase):
             timestamp = self.runner.utc_timestamp(request['requested_at'])
             if early:
                 timestamp -= timedelta(seconds=1)
-            observation = {key: request[key] for key in ('session_id', 'phase', 'index')}
-            observation['observed_at'] = timestamp.isoformat()
-            self.runner.write_json(self.args.conditions_root / name, observed[name] | {'observation': observation})
+                observation = {key: request[key] for key in ('session_id', 'phase', 'index')}
+                observation['observed_at'] = timestamp.isoformat()
+                self.runner.write_json(self.args.conditions_root / name, observed[name] | {'observation': observation})
+                return
+            snapshot = self.root / f'{name}.request.json'
+            snapshot.write_bytes((output / 'session.json').read_bytes())
+            readings = self.root / f'{name}.readings.json'
+            self.runner.write_json(readings, observed[name] | {'observed_at': timestamp.isoformat()})
+            submitted = P2.submit_conditions(NS(session=output, request=snapshot, readings=readings))
+            self.assertEqual(submitted['status'], 'CONDITIONS_SUBMITTED')
+            self.assertEqual(submitted['sha256'], self.runner.digest(self.args.conditions_root / name))
 
         return patch.object(P2, 'save_session', side_effect=operator)
 
@@ -619,6 +627,29 @@ class V2AdmissionTests(unittest.TestCase):
         raw.write_bytes(original + b'\n')
         with self.assertRaisesRegex(self.runner.Invalid, 'retained conditions differ'):
             self.runner.compare(self.plan, self.measurements, self.root / 'rebound-conditions.json')
+
+    def test_conditions_submission_refuses_stale_requests_and_replacement(self):
+        output = self.args.output
+        output.mkdir()
+        (output / 'plan.json').write_bytes(self.plan.read_bytes())
+        requested = self.runner.now()
+        request = dict(session_id='f' * 32, phase='measured', index=0, slot=0,
+                       filename='measured-00.json', requested_at=requested)
+        session = dict(status='RUNNING', conditions_mode='observed', conditions_root=str(self.args.conditions_root),
+                       session_id=request['session_id'], awaiting_conditions=request, plan=P2.pin(self.plan))
+        args = NS(session=output, request=self.root / 'request.json', readings=self.root / 'readings.json')
+        self.runner.write_json(args.request, session)
+        destination = self.args.conditions_root / request['filename']
+        prior = destination.read_bytes()
+        self.runner.write_json(args.readings, json.loads(prior) | {'observed_at': requested})
+        for changed in (session | {'status': 'FAIL'}, session | {'awaiting_conditions': request | {'index': 1}}):
+            P2.save_session(output, changed)
+            with self.assertRaisesRegex(ValueError, 'no matching active conditions request'):
+                P2.submit_conditions(args)
+        P2.save_session(output, session)
+        with self.assertRaises(FileExistsError):
+            P2.submit_conditions(args)
+        self.assertEqual(destination.read_bytes(), prior)
 
     def test_pre_request_observation_stops_before_workload_and_keeps_request(self):
         with self.observe_after_request(early=True):

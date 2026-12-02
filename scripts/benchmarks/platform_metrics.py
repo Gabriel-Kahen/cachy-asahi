@@ -5,6 +5,7 @@ import argparse
 from collections import Counter
 import errno
 import hashlib
+import io
 import json
 import math
 import os
@@ -373,11 +374,15 @@ def fresh_file(path, data):
 
 def ordinary(path, cap=MAX_BYTES):
     fd = os.open(path, os.O_RDONLY | os.O_CLOEXEC | os.O_NONBLOCK | os.O_NOFOLLOW)
-    with os.fdopen(fd, 'rb') as stream:
+    with os.fdopen(fd, 'rb') as stream, io.BytesIO() as data:
         need(stat.S_ISREG(os.fstat(stream.fileno()).st_mode), 'ordinary input file required')
-        data = stream.read(cap + 1)
-    need(len(data) <= cap, 'input byte bound')
-    return data
+        remaining = cap + 1
+        need(remaining > 0, 'input byte bound')
+        while chunk := stream.read1(min(64 * 1024, remaining)):
+            remaining -= len(chunk)
+            need(remaining > 0, 'input byte bound')
+            data.write(chunk)
+        return data.getvalue()
 
 
 def sampling_max_gap(interval):

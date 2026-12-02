@@ -1,0 +1,162 @@
+{
+  "base_runtime": {
+    "files": {
+      "scripts/maintenance/signing_expiry.py": {
+        "bytes": 9002,
+        "mode": 420,
+        "sha256": "dd6ef397ea47cf14bb31f6ae6f7ca388d68bdb15e7fa3d20c36eb01f901b2c98"
+      },
+      "scripts/release/compare_releases_v2.py": {
+        "bytes": 12061,
+        "mode": 420,
+        "sha256": "b56c78b03dcb224ecc1b76769089099ad67d9643ecbee7d5b8d5d2d16edd7632"
+      },
+      "scripts/release/release.py": {
+        "bytes": 41320,
+        "mode": 420,
+        "sha256": "e4ab44f7cc020ae1d705b64362e8b1b05fa0c29c19ce64d886116055619c0435"
+      },
+      "scripts/release/signing_transition.py": {
+        "bytes": 12206,
+        "mode": 420,
+        "sha256": "6c7b40aef38436e54e751c8113135bab3d462c59ff7dd6d5c31734d5d5d89a61"
+      },
+      "scripts/release/source_delivery.py": {
+        "bytes": 16456,
+        "mode": 420,
+        "sha256": "8fc7757579bb0e97ccee1f3e1634ad3f827899c8ace6823cfda9f226214df36e"
+      },
+      "scripts/repository/enroll.py": {
+        "bytes": 19778,
+        "mode": 420,
+        "sha256": "38db2d45955b569a4c74c3f31d6b6c79611126238e1bbe1e5cf819f81d0fb54f"
+      },
+      "scripts/repository/refresh.py": {
+        "bytes": 9178,
+        "mode": 420,
+        "sha256": "24f78317c766c96f824d9775908c0ff60563caf396f9fb4bcc1a119138f78d79"
+      },
+      "scripts/repository/revoke.py": {
+        "bytes": 14784,
+        "mode": 420,
+        "sha256": "8804cf14527341c23bd7ba540c23a08185a10c92f6d405a65f52f277ff6bc44b"
+      },
+      "scripts/repository/rotate.py": {
+        "bytes": 7181,
+        "mode": 420,
+        "sha256": "8bb7f255cdaaf02c06d6305b924f68988b3e733d0187d8b8b45164bb4761b711"
+      },
+      "scripts/repository/transition.py": {
+        "bytes": 11317,
+        "mode": 420,
+        "sha256": "04b2576cce20f08c2ae879ee696ab8d682e4f0434849026ee419a33c46707996"
+      }
+    },
+    "recipe_revision": "d56b2cc3d233262e6904a8476da2bf4db0f97716",
+    "source_archive": {
+      "path": "private-source.tar.gz",
+      "sha256": "3ad158d06e0a084bf734beac5b8e76d622e354fb690ae8bed4af67a60c44222b"
+    },
+    "source_revision": "b4ad0dee38c23b34c020e31fe98803bd6817e892",
+    "version": "0.4.0-1"
+  },
+  "check_dependencies": [
+    "bubblewrap",
+    "util-linux"
+  ],
+  "check_fixture": {
+    "path": "test_release.py",
+    "sha256": "7ee9e693d4574c6bb11dcc927937475742b9fa7a6f8e988608532c1e1bab5f2e",
+    "source": "scripts/release/test_release.py"
+  },
+  "compression": "Package/database archives are inspected by bsdtar/libarchive, including zstd; no Python compression.zstd or zstd CLI used",
+  "deterministic_archive": {
+    "compression": "gzip",
+    "gid": 0,
+    "gzip_mtime": 0,
+    "member_order": "lexicographic",
+    "mode": 420,
+    "mtime": 0,
+    "tar_format": "USTAR",
+    "uid": 0
+  },
+  "files": {
+    "scripts/maintenance/signing_expiry.py": {
+      "bytes": 9002,
+      "mode": 420,
+      "sha256": "dd6ef397ea47cf14bb31f6ae6f7ca388d68bdb15e7fa3d20c36eb01f901b2c98"
+    },
+    "scripts/release/compare_releases_v2.py": {
+      "bytes": 12061,
+      "mode": 420,
+      "sha256": "b56c78b03dcb224ecc1b76769089099ad67d9643ecbee7d5b8d5d2d16edd7632"
+    },
+    "scripts/release/release.py": {
+      "bytes": 41320,
+      "mode": 420,
+      "sha256": "e4ab44f7cc020ae1d705b64362e8b1b05fa0c29c19ce64d886116055619c0435"
+    },
+    "scripts/release/signing_transition.py": {
+      "bytes": 12206,
+      "mode": 420,
+      "sha256": "6c7b40aef38436e54e751c8113135bab3d462c59ff7dd6d5c31734d5d5d89a61"
+    },
+    "scripts/release/source_delivery.py": {
+      "bytes": 16456,
+      "mode": 420,
+      "sha256": "8fc7757579bb0e97ccee1f3e1634ad3f827899c8ace6823cfda9f226214df36e"
+    },
+    "scripts/repository/enroll.py": {
+      "bytes": 19948,
+      "mode": 420,
+      "sha256": "2dff324efa4a526c7f1d4d125974727352fbfe647a78c7ca1e152c805486c239"
+    },
+    "scripts/repository/refresh.py": {
+      "bytes": 9178,
+      "mode": 420,
+      "sha256": "24f78317c766c96f824d9775908c0ff60563caf396f9fb4bcc1a119138f78d79"
+    },
+    "scripts/repository/revoke.py": {
+      "bytes": 14784,
+      "mode": 420,
+      "sha256": "8804cf14527341c23bd7ba540c23a08185a10c92f6d405a65f52f277ff6bc44b"
+    },
+    "scripts/repository/rotate.py": {
+      "bytes": 7181,
+      "mode": 420,
+      "sha256": "8bb7f255cdaaf02c06d6305b924f68988b3e733d0187d8b8b45164bb4761b711"
+    },
+    "scripts/repository/transition.py": {
+      "bytes": 11317,
+      "mode": 420,
+      "sha256": "04b2576cce20f08c2ae879ee696ab8d682e4f0434849026ee419a33c46707996"
+    }
+  },
+  "license": "MIT",
+  "package": "cachy-asahi-repository-enrollment",
+  "purpose": "finite-authenticated-repository-enrollment-runtime",
+  "runtime_delta": {
+    "canonical_source_sha256": "c7d9ce9bb20b784d7be9a8560fffa5fd9fbebc6a5c682e13c74940b91f9f1a8b",
+    "change": "exact canonical snapshot URL before any enrollment mutation",
+    "path": "scripts/repository/enroll.py",
+    "previous_sha256": "38db2d45955b569a4c74c3f31d6b6c79611126238e1bbe1e5cf819f81d0fb54f",
+    "successor_sha256": "2dff324efa4a526c7f1d4d125974727352fbfe647a78c7ca1e152c805486c239"
+  },
+  "runtime_dependencies": [
+    "python>=3.11",
+    "gnupg",
+    "pacman",
+    "coreutils",
+    "libarchive"
+  ],
+  "schema_version": 1,
+  "source_archive": {
+    "path": "private-source.tar.gz",
+    "sha256": "75813ec3948ae262af4cef39d3d873ef3546827b0d6f1d1c050de2fe2bdad3c4"
+  },
+  "source_authority": "Exact per-file SHA-256 and length; Git revision records source context",
+  "source_revision": "f0164fbe8e9a61366a3e02e1f385fdb46dc5e78c",
+  "system_mutation": "No package hooks; only explicit configure/rotate/transition/revoke/refresh --apply changes selected local trust/configuration",
+  "upstream": "local original cachy-asahi project",
+  "version": "0.4.1-1"
+}

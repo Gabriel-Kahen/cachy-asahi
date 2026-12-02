@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Check the unsigned Preview 1 shell trial without installing packages."""
+"""Capture and check the Preview 1 shell trial without installing packages."""
 
 import argparse
 import hashlib
@@ -27,8 +27,11 @@ OVERLAY = {
     "cachy-asahi-zsh-config": "0.1.0-1",
 }
 ARCHIVES = tuple(f"{name}-{version}-any.pkg.tar.xz" for name, version in OVERLAY.items())
-PREREQUISITES = ("fish", "zsh", "coreutils", "gnupg", "pacman", "python>=3.11")
+PREREQUISITES = ("fish", "zsh", "coreutils", "diffutils", "gnupg", "pacman", "python>=3.11", "util-linux")
 TOKEN = re.compile(r"[A-Za-z0-9@+.~:_-]+")
+MODEL_BY_SIZE = {"13-inch": "apple,j413", "15-inch": "apple,j415"}
+BOOT_ID = re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
+BOOT_ID_PATH = "/proc/sys/kernel/random/boot_id"
 
 
 def require(condition, message):
@@ -75,7 +78,28 @@ def live_identity():
             "os_release": CAPTURE.read_text("/etc/os-release")}
 
 
-def load_baseline(path, identity):
+def live_boot_id():
+    boot_id = CAPTURE.read_text(BOOT_ID_PATH)
+    require(BOOT_ID.fullmatch(boot_id or ""), "live boot identifier is unavailable")
+    return boot_id
+
+
+def capture(operator, output):
+    require(os.getuid() != 0 and os.getuid() == os.geteuid(), "run as the ordinary trial user")
+    boot_id = live_boot_id()
+    process = subprocess.run(
+        [sys.executable, "-I", "-B", str(HERE / "capture-baseline.py"),
+         "--operator", operator, "--execution-context", "physical", "--require-m2-air"],
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, timeout=180,
+    )
+    require(process.returncode == 0, "M2 Air baseline capture failed")
+    require(boot_id == live_boot_id(), "boot identifier changed during capture")
+    record = json.loads(process.stdout)
+    record["boot_id"] = boot_id
+    CAPTURE.write_private(output, json.dumps(record, indent=2) + "\n")
+
+
+def load_baseline(path, identity, boot_id):
     raw = regular_bytes(path, 8 * 1024**2)
     base = json.loads(raw)
     size = CAPTURE.exact_target_size(identity["architecture"], identity["device_tree_compatible"])
@@ -86,6 +110,8 @@ def load_baseline(path, identity):
             and base["execution_context"] == "physical" and base["validation_result"] == "NOT RUN"
             and base["m2_air_size"] == size and all(base[key] == value for key, value in identity.items()),
             "capture identity differs from the current M2 Air context")
+    if boot_id is not None:
+        require(base.get("boot_id") == boot_id, "capture belongs to a different or unknown boot")
     row = base["packages"]
     require(row["command"] == ["pacman", "-Q"] and type(row["returncode"]) is int
             and row["returncode"] == 0, "capture must contain a successful pacman -Q")
@@ -117,13 +143,21 @@ def local_signature_policy():
 def check(args):
     require(os.getuid() != 0 and os.getuid() == os.geteuid(), "run as the ordinary trial user")
     identity = live_identity()
-    current, current_pin = load_baseline(args.baseline, identity)
+    model_id = MODEL_BY_SIZE.get(CAPTURE.exact_target_size(
+        identity["architecture"], identity["device_tree_compatible"]))
+    boot_id = None
+    if args.model_id is not None:
+        require(model_id == args.model_id, "selected Air model differs from the live device tree")
+        boot_id = live_boot_id()
+    current, current_pin = load_baseline(args.baseline, identity, boot_id)
     require(Path(query("pacman-conf", "RootDir")) == Path("/"), "unsupported pacman RootDir")
     require(Path(query("pacman-conf", "DBPath")) == Path("/var/lib/pacman"), "unsupported pacman DBPath")
     require(current == inventory(query("pacman", "-Q")), "live package inventory differs from capture")
     result = {"kind": "preview-1-shell-trial-check-v1", "phase": args.phase,
               "capture_sha256": current_pin, "package_count": len(current),
               "result": "PASS_SCOPED_CHECK", "physical_validation": "OPERATOR_REVIEW_REQUIRED"}
+    if boot_id is not None:
+        result.update(model_id=model_id, boot_id=boot_id)
     if args.phase == "before":
         require(not OVERLAY.keys() & current.keys(), "a selected overlay package is already installed")
         directory = args.packages.resolve(strict=True)
@@ -139,29 +173,46 @@ def check(args):
         result.update(archive_sha256=pins, local_file_signature_policy=policy, planned_packages=OVERLAY)
         return result
 
-    before, before_pin = load_baseline(args.before, identity)
+    before, before_pin = load_baseline(args.before, identity, boot_id)
     require(not OVERLAY.keys() & before.keys(), "baseline already contains a selected package")
-    expected = before | OVERLAY if args.phase == "installed" else before
+    expected = before if args.phase == "removed" else before | OVERLAY
     require(current == expected, "observed package inventory does not match the scoped trial checkpoint")
     result["before_capture_sha256"] = before_pin
+    if args.phase == "remove-plan":
+        plan = query("pacman", "-R", "--print-format", "%n %v", "--", *OVERLAY)
+        require(inventory(plan) == OVERLAY, "pacman removal plan differs from the four-package overlay")
+        require(current == inventory(query("pacman", "-Q")),
+                "package inventory changed during removal preflight")
+        result["planned_packages"] = OVERLAY
     return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--phase", choices=("before", "installed", "removed"), required=True)
-    parser.add_argument("--baseline", type=Path, required=True)
+    parser.add_argument("--phase", choices=("capture", "before", "installed", "remove-plan", "removed"), required=True)
+    parser.add_argument("--operator", help="Name or pseudonym for a capture")
+    parser.add_argument("--model-id", choices=tuple(MODEL_BY_SIZE.values()),
+                        help="Require this Air model and bind captures to the live boot")
+    parser.add_argument("--baseline", type=Path)
     parser.add_argument("--before", type=Path)
     parser.add_argument("--packages", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.phase == "capture":
+        if not args.operator or any((args.model_id, args.baseline, args.before, args.packages)):
+            parser.error("capture requires --operator and --output")
+    elif args.baseline is None or args.operator is not None:
+        parser.error("trial checks require --baseline")
     if args.phase == "before" and (args.packages is None or args.before is not None):
         parser.error("before requires --packages")
-    if args.phase != "before" and (args.before is None or args.packages is not None):
-        parser.error("installed and removed require --before")
+    if args.phase in ("installed", "remove-plan", "removed") and (args.before is None or args.packages is not None):
+        parser.error("installed, remove-plan and removed require --before")
     try:
-        result = check(args)
-        CAPTURE.write_private(args.output, json.dumps(result, indent=2) + "\n")
+        if args.phase == "capture":
+            capture(args.operator, args.output)
+        else:
+            result = check(args)
+            CAPTURE.write_private(args.output, json.dumps(result, indent=2) + "\n")
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired) as error:
         print(f"Preview shell trial refused: {error}", file=sys.stderr)
         return 2

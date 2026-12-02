@@ -346,6 +346,10 @@ class Backend:
             yield prepared, alpm.commit
 
 
+class ProbeRetirementUncertain(ValueError):
+    """An owned probe may still hold resources on the target clone."""
+
+
 class Journal:
     """Append and sync the commit boundary before ALPM may change any files.
 
@@ -437,7 +441,7 @@ def _run(backend, journal, baseline, probe, platform, platform_pin, nonce, *, pr
             failure = error
         structured = None if failure is None else {"error_type": type(failure).__name__, "error": str(failure)[:512]}
         journal.record(label, status="PASS" if structured is None else "HOLD", error=structured)
-        return evidence, structured
+        return evidence, structured, isinstance(failure, ProbeRetirementUncertain)
 
     entry = dict(kind=RECEIPT, nonce=nonce)
     if profile_pin is not None:
@@ -459,16 +463,18 @@ def _run(backend, journal, baseline, probe, platform, platform_pin, nonce, *, pr
         journal.record(phase, policy="Required TrustedOnly", signers=signers, test_certificate=test_certificate)
         swap("replacement", OFFICIAL, PROJECT, baseline, replacement, reason)
         phase = "probe"
-        _, probe_error = run_probe(phase, probe)
+        _, probe_error, retirement_uncertain = run_probe(phase, probe)
         failure_phase = phase if probe_error is not None else None
-        swap("restoration", PROJECT, OFFICIAL, replacement, restored, reason)
-        if restored_probe is not None:
-            phase = "restoration-probe"
-            restored_pin, restored_error = run_probe(phase, restored_probe, retain_pin=True)
-            if restored_error is not None and probe_error is None:
-                probe_error, failure_phase = restored_error, phase
-        result = dict(status=PASS if probe_error is None else HOLD_RESTORED, error=probe_error,
-                      failure_phase=failure_phase)
+        restored_pin = None
+        if not retirement_uncertain:
+            swap("restoration", PROJECT, OFFICIAL, replacement, restored, reason)
+            if restored_probe is not None:
+                phase = "restoration-probe"
+                restored_pin, restored_error, retirement_uncertain = run_probe(phase, restored_probe, retain_pin=True)
+                if restored_error is not None and probe_error is None:
+                    probe_error, failure_phase = restored_error, phase
+        disposition = HOLD_DISCARD if retirement_uncertain else HOLD_RESTORED if probe_error else PASS
+        result = dict(status=disposition, error=probe_error, failure_phase=failure_phase)
         if restored_probe is not None:
             result["restored_runtime_probe"] = restored_pin
     except Exception as error:
