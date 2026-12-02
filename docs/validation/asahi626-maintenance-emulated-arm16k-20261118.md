@@ -122,6 +122,21 @@ path, the original initramfs and recovery remain separate checks.
 | Installed probe console | `8c101b636f117deee70508474ce328a6e2f7f9203a62ffc8548f2b37a8fd2778` |
 | Installed probe receipt | `5818efd2059285795cb7532177fd4ddf0d2509ee395f4dcbd92005d197e5f402` |
 
+### December 2 offline EFI filesystem
+
+Two independent builds reproduced one 524,288,000-byte FAT32 image with
+volume ID `2ABF-9F91` and SHA-256
+`8177def457fa7d9e57f042de5abdd5c98c62a5c9437ebc07023d20017c62b376`.
+Read-only filesystem checks and extraction verified the exact retained
+`/EFI/BOOT/BOOTAA64.EFI` and `/m1n1/boot.bin`. The builder checked them
+against the retained stock ext4 boot chain before assembling the image.
+
+The [offline builder](../../scripts/platform/stock_boot_esp.py) takes the
+same seed, capture and direct-boot evidence as the stock input checker and
+a fresh `--output` image. It uses dosfstools, mtools and blkid without
+mounting the image. Target GPT identity, machine firmware and installer data,
+Apple firmware boot and physical recovery still require device evidence.
+
 The [maintenance proposal](../workstreams/supported-composition-maintenance.md)
 remains **UNAPPROVED**. Physical M2 device validation and release acceptance
 remain open.
