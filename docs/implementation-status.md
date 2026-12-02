@@ -166,6 +166,17 @@ both signed transaction journals, the 629 restored package rows and install
 reasons, all 1,926 ALPM metadata files and all 362 protected entries.
 [Interpreter lifecycle](../scripts/integration/asahi629_interpreters/README.md#december-2-guarded-run)
 
+The TEST-signed add-on guest then installed and removed Topmem
+`0.1.0-1` and Fish Bang Bang `0.1.0-2` one at a time. Each transaction
+pair went from 629 to 630 packages and back to the exact 629-row lock.
+The ordinary-user probes verified Topmem's owned helper RSS, Fish history
+expansion and key-binding precedence, and preserved Fish configuration and
+history after removal. The clean stopped disk matched all 1,926 ALPM
+metadata files and 362 protected entries. QEMU, the actor container and the
+user scope retired. The independent receipt SHA-256 is
+`08f177deced8d2ba3a7892aebf8ca9feec2b4bdbed88d2880b3cb59e77b23163`.
+Physical M2 and production release gates remain open.
+
 Track current engineering follow-ups in
 [GitHub Issues](https://github.com/Gabriel-Kahen/cachy-asahi/issues).
 The [historical execution log](backlog.md) records earlier decisions and
