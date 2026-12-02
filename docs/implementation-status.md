@@ -188,6 +188,10 @@ Documents remained mounted through both observations. Independent
 stopped readback verified the 629 package rows, 362 protected entries
 and clean retirement. Its SHA-256 is
 `0f04208b504bd3e1dfb0d2293de53d4e8697301cc24bbafe76fb82d8df878b8d`.
+The combined native-surface experiment reached an authenticated Wayland
+frame on `Virtual-1`. Its next picker stayed alive without registering an
+AT-SPI application within the observation window, so the combined
+checkpoint remains held.
 Composition approval and physical M2 acceptance remain open.
 [Candidate GLib ScreenCast runner](../scripts/integration/asahi629_glib_portal/README.md)
 
