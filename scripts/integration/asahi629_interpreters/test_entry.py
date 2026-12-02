@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: MIT
 """Focused controls for scoped authorization, retained bytes and exact reversal."""
 
+import os
 from pathlib import Path
 from runpy import run_path
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 
 HERE = Path(__file__).resolve().parent
@@ -78,17 +80,24 @@ class StageControls(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory)
             original = out / "scratch.raw"
-            original.write_bytes(b"synthetic stopped bytes")
+            original.write_bytes(b"x" * (1 << 20) + b"synthetic stopped bytes")
             size = original.stat().st_size
             inode = original.stat().st_ino
             expected = T.pin(original.read_bytes())
             with self.assertRaisesRegex(ValueError, "exact ordinary"):
                 O.preserve_stopped_root(T, out, size + 1)
-            self.assertEqual(O.preserve_stopped_root(T, out, size), expected)
+            with patch.object(O.os, "posix_fadvise", wraps=os.posix_fadvise) as advise:
+                self.assertEqual(O.preserve_stopped_root(T, out, size), expected)
+            self.assertEqual([call.args[1:] for call in advise.call_args_list], [
+                (0, size, os.POSIX_FADV_DONTNEED),
+                (0, 0, os.POSIX_FADV_RANDOM),
+                (0, 1 << 20, os.POSIX_FADV_DONTNEED),
+                (1 << 20, size - (1 << 20), os.POSIX_FADV_DONTNEED),
+            ])
             stopped = out / "stopped-root.raw"
             self.assertEqual((stopped.stat().st_mode & 0o777, stopped.stat().st_ino), (0o400, inode))
             self.assertFalse(original.exists())
-            original.write_bytes(b"synthetic stopped bytes")
+            original.write_bytes(b"y" * size)
             with self.assertRaisesRegex(ValueError, "exact ordinary"):
                 O.preserve_stopped_root(T, out, size)
             self.assertEqual(T.pin(stopped.read_bytes()), expected)

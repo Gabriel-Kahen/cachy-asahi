@@ -2,6 +2,7 @@
 """Run the exact scoped stage only in the separately issued Asahi629 actor."""
 
 import argparse
+import hashlib
 import os
 from pathlib import Path
 from runpy import run_path
@@ -64,7 +65,26 @@ def preserve_stopped_root(T, out, size):
            and not os.path.lexists(target), "Expected exact ordinary stopped scratch image")
     source.chmod(0o400)
     os.rename(source, target)
-    return T.read(target, cap=size, collect=False)
+    fd = os.open(T.ordinary(target), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    with os.fdopen(fd, "rb", buffering=0) as stream:
+        before = os.fstat(fd)
+        T.need(stat.S_ISREG(before.st_mode) and stat.S_IMODE(before.st_mode) == 0o400
+               and before.st_nlink == 1 and before.st_size == size
+               and (before.st_dev, before.st_ino) == (info.st_dev, info.st_ino), "Stopped scratch identity differs")
+        # The full byte hash must fit the same cgroup limit as the guest.
+        os.posix_fadvise(fd, 0, size, os.POSIX_FADV_DONTNEED)
+        os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_RANDOM)
+        digest = hashlib.sha256()
+        chunk_size = 1 << 20
+        for offset in range(0, size, chunk_size):
+            length = min(chunk_size, size - offset)
+            chunk = stream.read(length)
+            T.need(len(chunk) == length, "Short stopped scratch read")
+            digest.update(chunk)
+            os.posix_fadvise(fd, offset, length, os.POSIX_FADV_DONTNEED)
+        T.need(not stream.read(1) and T.identity(before) == T.identity(os.fstat(fd)) == T.identity(target.lstat()),
+               "Stopped scratch changed during hashing")
+    return {"bytes": size, "sha256": digest.hexdigest()}
 
 
 def scoped_controller(L, stage, record, plan):
