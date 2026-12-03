@@ -1,0 +1,87 @@
+{
+  "refs/heads/codex/build-tools-011r2-arm4k-20261127": [
+    {
+      "id": 46077326937,
+      "name": "native-arm-developer-workflows",
+      "head_sha": "db437221d9c26411d9bcce167b95e23b88adc4ce",
+      "head_branch": "codex/build-tools-011r2-arm4k-20261127",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-11-27T22:38:20Z"
+    }
+  ],
+  "refs/heads/codex/build-tools-020r2-arm4k-20261127": [
+    {
+      "id": 46077329221,
+      "name": "native-arm-developer-workflows",
+      "head_sha": "7b5ddfbda2a990bba36e461c871784e9a1b1882e",
+      "head_branch": "codex/build-tools-020r2-arm4k-20261127",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-11-27T22:43:04Z"
+    }
+  ],
+  "refs/heads/codex/llvm23-source-reference-native-v2-20261115": [
+    {
+      "id": 43720263251,
+      "name": "native-arm-llvm23-source-reference-v2",
+      "head_sha": "6d0243dc8f5cf4ee5b9316b8c804f14a3236ecb0",
+      "head_branch": "codex/llvm23-source-reference-native-v2-20261115",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-11-15T13:41:11Z"
+    }
+  ],
+  "refs/heads/codex/llvm23-source-reference-native-v2-20261115-r2": [
+    {
+      "id": 43736506496,
+      "name": "native-arm-llvm23-source-reference-v2",
+      "head_sha": "365a763bc515a1b3550cc804536ddbf66353aac8",
+      "head_branch": "codex/llvm23-source-reference-native-v2-20261115-r2",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-11-15T19:06:19Z"
+    }
+  ],
+  "refs/heads/codex/llvm23-source-reference-native-v2-20261115-r3": [
+    {
+      "id": 43760769287,
+      "name": "native-arm-llvm23-source-reference-v2",
+      "head_sha": "031bf1634429446cd0068f4842d56af276cf40f4",
+      "head_branch": "codex/llvm23-source-reference-native-v2-20261115-r3",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-11-15T23:34:05Z"
+    }
+  ],
+  "refs/heads/codex/maintained-desktop-v2-hosted-correction-code-45724826905": [],
+  "refs/heads/codex/native-security-maintenance-agent-absence-v5": [
+    {
+      "id": 41179285419,
+      "name": "native-arm-developer-workflows",
+      "head_sha": "b6a02f11648738ded90084f7dcdcd4ea77c194fa",
+      "head_branch": "codex/native-security-maintenance-agent-absence-v5",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-31T07:11:28Z"
+    }
+  ],
+  "refs/heads/codex/retained-desktop-binary-export-data-20261129": [
+    {
+      "id": 46234427183,
+      "name": "static-validation",
+      "head_sha": "7dc82032c85be45b6ae893baa7a7e7f40f4cebbb",
+      "head_branch": "codex/retained-desktop-binary-export-data-20261129",
+      "event": "push",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-11-29T06:39:24Z"
+    }
+  ]
+}
