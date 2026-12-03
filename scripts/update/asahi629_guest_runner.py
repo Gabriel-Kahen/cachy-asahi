@@ -63,11 +63,11 @@ def extend(T, worker, operands, extra):
                 adapter = pinned_module(GUEST_CODE / leaf, selected["code"][leaf])
                 updater = adapter.run(T, O, sys.modules[__name__], selected)
             except Exception as error:
-                updater = dict(kind="ASAHI629_INSTALLED_UPDATER_CHECKPOINT_V1", nonce=selected["nonce"],
+                updater = dict(kind="%s", nonce=selected["nonce"],
                                status="HOLD_ASAHI629_INSTALLED_UPDATER", error=str(error)[:640])
             T.need(updater["status"] == "PASS_ASAHI629_INSTALLED_UPDATER_INVERSE",
                    "Owned installed updater checkpoint held")
-'''
+''' % E.KIND.encode("ascii")
     seam = b'                query(stage)\n        phase = "seal"\n'
     worker = replace(T, worker, seam, b"                query(stage)\n" + checkpoint + b'        phase = "seal"\n')
     worker = replace(T, worker, b'    commands = command_plan(O, manifest)\n',
@@ -176,6 +176,9 @@ def reviewed(L, output, plan, stage, *, held):
         "".join(f"{name} {v[0]} -> {v[1]}\n" for name, v in sorted(O.REVERSED.items())).encode())] * 2)
         and row["forward"] == dict(exit=0, elevation_count=1, pending_after=[T.pin(b"")] * 2),
         "Installed updater pending/elevation behavior differs")
+    T.need(row.get("payloads") == {phase: E.expected_payloads(phase)
+                                  for phase in ("before", "candidate", "recovery")},
+           "Exact installed updater payload evidence differs")
     packages = {leaf for leaf in stage["files"] if leaf.endswith(".pkg.tar.xz")}
     wanted = packages | {"candidate/candidate.db", "recovery/recovery.db"}
     project = {leaf for leaf in wanted if leaf.endswith((E.UPDATER, ".db"))}

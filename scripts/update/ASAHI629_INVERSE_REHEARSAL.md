@@ -11,10 +11,13 @@ pacman inverse. The inverse explicitly synced only these predecessor packages.
 | python | 3.14.8-1 | 3.14.7-1 |
 
 The shipped updater has no recovery option. Its generic policy helper
-evaluates update, reboot and service decisions. The separate installed recovery
-tools materialize and verify a finite offline data kit. Repository endpoint
-recovery selects an endpoint generation with the same base. None currently
-executes this three-base-package inverse through an installed updater CLI.
+evaluates update, reboot and service decisions. The installed
+`cachy-asahi-update-recover apply-db-only` entry applies the three-package
+inverse to a disposable ALPM database. The package lifecycle and a real
+post-commit interruption are recorded in the
+[updater preflight](ASAHI629_PREFLIGHT.md#installed-recovery-companion-and-remaining-exercises).
+Repository endpoint recovery selects an endpoint generation with the same
+base. Payload recovery through the companion remains open.
 
 ## Source candidate
 

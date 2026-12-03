@@ -24,6 +24,7 @@ class GuestExtensionTests(unittest.TestCase):
         self.assertLess(worker.index(b'phase = "updater-checkpoint"'), worker.index(b'phase = "seal"'))
         self.assertIn(b'query(stage)\n\n            phase = "updater-checkpoint"', worker)
         self.assertIn(b'["updater_checkpoint"] = updater', worker)
+        self.assertIn(E.KIND.encode(), worker)
         self.assertIn(checkpoint.encode(), operands)
         self.assertIn(b"and not files.keys() & updater.keys()", operands)
 
@@ -106,6 +107,52 @@ class GuestExtensionTests(unittest.TestCase):
             self.assertEqual(sudo.count("exec /usr/bin/sudo"), 1)
             self.assertIn("pacman --color never -Syu", sudo)
             self.assertEqual((work / "bin").stat().st_mode & 0o777, 0o755)
+
+    def test_payload_witness_refuses_same_length_candidate_bytes_after_recovery(self):
+        with TemporaryDirectory() as directory:
+            target = Path(directory).resolve()
+            leaf = "usr/bin/NetworkManager"
+            path = target / leaf
+            path.parent.mkdir(parents=True)
+            predecessor, candidate = T.pin(b"old"), T.pin(b"new")
+            pins = {leaf: (3, candidate["sha256"], predecessor["sha256"])}
+            with patch.dict(E.PAYLOADS, pins, clear=True):
+                path.write_bytes(b"new")
+                self.assertEqual(E.read_payloads(T, target, "candidate"), {leaf: candidate})
+                with self.assertRaisesRegex(ValueError, "Changed pinned bytes"):
+                    E.read_payloads(T, target, "recovery")
+                path.write_bytes(b"old")
+                self.assertEqual(E.read_payloads(T, target, "recovery"), {leaf: predecessor})
+
+    def test_stopped_readback_requires_exact_payloads_at_all_three_checkpoints(self):
+        stage = {"inventories": {}, "files": {}, "test": {"fingerprint": "test"}}
+        plan = {"nonce": "nonce", "updater_media": {E.SCOPE + E.MANIFEST: T.pin(b"media")}}
+        pending = "".join(f"{name} {v[0]} -> {v[1]}\n" for name, v in sorted(L.O.REVERSED.items())).encode()
+        report = {
+            "platform": {"rollback": "protected"},
+            "updater_checkpoint": {
+                "kind": E.KIND, "status": E.PASS, "nonce": plan["nonce"], "cli_uid": 1000,
+                "stage": plan["updater_media"][E.SCOPE + E.MANIFEST], "inventories": stage["inventories"],
+                "boot_session_recovery": "NOT RUN",
+                "runtime": {"before": "3.14.7", "candidate": "3.14.8", "recovery": "3.14.7"},
+                "refusal": dict(exit=21, elevation_count=0, pending_after=[T.pin(pending)] * 2),
+                "forward": dict(exit=0, elevation_count=1, pending_after=[T.pin(b"")] * 2),
+                "protected": "protected",
+                "actions": E.expected_actions(L.O),
+                "signatures": {f"{role}/{role}.db": {"primary": "test", "signing": "test"}
+                               for role in ("candidate", "recovery")},
+                "restored": {role: {"restored": {"pin": L.G.INITRAMFS_PIN}} for role in ("forward", "rollback")},
+            },
+        }
+        reader = SimpleNamespace(T=T, O=L.O, G=L.G, review=Mock(return_value=report))
+        row = report["updater_checkpoint"]
+        known = {phase: E.expected_payloads(phase) for phase in ("before", "candidate", "recovery")}
+        for payloads in (None, {"recovery": known["recovery"]}, known | {"recovery": known["candidate"]}):
+            row["payloads"] = payloads
+            with self.subTest(payloads=payloads), self.assertRaisesRegex(ValueError, "Exact installed updater payload"):
+                N.reviewed(reader, Path("/unused"), plan, stage, held=False)
+        row["payloads"] = known
+        self.assertIs(N.reviewed(reader, Path("/unused"), plan, stage, held=False), report)
 
 
 if __name__ == "__main__":

@@ -15,7 +15,7 @@ import time
 SCOPE = "updater-recovery/"
 ENTRY = SCOPE + "guest_entry.py"
 MANIFEST = "updater-stage.json"
-KIND = "ASAHI629_INSTALLED_UPDATER_CHECKPOINT_V1"
+KIND = "ASAHI629_INSTALLED_UPDATER_CHECKPOINT_V2"
 PASS = "PASS_ASAHI629_INSTALLED_UPDATER_INVERSE"
 HOLD = "HOLD_ASAHI629_INSTALLED_UPDATER"
 LOCK = Path("var/lib/pacman/local")
@@ -38,6 +38,31 @@ SERVICES = ("checkservices -F -P -R -i gdm.service -i plasmalogin.service -i sdd
 VENDOR_BIN = ("NoAUR\nNoFlatpak\nNoNotification\nNoALHPCheck\nNoColor\nPrivilegeElevationCommand=sudo\n")
 ENV = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "TZ": "UTC"}
 LOG_ACTION = re.compile(rb"\[ALPM\] (installed|upgraded|downgraded|removed|reinstalled) (.+)$")
+# Executable and interpreter-library members from the six pinned vendor archives
+# in the candidate and recovery repositories. The Perl executable is identical
+# in both archives, so include libperl to distinguish those releases.
+PAYLOADS = {
+    "usr/bin/NetworkManager": (
+        4530248, "e446b26f467e16811cd321eb06a89efc92a855760dbe4f436fa0b1a482e66c43",
+        "f8a246ea31d02ee1849983085ecef2bbf1ee9b80445a86e1595d13ac8c64eab8",
+    ),
+    "usr/bin/perl": (
+        67720, "056a9ecb8dd9192027b2849190a266aea08c3c4197e6bbac754205cf9115f7dc",
+        "056a9ecb8dd9192027b2849190a266aea08c3c4197e6bbac754205cf9115f7dc",
+    ),
+    "usr/lib/perl5/5.42/core_perl/CORE/libperl.so": (
+        4277576, "e297d19f8975344a28bf0828cf4d9cfadb7fbfb88e188d53684fed8638a04b43",
+        "72fa37d8044eb4d8f7bcce063029df17ba98225d0ad002b755a3433c69b37933",
+    ),
+    "usr/bin/python3.14": (
+        67720, "d1f9615fa32814f0bb9149959a72450c2d45e14fa8fe1e9c5ce41dc40d659350",
+        "c6bc1ef497b896b7575c546b13f9bafe52e2066f184fdd3fec6af4b5b6349947",
+    ),
+    "usr/lib/libpython3.14.so.1.0": (
+        6995416, "6d01ac24a706adc3d178321b786ab12629998cef33582b2c0d3d38546da75105",
+        "7e88cb35da4d8fc0fd4c3f595483f98765ee59e23ef43d9eb3ebd1e1c5432c65",
+    ),
+}
 
 
 def io(T, argv, *, env=ENV, data=None, exit_code=0, seconds=30):
@@ -102,6 +127,17 @@ def check_runtime(T, target):
              "assert os.getuid()==1000 and os.sysconf('SC_PAGE_SIZE')==16384 and pyalpm.alpmversion()=='16.0.1'; "
              "print(sys.version.split()[0])")
     return chroot(T, target, ("/usr/bin/python3.14", "-I", "-B", "-c", probe), user=True).stdout.strip().decode()
+
+
+def expected_payloads(phase):
+    forward = {"before": False, "candidate": True, "recovery": False}[phase]
+    return {path: dict(bytes=size, sha256=candidate if forward else predecessor)
+            for path, (size, candidate, predecessor) in PAYLOADS.items()}
+
+
+def read_payloads(T, target, phase):
+    return {path: T.read(target / path, expected, cap=expected["bytes"], collect=False)
+            for path, expected in expected_payloads(phase).items()}
 
 
 def archives(media, stage, phase):
@@ -307,6 +343,7 @@ def lifecycle(T, O, G, stage, policy, work, start_platform):
     before_rows = T.canonical_lock(before, 633)
     verify_projected_policy(T, O, policy, before)
     runtime = {"before": check_runtime(T, O.TARGET)}
+    payloads = {"before": read_payloads(T, O.TARGET, "before")}
     local = O.TARGET / LOCK
     pre = T.local_database_snapshot(local, count=633)
     print_args = ("--print-format", "TARGET %n %v %h %l")
@@ -335,6 +372,7 @@ def lifecycle(T, O, G, stage, policy, work, start_platform):
     snapshot = T.local_database_snapshot(local, count=633)
     candidate_rows = T.canonical_lock(T.sorted_rows(actual), 633)
     same_unselected(T, pre, snapshot, before_rows, candidate_rows, O.REVERSED)
+    payloads["candidate"] = read_payloads(T, O.TARGET, "candidate")
     runtime["candidate"] = check_runtime(T, O.TARGET)
     T.need(T.pin(T.encoded(G.base.platform(T, O.TARGET))) == start_platform, "Protected state changed after update")
     pacman("bootstrap", "-Dk")
@@ -355,12 +393,13 @@ def lifecycle(T, O, G, stage, policy, work, start_platform):
            "Packaged updater source drifted across the inverse")
     after = T.local_database_snapshot(local, count=633)
     same_unselected(T, pre, after, before_rows, before_rows, O.REVERSED)
+    payloads["recovery"] = read_payloads(T, O.TARGET, "recovery")
     runtime["recovery"] = check_runtime(T, O.TARGET)
     T.need(runtime == {"before": "3.14.7", "candidate": "3.14.8", "recovery": "3.14.7"},
            "AArch64 updater runtime observed unexpected Python versions")
     log = T.read(work / "alpm.log", cap=256 << 10)
     return dict(inventories=stage["inventories"], protected=start_platform, restored=artifacts,
-                actions=verify_alpm_actions(T, O, log), log=T.pin(log), installed_code=initial_files,
+                actions=verify_alpm_actions(T, O, log), log=T.pin(log), installed_code=initial_files, payloads=payloads,
                 refusal=refused, forward=updated, cli_uid=1000, runtime=runtime,
                 boot_session_recovery="NOT RUN")
 
