@@ -32,6 +32,8 @@ the earlier evidence and decisions.
   632-package build profile and 636-package graphical profile are pinned. The
   December 2 intake verified public routes for 619 base package/signature pairs
   and all 13 staging items. The other ten exact vendor pairs are held locally.
+  The December 3 staged desktop-entry rehearsal passed on x86_64. Native
+  reproducibility, the native desktop journey and signed lifecycle remain open.
 - **Next.** Arrange a native ARM64 worker with Docker/BuildKit, Bubblewrap
   support and read-only access to the reviewed package inputs. For hosted
   execution, register the dispatch workflow on the default branch. Provision
@@ -45,15 +47,16 @@ the earlier evidence and decisions.
 
 ### Complete the installed Asahi629 updater and recovery exercise
 
-- **Open.** The database-only update and inverse passed. The packaged updater
-  reached exit zero in the guest before the initramfs checkpoint held. The
-  corrected helper passed offline checks for both exact unchanged media and
-  verified regeneration. Host pressure stopped the guest retries before the
-  corrected installed checkpoint.
+- **Open.** An emulated ARM64/16 KiB run passed the installed updater forward
+  and a separate signed Pacman payload inverse, restoring the exact 633 package
+  rows and 362 protected paths. The installed recovery companion passed its
+  database-only inverse and a separate post-commit interruption test. The
+  successor verifies the actual NetworkManager, Perl and Python binaries and
+  libraries at the baseline, candidate and recovered checkpoints.
 - **Next.** Use a fresh guarded ARM64/16 KiB run with the corrected checkpoint,
   signed update and recovery repositories, and exact updater-equipped lock.
-  Exercise the installed update and inverse, including an interruption and
-  recovery at the selected transaction boundary.
+  Exercise the installed payload-capable recovery companion, including an
+  interruption and recovery at the selected transaction boundary.
 - **Done when** stopped readback independently verifies the installed results
   against the package, journal and protected-path expectations, and the
   recovered system boots and reaches the expected ordinary-user session.
