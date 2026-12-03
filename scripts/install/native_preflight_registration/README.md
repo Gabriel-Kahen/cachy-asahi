@@ -1,10 +1,11 @@
 # Native preflight recovery source registration
 
-The local Source ref `codex/native-preflight-registered-source-20261127` selects
-`a113f522e6f17ac86daf82193442485e88b69316` and composition
-`installer-preflight`. The canonical consumer path in that commit is
-`scripts/ci/development/packet.lock.json`. This directory retains a separate
-copy of the same packet for the implementation branch.
+The canonical Source for `installer-preflight` is commit
+`a113f522e6f17ac86daf82193442485e88b69316`. The archive tag retains that
+commit. Its canonical consumer path is
+`scripts/ci/development/packet.lock.json`. This directory retains a
+byte-identical copy of the packet.
+[Installer preflight source archive](https://github.com/Gabriel-Kahen/cachy-asahi/tree/archive/installer-preflight-source-2026-12-03)
 
 | Item | SHA-256 |
 | --- | --- |
@@ -33,10 +34,11 @@ and [Session issuer](../../ci/development/repository_handoff.py) validate and
 register the exact `native_install_preflight.run` callback. The bridge then
 checks the receiver, runtime, profile, and builder pins.
 
-Run the focused source controls with the Source ref present in the same local
-repository.
+From the repository root, fetch the canonical Source into the local Git
+object store before running the focused controls.
 
 ```sh
+git fetch --no-tags origin a113f522e6f17ac86daf82193442485e88b69316
 TMPDIR=/home/gabe/.cache python3 -B scripts/install/native_preflight_registration/test_registration.py
 ```
 
@@ -59,10 +61,7 @@ its 265 Git rows, and runs 11 cleanup models and 37 receiver controls on
 Python 3.14. The job summary records the Source SHA, packet digest, and each
 step outcome.
 
-Publish `a113f522e6f17ac86daf82193442485e88b69316` to
-`refs/heads/codex/native-preflight-registered-source-20261127` on
-`Gabriel-Kahen/cachy-asahi` before opening the separate route PR. The route
-PR should target a branch containing `1db8f7a59`, which already carries the
-bridge fix. GitHub Actions must be enabled with read access to the canonical
-repository. The path-filtered PR check can run when the workflow is present
-in the PR. Manual dispatch also requires the workflow on the default branch.
+Run the workflow from the default branch for a manual source check. It also
+checks pull requests that change the registration or its workflow. Both routes
+fetch the same canonical Source by SHA. GitHub Actions needs read access to the
+canonical repository.
