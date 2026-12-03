@@ -8,12 +8,8 @@ output=${3:?expected fresh evidence directory}
 slice=$(cd -- "$(dirname -- "$0")" && pwd -P)
 seed=ghcr.io/menci/archlinuxarm@sha256:d2064fd353031cebad94bbc16dd3d5b30c77b8f68314d49b66d2784b7d65637b
 seed_id=sha256:f80130fa7055713d9ed52c75a2237134ebf84af7a939d256007097736d652964
-[[ $(uname -m) == aarch64 && $(id -u) != 0 && $context == /* && $output == /* ]]
-[[ $input_sha =~ ^[0-9a-f]{64}$ && -z ${BUILDX_BUILDER:-} && -z ${BUILDKIT_HOST:-} ]]
-socket=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
-[[ $socket == unix://* && ${DOCKER_HOST:-$socket} == "$socket" ]]
-[[ $(docker buildx inspect | awk '$1 == "Driver:" { print $2 }') == docker ]]
-[[ $(docker info --format '{{.Architecture}}') =~ ^(aarch64|arm64)$ ]]
+[[ $context == /* && $output == /* && $input_sha =~ ^[0-9a-f]{64}$ ]]
+bash "$slice/check_worker.sh" --buildkit
 [[ $(docker image inspect --format '{{.Os}}/{{.Architecture}} {{.Id}}' "$seed") == "linux/arm64 $seed_id" ]]
 for file in base.Dockerfile base.lock base-container.sh; do cmp "$slice/$file" "$context/$file"; done
 printf '%s  %s\n' "$input_sha" "$context/inputs/SHA256SUMS" | sha256sum --strict --check
