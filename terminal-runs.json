@@ -1,0 +1,185 @@
+{
+  "refs/heads/codex/apps13-accepted-inputs-v1": [],
+  "refs/heads/codex/apps7-test-signature-renewal-v1": [],
+  "refs/heads/codex/boot-report-current606-native-inputs-v1": [],
+  "refs/heads/codex/core622-apparmor-environment-v1": [
+    {
+      "id": 40280147747,
+      "name": "native-arm-core622-current-desktop",
+      "head_sha": "09775710e2ad55d647993eab81890f1696572c86",
+      "head_branch": "codex/core622-apparmor-environment-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-26T07:01:33Z"
+    }
+  ],
+  "refs/heads/codex/core622-capability-boundary-v1": [
+    {
+      "id": 40371614193,
+      "name": "native-arm-core622-current-desktop",
+      "head_sha": "333f9b0a3f11bc2180557f7e9feedfa2f2359b98",
+      "head_branch": "codex/core622-capability-boundary-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-26T18:20:35Z"
+    }
+  ],
+  "refs/heads/codex/core622-live-aux-diagnostic-v1": [
+    {
+      "id": 40386037443,
+      "name": "native-arm-core622-current-desktop",
+      "head_sha": "b7b1a04c1bc0172f2af271546641aa374569c898",
+      "head_branch": "codex/core622-live-aux-diagnostic-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-26T19:56:51Z"
+    }
+  ],
+  "refs/heads/codex/core622-media-contract-v1": [
+    {
+      "id": 40423799398,
+      "name": "native-arm-core622-current-desktop",
+      "head_sha": "ad09020a776c93fad3c2625c836a99cbde0c83b9",
+      "head_branch": "codex/core622-media-contract-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-27T01:02:17Z"
+    }
+  ],
+  "refs/heads/codex/core622-owned-aux-initialization-v1": [
+    {
+      "id": 40397931199,
+      "name": "native-arm-core622-current-desktop",
+      "head_sha": "358afcba2c1364b8954d753a631d001328367ee7",
+      "head_branch": "codex/core622-owned-aux-initialization-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-26T21:18:58Z"
+    }
+  ],
+  "refs/heads/codex/core622-owned-proof-output-v1": [
+    {
+      "id": 40412660339,
+      "name": "native-arm-core622-current-desktop",
+      "head_sha": "f46ac9e7aeec170ba554255e3cda380ea0364e64",
+      "head_branch": "codex/core622-owned-proof-output-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-26T23:06:01Z"
+    }
+  ],
+  "refs/heads/codex/core7-two-boot-accepted-v1": [],
+  "refs/heads/codex/doctor2-current606-native-inputs-v1": [],
+  "refs/heads/codex/latest607-fresh-compiler6-cache-v1": [
+    {
+      "id": 40213440321,
+      "name": "native-arm-latest607-fresh-installer",
+      "head_sha": "606e31cf03f66043bdbc13a44dcc8559ebe81ec7",
+      "head_branch": "codex/latest607-fresh-compiler6-cache-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-25T17:13:58Z"
+    }
+  ],
+  "refs/heads/codex/latest607-fresh-numeric-platform-v1": [
+    {
+      "id": 40265762134,
+      "name": "native-arm-latest607-fresh-installer",
+      "head_sha": "417c2873157d9643adb7db708df004dd750c3e41",
+      "head_branch": "codex/latest607-fresh-numeric-platform-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-26T04:19:33Z"
+    }
+  ],
+  "refs/heads/codex/latest607-updater-prerequisites-v1": [],
+  "refs/heads/codex/latest607-updater-selected-database-v1": [
+    {
+      "id": 40377167974,
+      "name": "native-arm-latest607-updater4k",
+      "head_sha": "c6a5de859c3f190d47a5aef30962d2c3b50eaf8d",
+      "head_branch": "codex/latest607-updater-selected-database-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-26T19:23:52Z"
+    },
+    {
+      "id": 40277764911,
+      "name": "native-arm-latest607-updater4k",
+      "head_sha": "c6a5de859c3f190d47a5aef30962d2c3b50eaf8d",
+      "head_branch": "codex/latest607-updater-selected-database-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-26T07:06:21Z"
+    },
+    {
+      "id": 40274366566,
+      "name": "native-arm-latest607-updater4k",
+      "head_sha": "c6a5de859c3f190d47a5aef30962d2c3b50eaf8d",
+      "head_branch": "codex/latest607-updater-selected-database-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-26T06:32:04Z"
+    }
+  ],
+  "refs/heads/codex/target-core262-btf-input-root-v1": [
+    {
+      "id": 39589633375,
+      "name": "target-core-native-build-pairs",
+      "head_sha": "eee19066ce9f90d1cd902815072c0b4ae2dfc9c9",
+      "head_branch": "codex/target-core262-btf-input-root-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-21T11:17:11Z"
+    }
+  ],
+  "refs/heads/codex/target-core262-owned-tests-v1": [
+    {
+      "id": 39557359700,
+      "name": "target-core-native-build-pairs",
+      "head_sha": "9567ff78098f4a504575180e5a07150fbaafab8d",
+      "head_branch": "codex/target-core262-owned-tests-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-21T06:47:18Z"
+    }
+  ],
+  "refs/heads/codex/updater604-copywalk-text-v1": [
+    {
+      "id": 39739856604,
+      "name": "native-arm-current604-public-pair-updater16k",
+      "head_sha": "b21a5864d5a4610b9181a1c270ac8821d8448a17",
+      "head_branch": "codex/updater604-copywalk-text-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-22T08:58:53Z"
+    }
+  ],
+  "refs/heads/codex/updater604-optional-io-v1": [
+    {
+      "id": 39726250527,
+      "name": "native-arm-current604-public-pair-updater16k",
+      "head_sha": "2ef64d460aedeed8f40909d32f4a074e8c3c546b",
+      "head_branch": "codex/updater604-optional-io-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-22T06:52:07Z"
+    }
+  ],
+  "refs/heads/codex/welcome7-dns2-native-gui-payload-v1": []
+}
