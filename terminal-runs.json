@@ -1,0 +1,639 @@
+{
+  "refs/heads/codex/apps13-current606-v1": [
+    {
+      "id": 39781944226,
+      "name": "native-arm-current606-apps13-owned-copy",
+      "head_sha": "97368c093b3cc42ea25d29ff5d2bfdd353d9c02d",
+      "head_branch": "codex/apps13-current606-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-22T14:01:30Z"
+    }
+  ],
+  "refs/heads/codex/apps14-current606-v1": [
+    {
+      "id": 39793793898,
+      "name": "native-arm-current606-apps14-owned-copy",
+      "head_sha": "97666b742d1b29e469e6de171da6e7a0d15c18c7",
+      "head_branch": "codex/apps14-current606-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-22T15:07:30Z"
+    }
+  ],
+  "refs/heads/codex/apps16-current606-v1": [
+    {
+      "id": 40171836477,
+      "name": "native-arm-current606-apps16-owned-copy",
+      "head_sha": "fdf045f0d9c0d5c7646b160b3b9890969d7f9fcb",
+      "head_branch": "codex/apps16-current606-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-25T08:11:23Z"
+    }
+  ],
+  "refs/heads/codex/apps16-six-tool-composition-v1": [
+    {
+      "id": 40177365810,
+      "name": "native-arm-current607-latest-tools",
+      "head_sha": "c64cee1167d2ff81f1de0128f57c275819e32868",
+      "head_branch": "codex/apps16-six-tool-composition-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-25T09:54:06Z"
+    }
+  ],
+  "refs/heads/codex/apps8-current606-carrier-env-v1": [
+    {
+      "id": 39735431322,
+      "name": "native-arm-current606-apps8-owned-copy",
+      "head_sha": "5c3c2d0ce5b4f6c2672c9367b722170687c7de69",
+      "head_branch": "codex/apps8-current606-carrier-env-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-22T07:48:33Z"
+    }
+  ],
+  "refs/heads/codex/boot-report-native-products-v1": [
+    {
+      "id": 39323942218,
+      "name": "native-arm-boot-report-products",
+      "head_sha": "2c524830adb007e3b49392ceb54dd4cc5236c77d",
+      "head_branch": "codex/boot-report-native-products-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-19T21:05:11Z"
+    }
+  ],
+  "refs/heads/codex/core-systemd-btf-diagnostic-v1": [
+    {
+      "id": 39584141217,
+      "name": "core-systemd-host-btf-input-diagnostic",
+      "head_sha": "d14992a95966feb1bc4e957b3a55be3a01e876da",
+      "head_branch": "codex/core-systemd-btf-diagnostic-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-21T10:22:53Z"
+    }
+  ],
+  "refs/heads/codex/core7-serial-line-framing-v1": [
+    {
+      "id": 40238067402,
+      "name": "native-arm-core7-real-systemd",
+      "head_sha": "11b3cfb59663e42b34247facb9f30f042e891444",
+      "head_branch": "codex/core7-serial-line-framing-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-25T23:14:47Z"
+    }
+  ],
+  "refs/heads/codex/current-onboarding-staging-v6-20261116-r1": [
+    {
+      "id": 44005696349,
+      "name": "Current onboarding delegated private v3",
+      "head_sha": "0a49872473251ad289fc8a49f51f3a27334c0b35",
+      "head_branch": "codex/current-onboarding-staging-v6-20261116-r1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-11-17T02:50:47Z"
+    }
+  ],
+  "refs/heads/codex/current606-apps-renewed-signer-v1": [
+    {
+      "id": 39320580643,
+      "name": "native-arm-current606-apps7-owned-copy",
+      "head_sha": "3660e6cb87b4cb5591b1d295c62c8b02cca4b7e6",
+      "head_branch": "codex/current606-apps-renewed-signer-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-19T21:44:36Z"
+    }
+  ],
+  "refs/heads/codex/current606-boot607-native-v1": [
+    {
+      "id": 39337783019,
+      "name": "native-arm-current606-boot607-synthetic",
+      "head_sha": "5beee1c993471669c165ef6adcf7e648371c0d9f",
+      "head_branch": "codex/current606-boot607-native-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-19T23:38:05Z"
+    }
+  ],
+  "refs/heads/codex/current606-gui-bootstrap-compare-v1": [
+    {
+      "id": 39591795382,
+      "name": "native-arm-current606-welcome7-gui",
+      "head_sha": "bb72a0fc5e84af5621f0b783056137efdd780282",
+      "head_branch": "codex/current606-gui-bootstrap-compare-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-21T11:43:10Z"
+    }
+  ],
+  "refs/heads/codex/current606-onboarding-ordered-nonce-v1": [
+    {
+      "id": 39727172898,
+      "name": "native-arm-current606-fresh-user-onboarding",
+      "head_sha": "3b60dfffcc3ceb8cddce86b29d245cab01c2a772",
+      "head_branch": "codex/current606-onboarding-ordered-nonce-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-22T05:47:08Z"
+    }
+  ],
+  "refs/heads/codex/current606-welcome7-gui16k-v1": [
+    {
+      "id": 39587603620,
+      "name": "native-arm-current606-welcome7-gui",
+      "head_sha": "3ed3da9c3393cbc56522db7311005049413204f3",
+      "head_branch": "codex/current606-welcome7-gui16k-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-21T10:54:47Z"
+    }
+  ],
+  "refs/heads/codex/doctor2-native-products-v1": [
+    {
+      "id": 39321557701,
+      "name": "native-arm-doctor2-products",
+      "head_sha": "705c5a095f9cabbfd2f3cd137127f4bbc7665f52",
+      "head_branch": "codex/doctor2-native-products-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-19T20:48:22Z"
+    }
+  ],
+  "refs/heads/codex/fresh607-storage-admission-v1": [
+    {
+      "id": 40390192017,
+      "name": "native-arm-latest607-fresh-installer",
+      "head_sha": "1e777ec5a0612af37305f93f87f2c7b2f7a36de8",
+      "head_branch": "codex/fresh607-storage-admission-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-26T20:59:07Z"
+    }
+  ],
+  "refs/heads/codex/gnu-candidate-extraction-v1": [
+    {
+      "id": 40402660129,
+      "name": "native-arm-gnu-immutable-source",
+      "head_sha": "4b2f8502655d2f4b65a20691247d1a54052089f3",
+      "head_branch": "codex/gnu-candidate-extraction-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "updated_at": "2026-10-26T22:54:44Z"
+    },
+    {
+      "id": 40394251195,
+      "name": "native-arm-gnu-immutable-source",
+      "head_sha": "4b2f8502655d2f4b65a20691247d1a54052089f3",
+      "head_branch": "codex/gnu-candidate-extraction-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "updated_at": "2026-10-26T20:22:16Z"
+    }
+  ],
+  "refs/heads/codex/gnu-fixed-case-cleanup600-v1": [
+    {
+      "id": 40234034646,
+      "name": "native-arm-gnu-immutable-source",
+      "head_sha": "de1aab259df6bda8ad36f959392e3fc4eb35b622",
+      "head_branch": "codex/gnu-fixed-case-cleanup600-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-25T23:46:25Z"
+    },
+    {
+      "id": 40219409631,
+      "name": "native-arm-gnu-immutable-source",
+      "head_sha": "de1aab259df6bda8ad36f959392e3fc4eb35b622",
+      "head_branch": "codex/gnu-fixed-case-cleanup600-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-25T20:56:51Z"
+    },
+    {
+      "id": 40219340417,
+      "name": "native-arm-gnu-immutable-source",
+      "head_sha": "de1aab259df6bda8ad36f959392e3fc4eb35b622",
+      "head_branch": "codex/gnu-fixed-case-cleanup600-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-25T20:53:30Z"
+    }
+  ],
+  "refs/heads/codex/gnu-recovery-desc-evidence-v1": [
+    {
+      "id": 40428714425,
+      "name": "native-arm-gnu-immutable-source",
+      "head_sha": "8a6b9b7d5cb1def4ed95c2fd739d1354db292405",
+      "head_branch": "codex/gnu-recovery-desc-evidence-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-27T05:16:05Z"
+    },
+    {
+      "id": 40416051645,
+      "name": "native-arm-gnu-immutable-source",
+      "head_sha": "8a6b9b7d5cb1def4ed95c2fd739d1354db292405",
+      "head_branch": "codex/gnu-recovery-desc-evidence-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-27T02:45:27Z"
+    }
+  ],
+  "refs/heads/codex/gnu-verity-kernel-boot-probe-v1": [
+    {
+      "id": 39159992802,
+      "name": "native-arm-gnu-verity-boot-dm-probe-only",
+      "head_sha": "bd31022395cc9231dfd966a4c0efc589ac1d49c2",
+      "head_branch": "codex/gnu-verity-kernel-boot-probe-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-18T19:43:13Z"
+    }
+  ],
+  "refs/heads/codex/gnu-verity-kernel-candidate-retention-v1": [
+    {
+      "id": 39154691266,
+      "name": "native-arm-gnu-verity-kernel-build-only",
+      "head_sha": "40ba20a44ebe999a32406534177c1e8ba4f7e4c4",
+      "head_branch": "codex/gnu-verity-kernel-candidate-retention-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-18T18:43:34Z"
+    }
+  ],
+  "refs/heads/codex/gnu-verity-kernel-config-domain-v1": [
+    {
+      "id": 39156901928,
+      "name": "native-arm-gnu-verity-kernel-build-only",
+      "head_sha": "4056e2505ed7081674e949e0460258672cce14ff",
+      "head_branch": "codex/gnu-verity-kernel-config-domain-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-18T19:13:23Z"
+    }
+  ],
+  "refs/heads/codex/gnu-verity-mapping-smoke-v1": [
+    {
+      "id": 39162021253,
+      "name": "native-arm-gnu-verity-mapping-smoke-only",
+      "head_sha": "5eb899f1d42526820f0f9556439a0fa918e31a14",
+      "head_branch": "codex/gnu-verity-mapping-smoke-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-18T20:10:16Z"
+    }
+  ],
+  "refs/heads/codex/gnu16k-remove-interruption-v1": [
+    {
+      "id": 40371826446,
+      "name": "native-arm-gnu-immutable-source",
+      "head_sha": "1d0bb4bf0c114ad46453698dd855d89c3ffe6183",
+      "head_branch": "codex/gnu16k-remove-interruption-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-26T17:47:52Z"
+    },
+    {
+      "id": 40371620486,
+      "name": "native-arm-gnu-immutable-source",
+      "head_sha": "1d0bb4bf0c114ad46453698dd855d89c3ffe6183",
+      "head_branch": "codex/gnu16k-remove-interruption-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-26T17:46:33Z"
+    }
+  ],
+  "refs/heads/codex/gnu747-root7200-v1": [
+    {
+      "id": 40200227163,
+      "name": "native-arm-gnu-immutable-source",
+      "head_sha": "3d6f8f994c89d1ba55f31aed947ded987837d8cd",
+      "head_branch": "codex/gnu747-root7200-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-25T16:51:45Z"
+    }
+  ],
+  "refs/heads/codex/ksm16k-advice-kernel-v1": [
+    {
+      "id": 39340364029,
+      "name": "native-arm-ksm2-kernel-build-only",
+      "head_sha": "80aa47304123106133832c11a9e4a405af5f1f67",
+      "head_branch": "codex/ksm16k-advice-kernel-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-19T23:25:11Z"
+    }
+  ],
+  "refs/heads/codex/ksm16k-interrupted-sharing-v1": [
+    {
+      "id": 39573487748,
+      "name": "native-arm-ksm2-generic16k",
+      "head_sha": "de21d6c25e0fbf5ac83c71965bae3ffa23390461",
+      "head_branch": "codex/ksm16k-interrupted-sharing-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-21T09:50:58Z"
+    }
+  ],
+  "refs/heads/codex/md4c053-reference-native-source-20261118-r11": [
+    {
+      "id": 44241902162,
+      "name": "native-arm-md4c053-reference-source",
+      "head_sha": "eed0513b957ef265b334a7762bdfba4f50afd500",
+      "head_branch": "codex/md4c053-reference-native-source-20261118-r11",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-11-18T05:11:49Z"
+    }
+  ],
+  "refs/heads/codex/native-arm-perl5423-v2-20261115": [
+    {
+      "id": 43692477455,
+      "name": "native-arm-perl5423-v2",
+      "head_sha": "25dc3e65bdb6137c87a9409067fe9b2cf6e9763f",
+      "head_branch": "codex/native-arm-perl5423-v2-20261115",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-11-15T08:24:41Z"
+    }
+  ],
+  "refs/heads/codex/rust199-source355-native-v14-20261116-r1": [
+    {
+      "id": 43959643188,
+      "name": "native-arm-rust199-source-reference-v4",
+      "head_sha": "79cc1238c49ec69aca21d1f35d67468f5df4391f",
+      "head_branch": "codex/rust199-source355-native-v14-20261116-r1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-11-16T21:32:38Z"
+    }
+  ],
+  "refs/heads/codex/rust199-source361-native-v15-20261116-r1": [
+    {
+      "id": 43973692325,
+      "name": "native-arm-rust199-source-reference-v4",
+      "head_sha": "b421e5e90d0908fa972b6d20fa3a53b4a6722713",
+      "head_branch": "codex/rust199-source361-native-v15-20261116-r1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-11-16T23:04:31Z"
+    }
+  ],
+  "refs/heads/codex/setup6-apps7-current606-v1": [
+    {
+      "id": 39724867754,
+      "name": "native-arm-current606-setup6-apps7-coexistence",
+      "head_sha": "5a45919d81890c3196cb712b0b67272d4469f570",
+      "head_branch": "codex/setup6-apps7-current606-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "updated_at": "2026-10-22T05:16:12Z"
+    }
+  ],
+  "refs/heads/codex/setup6-current606-v1": [
+    {
+      "id": 39607036647,
+      "name": "native-arm-current606-setup6-owned-copy",
+      "head_sha": "55e37c5fb0c01899cd474028c266a0208006db99",
+      "head_branch": "codex/setup6-current606-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-21T14:32:27Z"
+    }
+  ],
+  "refs/heads/codex/setup6-full606-ordered-nonce-v1": [
+    {
+      "id": 39727154979,
+      "name": "native-arm-current606-setup6-real-modules",
+      "head_sha": "d09f6b5cb122062af7b9868f54bc1fda69318d34",
+      "head_branch": "codex/setup6-full606-ordered-nonce-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-22T06:03:39Z"
+    }
+  ],
+  "refs/heads/codex/setup6-full606-real-modules-transport-v1": [
+    {
+      "id": 39723495588,
+      "name": "native-arm-current606-setup6-real-modules",
+      "head_sha": "a8eb556eed8813762b2ad50598741a2e3d51a022",
+      "head_branch": "codex/setup6-full606-real-modules-transport-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-22T05:06:42Z"
+    }
+  ],
+  "refs/heads/codex/setup6-isolated-producer-v1": [
+    {
+      "id": 39595642635,
+      "name": "native-arm-setup6-candidate",
+      "head_sha": "141ba835bb632483342c6a7f0246c7fe0f2bc5c3",
+      "head_branch": "codex/setup6-isolated-producer-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-21T11:59:32Z"
+    }
+  ],
+  "refs/heads/codex/welcome8-apps10-gui-v1": [
+    {
+      "id": 39764489810,
+      "name": "native-arm-current606-welcome8-gui",
+      "head_sha": "9d674476c227b2b4a40ab515e9b6a453071f1c3f",
+      "head_branch": "codex/welcome8-apps10-gui-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-22T11:00:02Z"
+    }
+  ],
+  "refs/heads/codex/welcome8-apps13-gui-v1": [
+    {
+      "id": 39781815012,
+      "name": "native-arm-current606-welcome8-gui",
+      "head_sha": "a0c8eb9ccb2994cf2f7156a6e66bfc9715b9e464",
+      "head_branch": "codex/welcome8-apps13-gui-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-22T13:13:30Z"
+    }
+  ],
+  "refs/heads/codex/welcome8-apps14-gui-v1": [
+    {
+      "id": 39791682108,
+      "name": "native-arm-current606-welcome8-gui",
+      "head_sha": "803ed9c5c0357162ef9868bf6f82d37936ba7842",
+      "head_branch": "codex/welcome8-apps14-gui-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-22T14:28:49Z"
+    }
+  ],
+  "refs/heads/codex/welcome8-apps16-gui-v1": [
+    {
+      "id": 40173316093,
+      "name": "native-arm-current606-welcome8-gui",
+      "head_sha": "d34854151f578547c2f64f46d14f5d9129bf2d66",
+      "head_branch": "codex/welcome8-apps16-gui-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-25T08:04:12Z"
+    }
+  ],
+  "refs/heads/codex/welcome8-apps16-inventory-caller60-v1": [
+    {
+      "id": 40191495109,
+      "name": "native-arm-current606-welcome8-gui",
+      "head_sha": "b693a4c5a791f71fc3b91d109cbf9e49a14e424a",
+      "head_branch": "codex/welcome8-apps16-inventory-caller60-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-25T12:07:48Z"
+    }
+  ],
+  "refs/heads/codex/welcome8-apps16-isolated-import-v1": [
+    {
+      "id": 40185373161,
+      "name": "native-arm-current606-welcome8-gui",
+      "head_sha": "b9a1195e5f5c5e439db791383e18e56511de2f5a",
+      "head_branch": "codex/welcome8-apps16-isolated-import-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-25T11:00:54Z"
+    }
+  ],
+  "refs/heads/codex/welcome8-apps16-post-session-stage-v1": [
+    {
+      "id": 40181168309,
+      "name": "native-arm-current606-welcome8-gui",
+      "head_sha": "a1a0dea6fc4d3cf15fb82c72c52385c277eae0cc",
+      "head_branch": "codex/welcome8-apps16-post-session-stage-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-25T10:18:25Z"
+    }
+  ],
+  "refs/heads/codex/welcome8-apps16-restore604-v1": [
+    {
+      "id": 40176710122,
+      "name": "native-arm-current606-welcome8-gui",
+      "head_sha": "37bee5c50f8808b618b90ab0a559d7fa88a8a4ab",
+      "head_branch": "codex/welcome8-apps16-restore604-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-25T09:09:40Z"
+    },
+    {
+      "id": 40176677686,
+      "name": "native-arm-current606-welcome8-gui",
+      "head_sha": "37bee5c50f8808b618b90ab0a559d7fa88a8a4ab",
+      "head_branch": "codex/welcome8-apps16-restore604-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-25T09:09:34Z"
+    }
+  ],
+  "refs/heads/codex/welcome8-apps8-cli-failure-data-v1": [
+    {
+      "id": 39741788239,
+      "name": "native-arm-current606-welcome8-gui",
+      "head_sha": "51e7797ef639de8fbed96e51b5b12bf5a92c7cb7",
+      "head_branch": "codex/welcome8-apps8-cli-failure-data-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-22T08:00:28Z"
+    }
+  ],
+  "refs/heads/codex/welcome8-apps9-gui-v1": [
+    {
+      "id": 39751342486,
+      "name": "native-arm-current606-welcome8-gui",
+      "head_sha": "5c22c8dbac8b6a79ebbbd19141ace4840d41e43e",
+      "head_branch": "codex/welcome8-apps9-gui-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-22T09:17:08Z"
+    }
+  ],
+  "refs/heads/codex/welcome8-current606-gui-buildkit-v1": [
+    {
+      "id": 39607039357,
+      "name": "native-arm-current606-welcome8-gui",
+      "head_sha": "865cc33c8f114c15cef75b3472fbb8d1f4e8da06",
+      "head_branch": "codex/welcome8-current606-gui-buildkit-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-21T13:41:54Z"
+    }
+  ],
+  "refs/heads/codex/welcome8-gui-failure-cleanup-v1": [],
+  "refs/heads/codex/zlib-pgo102-tool-identity-native-v1": [
+    {
+      "id": 40592666471,
+      "name": "native-arm-zlib-pgo",
+      "head_sha": "3ee4b0ae221429385e738f4df01eac1b730f36ee",
+      "head_branch": "codex/zlib-pgo102-tool-identity-native-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-27T22:13:50Z"
+    }
+  ]
+}
