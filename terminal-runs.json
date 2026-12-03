@@ -1,0 +1,265 @@
+{
+  "refs/heads/codex/apps13-recipe-v1": [],
+  "refs/heads/codex/apps14-accepted-inputs-v1": [],
+  "refs/heads/codex/apps14-recipe-v1": [],
+  "refs/heads/codex/apps15-recipe-v1": [],
+  "refs/heads/codex/apps16-accepted-inputs-v1": [],
+  "refs/heads/codex/apps16-current606-qualified-record-v1": [],
+  "refs/heads/codex/apps16-native-qualified-record-v1": [],
+  "refs/heads/codex/apps16-recipe-v1": [],
+  "refs/heads/codex/current607-ancestry-cost-v1": [
+    {
+      "id": 39596236802,
+      "name": "native-arm-current607-latest-tools",
+      "head_sha": "1c5d0fa3ffd55f323225782958f8199eccb80ebc",
+      "head_branch": "codex/current607-ancestry-cost-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-21T13:00:08Z"
+    }
+  ],
+  "refs/heads/codex/current607-archive-prefill-v1": [],
+  "refs/heads/codex/current607-combined-tools-v1": [
+    {
+      "id": 39353611581,
+      "name": "native-arm-current607-latest-tools",
+      "head_sha": "ec3c051d48fd29fb6c7f352e63ab4b1392f66098",
+      "head_branch": "codex/current607-combined-tools-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-20T01:28:49Z"
+    }
+  ],
+  "refs/heads/codex/current607-failure-retention-v1": [
+    {
+      "id": 39586602520,
+      "name": "native-arm-current607-latest-tools",
+      "head_sha": "9c49f8d12e5aea864bcf6bca6ed836874c1f06e5",
+      "head_branch": "codex/current607-failure-retention-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-21T11:41:53Z"
+    }
+  ],
+  "refs/heads/codex/current607-full-retained-v1": [
+    {
+      "id": 39564515734,
+      "name": "native-arm-current607-latest-tools",
+      "head_sha": "a377c71d5a94d2ae8c63759d2dd4fbcb7ff43cf0",
+      "head_branch": "codex/current607-full-retained-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-21T08:48:36Z"
+    }
+  ],
+  "refs/heads/codex/current607-installed-codec-v1": [
+    {
+      "id": 39797561367,
+      "name": "native-arm-current607-latest-tools",
+      "head_sha": "8b22845252d01e1a813ed078be60315a39a27a5f",
+      "head_branch": "codex/current607-installed-codec-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-22T15:51:34Z"
+    }
+  ],
+  "refs/heads/codex/current607-latest-tools-v1": [
+    {
+      "id": 39775520949,
+      "name": "native-arm-current607-latest-tools",
+      "head_sha": "1e80073ffa9d50a8ac19fb67a8e9e58221a3985f",
+      "head_branch": "codex/current607-latest-tools-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-22T12:46:09Z"
+    }
+  ],
+  "refs/heads/codex/current607-prefill-path-v1": [
+    {
+      "id": 39577307858,
+      "name": "native-arm-current607-latest-tools",
+      "head_sha": "e8cface65674ec4a6072c5675754ad37faa15c9c",
+      "head_branch": "codex/current607-prefill-path-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-21T10:22:33Z"
+    }
+  ],
+  "refs/heads/codex/current607-query-binding-v1": [
+    {
+      "id": 39574507288,
+      "name": "native-arm-current607-latest-tools",
+      "head_sha": "df5857720328e793f39e3912893939b37daa0670",
+      "head_branch": "codex/current607-query-binding-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-21T09:08:54Z"
+    }
+  ],
+  "refs/heads/codex/current607-sixcap-v1": [
+    {
+      "id": 39783635163,
+      "name": "native-arm-current607-latest-tools",
+      "head_sha": "16ae35b7959ecf74b5e85cbe9243e8456ef2be6f",
+      "head_branch": "codex/current607-sixcap-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-22T14:20:10Z"
+    }
+  ],
+  "refs/heads/codex/current607-welcome7-combined-tools-v1": [
+    {
+      "id": 39354437985,
+      "name": "native-arm-current607-latest-tools",
+      "head_sha": "bd83ba448fd66ce313151e487aeb5b94a64c2a26",
+      "head_branch": "codex/current607-welcome7-combined-tools-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-20T02:06:27Z"
+    }
+  ],
+  "refs/heads/codex/latest607-apps6-baseline-accepted-v1": [],
+  "refs/heads/codex/latest607-apps6-baseline-runtime-import-v1": [
+    {
+      "id": 40220983184,
+      "name": "native-arm-latest607-fresh-installer",
+      "head_sha": "412742e6320aaf8f546c537cdcda534a843b6dcd",
+      "head_branch": "codex/latest607-apps6-baseline-runtime-import-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-25T18:49:22Z"
+    }
+  ],
+  "refs/heads/codex/latest607-apps6-baseline-tooling-inputs-v1": [
+    {
+      "id": 40224231855,
+      "name": "native-arm-latest607-fresh-installer",
+      "head_sha": "04f4ae2f164fe6c58a4b3b31ea8ab544880d9892",
+      "head_branch": "codex/latest607-apps6-baseline-tooling-inputs-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-25T22:04:05Z"
+    }
+  ],
+  "refs/heads/codex/latest607-fresh-accepted-v1": [],
+  "refs/heads/codex/latest607-fresh-authentication-diagnostic-v1": [
+    {
+      "id": 40270486703,
+      "name": "native-arm-latest607-fresh-installer",
+      "head_sha": "087c70e68251ada1454ea5a8b9d7b52332dbdffa",
+      "head_branch": "codex/latest607-fresh-authentication-diagnostic-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-26T05:15:21Z"
+    }
+  ],
+  "refs/heads/codex/latest607-fresh-dependency-cache-v1": [
+    {
+      "id": 40247622394,
+      "name": "native-arm-latest607-fresh-installer",
+      "head_sha": "ddfc78e30552356baa94fa123f17fd33efc2aedc",
+      "head_branch": "codex/latest607-fresh-dependency-cache-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-26T00:32:36Z"
+    }
+  ],
+  "refs/heads/codex/latest607-fresh-dependency-diagnostic-v1": [
+    {
+      "id": 40242384425,
+      "name": "native-arm-latest607-fresh-installer",
+      "head_sha": "15eed0d72b793117e0a44e670567acea63c2819c",
+      "head_branch": "codex/latest607-fresh-dependency-diagnostic-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-25T23:12:18Z"
+    }
+  ],
+  "refs/heads/codex/latest607-fresh-generic16k-scope-v1": [
+    {
+      "id": 40238381369,
+      "name": "native-arm-latest607-fresh-installer",
+      "head_sha": "3160eaa23a25275a9a341874b528b60b69e4f8cb",
+      "head_branch": "codex/latest607-fresh-generic16k-scope-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-25T22:21:33Z"
+    }
+  ],
+  "refs/heads/codex/latest607-fresh-guest-clock-v1": [
+    {
+      "id": 40278230625,
+      "name": "native-arm-latest607-fresh-installer",
+      "head_sha": "95a75cd9798b8b827f80233f3ea402ff7fc9b224",
+      "head_branch": "codex/latest607-fresh-guest-clock-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-26T06:45:59Z"
+    }
+  ],
+  "refs/heads/codex/latest607-fresh-page-adapter-binding-v1": [
+    {
+      "id": 40252403611,
+      "name": "native-arm-latest607-fresh-installer",
+      "head_sha": "7bbdfc679712301f19da3f175ebc0275b2922138",
+      "head_branch": "codex/latest607-fresh-page-adapter-binding-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-26T01:37:59Z"
+    }
+  ],
+  "refs/heads/codex/latest607-fresh-retained-cache-v1": [
+    {
+      "id": 40205908863,
+      "name": "native-arm-latest607-fresh-installer",
+      "head_sha": "9a67f3e507c57f68ece48c253cdade47648f970c",
+      "head_branch": "codex/latest607-fresh-retained-cache-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-25T15:19:37Z"
+    }
+  ],
+  "refs/heads/codex/latest607-fresh-runtime-import-v1": [
+    {
+      "id": 40218574007,
+      "name": "native-arm-latest607-fresh-installer",
+      "head_sha": "3a7cacaee84de54200acabaca2769fb5e757fa25",
+      "head_branch": "codex/latest607-fresh-runtime-import-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "updated_at": "2026-10-25T18:19:27Z"
+    }
+  ],
+  "refs/heads/codex/latest607-fresh-tooling-inputs-v1": [
+    {
+      "id": 40223603945,
+      "name": "native-arm-latest607-fresh-installer",
+      "head_sha": "b9976eea34eaed4b6e56af3be21d4d652fa971d6",
+      "head_branch": "codex/latest607-fresh-tooling-inputs-v1",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-10-25T20:30:44Z"
+    }
+  ]
+}
