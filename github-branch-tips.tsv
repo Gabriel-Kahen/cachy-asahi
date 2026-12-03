@@ -1,0 +1,17 @@
+e7dcbb1042eda8d4a074f873734ae860af0802d6	refs/heads/codex/latest607-updater-bound-v1
+c1b97da2ca65ad59a571168055dbb701e7e5dbce	refs/heads/codex/latest607-updater-dependency-cache-v1
+2e9aeeda5f12aff1580433e2e98cc37de29caa7b	refs/heads/codex/latest607-updater-descriptor-cleanup-v1
+cc0a913312fb67fad405e9b802ab4a8cd7384915	refs/heads/codex/latest607-updater-materializer-policy-binding-v1
+7006e1da95c7cf7963f9d2cff4e68f4c512aa06a	refs/heads/codex/latest607-updater-runtime-cache-argument-v1
+908178d98ed08d8207adb576404f7a400ee85db1	refs/heads/codex/latest607-updater-tooling-source-v1
+b36a1a6dba7dd42d55646582f3d1fa2002d78d5f	refs/heads/codex/llhttp-reference-native-source-20261117-r1
+28dae2796f6f50f42da19be89618c5fda0549d2c	refs/heads/codex/llhttp-reference-native-source-20261117-r3
+d7eb16cb611c655bc2cca65501dd30c8bdfbe03f	refs/heads/codex/llhttp-reference-native-source-20261117-r4
+0885f89ab7a4301bbdf9c4b180620fb447d9a41a	refs/heads/codex/native-arm-perl5423-xs-v1-20261115
+102281ee1f584fcc7e1e612f7b8def3248cac3de	refs/heads/codex/native-arm-perl5423-xs-v2-20261115
+5261eb22032b986cd77796a808f99779c100cfe8	refs/heads/codex/native-arm-perl5423-xs-v3-20261115
+c23a24a0cff3ce102e2f3240cc86a890b2ad4b0b	refs/heads/codex/native-arm-perl5423-xs-v4-20261115
+ac06bdbe5093e73fe7c67ad75cd830255f897c3b	refs/heads/codex/native-arm-perl5423-xs-v5-20261115
+898554db64007b7b6071e7d94cfcbbb06d906145	refs/heads/codex/native-arm-perl5423-xs-v6-20261115
+d7e40329681f3c3d912897aa697846b0c8135717	refs/heads/codex/updater604-native4k-recovery-transport-v1
+828b3ebf879c6bf499a8f2ed8f7e27bb414abf30	refs/heads/codex/updater604-native4k-v1
