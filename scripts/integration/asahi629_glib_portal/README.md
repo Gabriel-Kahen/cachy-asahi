@@ -107,3 +107,17 @@ compositor exit, two observations of absent Wayland and IPC socket paths,
 and the unchanged stopped candidate.
 The exact result is `PASS_STOPPED_CANDIDATE_GLIB_NATIVE_WAYLAND_ONLY`.
 The separate combined coexistence check requires its own stopped receipt.
+
+### December 3 diagnostic run
+
+The native-only projection passed the owner replay with QEMU blocked.
+The live run started the exact ARM64 guest and mounted the input and
+candidate filesystems. Sustained host memory pressure stopped the owner
+before the Wayland diagnostic emitted a frame or sync marker.
+
+Independent stopped custody verified the launch arguments, actor absence
+and clean empty result filesystem. The original sealed candidate retained
+its identity. The interrupted scratch filesystem needs journal recovery
+and is retained with the held evidence. The custody receipt SHA-256 is
+`6e1ab295fbae8c815e5a865c723e2300d50936b4b0c183fa176e6b77c184789d`.
+Server dispatch and callback delivery remain open.
