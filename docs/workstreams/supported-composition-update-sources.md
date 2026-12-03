@@ -1,5 +1,29 @@
 # Maintenance recipe custody and source correspondence
 
+## December 3 readback and remaining inputs
+
+The December 2 full archives close the ARMv7 signature check described below.
+A December 3 replay with the pinned ALARM key matched all five vendor archive,
+signature and BUILDINFO records. It also reproduced the source intake and the
+exact ARMv7 Perl recipe byte for byte.
+
+| Held AArch64 recipe | What the verified lineage establishes | Input still needed |
+| --- | --- | --- |
+| Python `3.14.8-1`, n1 | Signed AArch64 and xu1 ARMv7 records share recipe SHA-256 `b694b720c69f90803d20da64413f0573f61ea8582f20a09865ff91e1350196c0`. The public recipe's three source inputs match their declared SHA-512 values. | Final PKGBUILD from n1 or xu1, or the original workunit plus verbatim checksum output. |
+| Perl `5.42.3-1`, Seattle | The exact reconstructed xu4 ARMv7 recipe matches that builder's signed SHA-256 `6d68cd401a858911b2b72d52c27052b734707a770a320fbef2f747b2a638eea7`. Seattle's signed AArch64 digest is `c2baa2348228937f72de62581cca687039a976ac2cef93928ee3909b18fa6ed7`. | Seattle's final PKGBUILD, or its original workunit plus verbatim checksum output. |
+
+The retained archive-lineage receipt SHA-256 is
+`2f32dc0e75d0619424e35854f2ed857291c55305b3c563ca9d6a24201e11d0b8`.
+The source-intake receipt SHA-256 is
+`5813f29d41aae56e05effca490de27bb970e12dfb3f34f1042644d736a4cf5cc`.
+
+The separate project archives passed recipe identity and declared-input
+checks, and their TEST-signed install and inverse passed on Asahi629 in
+an emulated ARM64/16 KiB guest. Selecting those builds still requires a
+review of package differences and distribution inputs, completion of the
+native rebuild record, an approved composition, and target qualification.
+[Project interpreter trial](../../scripts/integration/asahi629_interpreters/README.md#december-2-guarded-run)
+
 ## Forward recipe custody, November 28, 2026
 
 Fresh detached-signature checks verified both retained AArch64 archives
