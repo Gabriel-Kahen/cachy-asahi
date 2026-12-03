@@ -408,6 +408,10 @@ python3 -I -B scripts/integration/jbig_tiff_asahi629/vendor_glib_candidate.py \
   --evidence "$retained_evidence_root" --output "$fresh_review_directory"
 ```
 
+From a fresh worktree, pass `--protected-catalog` with the path to the
+retained `protected-archive-availability.json`. The same size and SHA-256
+checks apply, and the receipt uses the original logical catalog path.
+
 The supported boot and recovery tests still need to retain the new GLib
 across a cold boot. The signed inverse restores the original GTK/GIO
 mismatch, so the recovery procedure must have a console path independent of
