@@ -8,10 +8,14 @@ CANDIDATE = "2.90.1-1"
 LEGACY = "2.88.3-1"
 KIND = "asahi629-glib290-wayland-screen-v2"
 SCREENCAST_KIND = "asahi629-glib290-screencast-only-v1"
+NATIVE_KIND = "asahi629-glib290-native-wayland-only-v1"
 STATUS = "PASS_CANDIDATE_GLIB_SCREENCAST"
+NATIVE_STATUS = "PASS_CANDIDATE_GLIB_NATIVE_WAYLAND_ONLY"
+NATIVE_GUEST = "ASAHI629_CANDIDATE_GLIB_NATIVE_WAYLAND_ONLY_GUEST_V1"
 COMBINED = "combined"
 SCREENCAST_ONLY = "screencast-only"
-PROFILES = (COMBINED, SCREENCAST_ONLY)
+NATIVE_ONLY = "native-only"
+PROFILES = (COMBINED, SCREENCAST_ONLY, NATIVE_ONLY)
 LANE = "scripts/integration/asahi629_glib_portal/"
 PORTAL = "scripts/integration/qt629_portal_probe/"
 FUSE = "scripts/integration/qt629_portal_fuse_probe/"
@@ -59,6 +63,8 @@ def sdk(body, combined):
 def project(root, profile=COMBINED):
     if profile not in PROFILES:
         raise ValueError("Unknown candidate portal profile")
+    if profile == NATIVE_ONLY:
+        return native_profile(project(root, COMBINED), root)
     combined = profile == COMBINED
     kind = KIND if combined else SCREENCAST_KIND
     donors = {}
@@ -244,3 +250,125 @@ def project(root, profile=COMBINED):
         if leaf.endswith(".py"):
             compile(body, leaf, "exec", dont_inherit=True)
     return output
+
+
+def native_profile(output, root):
+    session_leaf = PORTAL + "session.py"
+    session = output[session_leaf].decode()
+    start = session.index('        backend = trace.launched("backend",')
+    end = session.index("\n\ndef main():", start)
+    native_session = '''        trace.phase = "native Wayland mapping and frame"
+        before, shared_roles = documents_readiness(args, shared, address)
+        surface = stack.enter_context(SURFACE.owned_surface(
+            ATSPI, args.surface, request, env, runtime, compositor, cleanup))
+        trace.note("wayland_frame", surface["frame_transcript"].encode("ascii"))
+        trace.mark("wayland_frame")
+        ATSPI.peer(pw_socket, pipewire.pid)
+        after, final_roles = documents_readiness(args, shared, address)
+        need((after, final_roles) == (before, shared_roles), "Shared Documents changed during native mapping")
+        trace.phase = "native observation sync and owner retirement"
+        result = {"status": "PASS", "nonce": request, "packages": packages, "connector": connector,
+                "monitor_label": label, "allocator": allocator, "surface": surface, "retired": retired,
+                "physical_m2": "NOT RUN", "documents": {"before": before, "after": after,
+                    "bus_pid": shared.bus_pid, "permission_store_pid": shared.permission_store_pid}}
+    endpoints = (runtime / env["WAYLAND_DISPLAY"], runtime / "hypr" / env["HYPRLAND_INSTANCE_SIGNATURE"] / ".socket.sock")
+    for _ in range(2):
+        need(all(not os.path.lexists(path) for path in endpoints), "Owned Wayland or Hyprland IPC socket survived")
+        time.sleep(0.05)
+    result["wayland_sockets_absent_twice"] = True
+    return result
+'''
+    output[session_leaf] = once(session, session[start:end], native_session).encode()
+    output[session_leaf] = once(
+        output[session_leaf].decode(),
+        'ATSPI.owned(["/usr/bin/Hyprland", "--config", str(hypr)], env, retired, "compositor",',
+        'ATSPI.owned(["/usr/bin/Hyprland", "--config", str(hypr)], env | {"WAYLAND_DEBUG": "server"},\n'
+        '                        retired, "compositor",',
+    ).encode()
+
+    receipt_leaf = FUSE + "screencast_receipt.py"
+    receipt = output[receipt_leaf].decode().replace("screen_cast_staged_retired", "native_stage_retired")
+    receipt = once(receipt, f'KIND = "{KIND}"', f'KIND = "{NATIVE_KIND}"')
+    receipt = once(receipt, f'STATUS = "{STATUS}"', f'STATUS = "{NATIVE_STATUS}"')
+    receipt = once(receipt, '"registry", "pipewire", "wireplumber", "compositor", "backend", "portal", "witness"',
+                   '"registry", "pipewire", "wireplumber", "compositor"')
+    receipt = once(receipt, '"status nonce packages connector monitor_label allocator picker frame retired "\n'
+                   '                     "physical_m2 documents transcript surface"',
+                   '"status nonce packages connector monitor_label allocator retired physical_m2 documents surface wayland_sockets_absent_twice"')
+    receipt = once(receipt, '    width, height = MODE\n    need(service["status"] == "PASS"',
+                   '    width, height = MODE\n'
+                   '    need(service["wayland_sockets_absent_twice"] is True, "owned Wayland and IPC socket retirement")\n'
+                   '    need(service["status"] == "PASS"')
+    receipt = once(receipt, 'retired(row["private_seat"], "seatd"), picker_pid(service["picker"])]',
+                   'retired(row["private_seat"], "seatd")]')
+    receipt = once(receipt, 'process_rows["witness"]["exit"] == 0, "distinct owned service, picker, seat and Documents identities"',
+                   'process_rows["compositor"]["exit"] == 0, "distinct owned service, seat and Documents identities"')
+    receipt = once(receipt, '    frame_receipt(service["frame"], service["transcript"], nonce, process_rows["portal"]["pid"], owned["owner"])\n', "")
+    unused = receipt[receipt.index("def picker_pid("):receipt.index("def validate(")]
+    output[receipt_leaf] = once(receipt, unused, "").encode()
+
+    supervisor_leaf = FUSE + "screencast_supervisor.py"
+    supervisor = output[supervisor_leaf].decode()
+    supervisor = once(supervisor, f'kind="{KIND}", status="{STATUS}"', f'kind="{NATIVE_KIND}", status="{NATIVE_STATUS}"')
+    output[supervisor_leaf] = once(supervisor, "screen_cast_staged_retired=True", "native_stage_retired=True").encode()
+
+    native_loop = LANE + "native_socket_loop.h"
+    output[native_loop] = (root / native_loop).read_bytes()
+    preflight_leaf = PORTAL + "preflight.py"
+    output[preflight_leaf] = once(output[preflight_leaf].decode(), "SOURCES = frozenset({",
+                                 "SOURCES = frozenset({\n    " + repr(native_loop) + ",").encode()
+    source_leaf = LANE + "surface.c"
+    source = output[source_leaf].decode()
+    loop = source[source.index("static bool wait_release("):source.index("static bool still_mapped(")]
+    source = once(source, loop, '#include "native_socket_loop.h"\n\n')
+    source = once(source, '!wait_release(display, &surface) || wl_display_roundtrip(display) < 0',
+                  '!wait_release(display, &surface) || !sync_observation(display, &surface)')
+    output[source_leaf] = once(source, 'emit("CLOSE_SYNC"', 'emit("OBSERVATION_SYNC"').encode()
+    client_leaf = LANE + "surface_session.py"
+    client = output[client_leaf].decode().replace("CLOSE_SYNC", "OBSERVATION_SYNC")
+    client = client.replace("close_sync_transcript", "observation_sync_transcript").replace("after session closure", "after mapped observation")
+    client = client.replace("while ScreenCast was active", "during mapped observation").replace("after-close sync", "observation sync")
+    client = once(client, 'def owned_marker(client, compositor, nonce, phase):', '''SYNC_PROGRESS = b"".join(
+    b"ASAHI629_WAYLAND_PROGRESS_V1 " + stage + b"\\n" for stage in
+    (b"release_ready", b"release_received", b"sync_queued", b"sync_flushed", b"sync_acknowledged"))
+
+
+def pending_diagnostics(pipe):
+    fd = pipe.fileno()
+    blocking = os.get_blocking(fd)
+    os.set_blocking(fd, False)
+    try:
+        return os.read(fd, 512)
+    except BlockingIOError:
+        return b""
+    finally:
+        os.set_blocking(fd, blocking)
+
+
+def owned_marker(client, compositor, nonce, phase):''')
+    client = once(client, 'tail = client.stderr.read(256) if client.poll() is not None else b""',
+                  'tail = pending_diagnostics(client.stderr)')
+    client = once(client, '{detail[:256]}', '{detail[:480]}')
+    client = once(client, 'and client.stdout.read(1) == b"" and client.stderr.read(1) == b"",',
+                  'and client.stdout.read(1) == b"",')
+    client = once(client, '    proof["retirement"] = retired["wayland-surface"]',
+                  '        progress = client.stderr.read(513)\n'
+                  '        need(progress == SYNC_PROGRESS, "Native Wayland release, flush or acknowledgement trace differs")\n'
+                  '        proof["sync_progress_transcript"] = progress.decode("ascii")\n'
+                  '    proof["retirement"] = retired["wayland-surface"]')
+    client = once(client, '{"peer", "frame_transcript", "observation_sync_transcript", "retirement"}',
+                  '{"peer", "frame_transcript", "observation_sync_transcript", "sync_progress_transcript", "retirement"}')
+    client = once(client, '    peer = proof["peer"]',
+                  '    need(proof["sync_progress_transcript"] == SYNC_PROGRESS.decode("ascii"), "Wrong native sync progress")\n'
+                  '    peer = proof["peer"]')
+    output[client_leaf] = client.encode()
+    for name in (session_leaf, receipt_leaf, supervisor_leaf, preflight_leaf, client_leaf):
+        compile(output[name], name, "exec", dont_inherit=True)
+    return output
+
+
+def native_guest(raw):
+    body = raw.decode()
+    body = once(body, 'REPORT_KIND = "ASAHI629_CANDIDATE_GLIB_PORTAL_GUEST_V2"', f'REPORT_KIND = "{NATIVE_GUEST}"')
+    body = once(body, 'STATUS = "PASS_CANDIDATE_GLIB_WAYLAND_AND_SCREENCAST"', f'STATUS = "{NATIVE_STATUS}"')
+    return once(body, '"combined": (REPORT_KIND, STATUS)', f'"{NATIVE_ONLY}": (REPORT_KIND, STATUS)').encode()

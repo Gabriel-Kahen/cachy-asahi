@@ -93,3 +93,17 @@ Documents, retirement and the stopped candidate inventory. The combined
 profile includes the extra independently authenticated native mapping proof.
 Both preserve the first and last bounded picker readiness observation and
 the original picker timeout and required accessibility states.
+
+`selection.py --profile native-only` qualifies the native Virtual-1 surface
+with the same candidate chroot, Wayland and DRM stack. The ordinary native
+client observes enter, frame and a same-peer `OBSERVATION_SYNC` round trip.
+The native client's six-second sync deadline retains its release, request,
+flush and callback observations. If it holds, the client reports the exact
+callback ID and the kernel send and receive queue measurements on that
+connection. The compositor log tail includes Wayland server requests and
+events. These diagnostics can distinguish a request left in the socket from
+one that reached the server dispatcher. The verifier requires natural client and
+compositor exit, two observations of absent Wayland and IPC socket paths,
+and the unchanged stopped candidate.
+The exact result is `PASS_STOPPED_CANDIDATE_GLIB_NATIVE_WAYLAND_ONLY`.
+The separate combined coexistence check requires its own stopped receipt.

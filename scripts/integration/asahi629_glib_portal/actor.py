@@ -43,7 +43,9 @@ def selection(preparation, stage, *, prepared_pin=None):
     code = S.code_files(plan["profile"])
     need(plan["code"] == {leaf: pin(body) for leaf, body in code.items()}
          and plan["inputs"] == S.SERVICE_INPUTS and plan["nonce"] == prepared["nonce"]
-         and plan["kind"] == S.G.REPORTS[plan["profile"]][0]
+         and plan["kind"] == S.guest_labels(plan["profile"])[0]
+         and prepared["previous"]["preview_transport"]["sha256"] == S.preview_digest(plan["profile"])
+         and prepared["previous"]["service"]["sha256"] == S.SERVICE_PASS
          and plan["candidate"] == S.sealed_observation(stage / "candidate-observation.json") == prepared["root"]["seal"]
          and pin(read(stage / "boot-init.sh", 32 << 10)) == prepared["boot"]
          == pin(read(HERE / "boot-init.sh", 32 << 10)), "Staged guest inputs or source selection differ")

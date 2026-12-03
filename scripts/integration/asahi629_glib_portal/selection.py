@@ -29,6 +29,7 @@ SEALED_STATE = "194ee4321e48ae744481fd04c3ac40c6517c59b20a8ac23ed2a8b15347b6014f
 OBSERVATION = {"bytes": 1372, "sha256": "e7230d56f127e016a17e1290f44af19ef373daf8ba7c16db8020d919fad52165"}
 SERVICE_PASS = "b027202de7eb1af711fd243838c19447445b3bda67b38708ce04266ed8d859e2"
 PREVIEW = "ca7226387caad15508c2a1853a5a75c996f366cc824713e7b1095aef90a921f8"
+NATIVE_PREVIEW = "ca1ebd5ac6360d68cbab801ebddd731c823692746d64cc0b4a5d20795f250ebe"
 SERVICE_INPUTS = {
     "candidate.lock": {"bytes": 12346, "sha256": "3aeb313b24962fc55b50864f0e5409e8264d5cd30e708cbfa17859128da4fad7"},
     "platform.lock.json": {"bytes": 88933, "sha256": "b4d84a4eacba5e57264bdaca91b68034e87cbd4d997975c55e1f2da3688218a7"},
@@ -89,8 +90,19 @@ def stage_file(source, destination, ref):
 def code_files(profile=P.COMBINED):
     output = P.project(REPO, profile)
     output.update({leaf: read(REPO / leaf, 128 << 10) for leaf in GUEST_FILES})
+    if profile == P.NATIVE_ONLY:
+        guest = P.LANE + "guest.py"
+        output[guest] = P.native_guest(output[guest])
     need(pin(output[G.PLATFORM])["sha256"] == PLATFORM_SHA, "Frozen platform checker differs")
     return output
+
+
+def guest_labels(profile):
+    return (P.NATIVE_GUEST, P.NATIVE_STATUS) if profile == P.NATIVE_ONLY else G.REPORTS[profile]
+
+
+def preview_digest(profile):
+    return NATIVE_PREVIEW if profile == P.NATIVE_ONLY else PREVIEW
 
 
 def host_sources():
@@ -145,12 +157,12 @@ def prepare(args):
          and docs["status"] == "PASS_INDEPENDENT_STOPPED_DOCUMENTS_COMMISSIONING"
          and docs["scope_container_qemu_absent_twice"] is True
          and nonce not in (docs["nonce"], service["run"]["nonce"]), "Independent prerequisite provenance differs")
-    preview, preview_pin = selected(args.preview / "manifest.json", PREVIEW, cap=512 << 10)
+    preview, preview_pin = selected(args.preview / "manifest.json", preview_digest(args.profile), cap=512 << 10)
     need(all(preview["files"].get(name) == expected for name, expected in RUNTIME_FILES.items()),
          "The reviewed control runtime archive references differ")
     successors = {role: getattr(args, role) for role in ("kernel", "config", "device_help")}
     code = code_files(args.profile)
-    plan = {"kind": G.REPORTS[args.profile][0], "profile": args.profile, "nonce": nonce, "candidate": seal,
+    plan = {"kind": guest_labels(args.profile)[0], "profile": args.profile, "nonce": nonce, "candidate": seal,
             "inputs": SERVICE_INPUTS,
             "code": {leaf: pin(body) for leaf, body in code.items()},
             "screencast_portal": {"kind": CAPSULE.KIND, "documents_stopped": CAPSULE.DOCUMENTS_STOPPED},
