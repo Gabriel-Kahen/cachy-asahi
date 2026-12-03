@@ -1,0 +1,2 @@
+ref	commit	tree	basis
+refs/heads/codex/native-preflight-registered-source-20261127	a113f522e6f17ac86daf82193442485e88b69316	e9e501b024f2652896dcb7c52c9428a5bed4d460	Canonical installer preflight Source. The maintained source registration workflow and local controls acquire its exact SHA.

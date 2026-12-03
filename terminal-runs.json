@@ -1,0 +1,14 @@
+{
+  "refs/heads/codex/native-preflight-registered-source-20261127": [
+    {
+      "id": 46107950343,
+      "name": "static-validation",
+      "head_sha": "a113f522e6f17ac86daf82193442485e88b69316",
+      "head_branch": "codex/native-preflight-registered-source-20261127",
+      "event": "push",
+      "status": "completed",
+      "conclusion": "success",
+      "updated_at": "2026-11-28T04:35:26Z"
+    }
+  ]
+}
