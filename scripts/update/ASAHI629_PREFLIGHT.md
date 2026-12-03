@@ -350,6 +350,21 @@ against the selected archive-member pins. The five-file witness is ready
 for a fresh guarded run. Its fixture controls include leaving same-length
 candidate bytes behind after recovery.
 
+### December 3 exact-payload successor
+
+The refreshed TEST packet passed both QEMU-denied preboot replays with the
+same selected command and at least 2.35 GiB of headroom under the 6 GiB cap.
+The live guest booted and mounted the resized root. Three host full-memory
+PSI samples of 3.10%, 3.10% and 3.26% triggered the existing watchdog
+before an updater checkpoint. The actor peaked at 2,468,163,584 bytes
+with zero actor swap or memory-limit events. The same samples recorded
+183.6 MiB in host-wide swap-out increments.
+
+Independent stopped custody verified two empty actor scans and a clean
+result filesystem with no guest report. The custody receipt SHA-256 is
+`70af0ea4a8a30f80d3804910e4bfe42559b156e32001c9442f003fc5d0bfd7d9`.
+Reaching the installed payload checkpoint still needs a fresh run.
+
 ### Installed recovery companion and remaining exercises
 
 The signed `cachy-asahi-update-recover 0.1.0-1` package passed its
