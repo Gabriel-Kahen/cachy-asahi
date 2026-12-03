@@ -1,0 +1,15 @@
+{
+  "refs/heads/codex/core-native7-inputs-v1": [],
+  "refs/heads/codex/core64-complete-retained-inputs-v1": [],
+  "refs/heads/codex/current606-gui16-kernel-media-v1": [],
+  "refs/heads/codex/current606-incoming31-v1": [],
+  "refs/heads/codex/gui16-controller-tooling-v1": [],
+  "refs/heads/codex/ksm-test-signature-renewal-v1": [],
+  "refs/heads/codex/ksm16k-advice-kernel-inputs-v1": [],
+  "refs/heads/codex/retained-public-inputs-zlib-v1": [],
+  "refs/heads/codex/setup5-accepted-pair-inputs-v1": [],
+  "refs/heads/codex/setup6-accepted-pair-inputs-v1": [],
+  "refs/heads/codex/updater-compiler6-retained-inputs-v1": [],
+  "refs/heads/codex/welcome5-dns2-gui-test-renewal-v1": [],
+  "refs/heads/codex/welcome5-dns2-original-gui-inputs-v1": []
+}
