@@ -30,7 +30,7 @@ jobs:
           seed=ghcr.io/menci/archlinuxarm@sha256:d2064fd353031cebad94bbc16dd3d5b30c77b8f68314d49b66d2784b7d65637b
           seed_id=sha256:f80130fa7055713d9ed52c75a2237134ebf84af7a939d256007097736d652964
           timeout 180 docker pull --platform linux/arm64 "$seed"
-          observed=$(docker image inspect --format '{{.Os}}/{{.Architecture}} {{.Id}} {{len .Config.Volumes}}' "$seed")
+          observed=$(docker image inspect --format '{{.Os}}/{{.Architecture}} {{.Id}} {{if .Config.Volumes}}{{len .Config.Volumes}}{{else}}0{{end}}' "$seed")
           test "$observed" = "linux/arm64 $seed_id 0"
           owner="ui03-worker-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           label=org.cachy-asahi.ui03-worker-probe

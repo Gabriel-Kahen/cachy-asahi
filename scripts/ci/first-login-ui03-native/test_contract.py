@@ -129,7 +129,8 @@ elif args[0] == 'info':
     print(os.environ['SERVER_CAPABILITIES'])
 elif args[:2] == ['image', 'inspect']:
     if args[-1] == base:
-        print(f'linux/arm64 {base} 0')
+        assert '{{if .Config.Volumes}}{{len .Config.Volumes}}{{else}}0{{end}}' in args[3]
+        print(f'linux/arm64 {base} ' + os.environ['BASE_VOLUMES'])
     else:
         owner = actorfile.read_text()
         if '{{.Os}}' in args[3]:
@@ -195,6 +196,7 @@ class ControllerTests(unittest.TestCase):
                          ENDPOINT=endpoint, SERVER_CAPABILITIES=capabilities,
                          DOCKER_HOST='', BUILDX_BUILDER='', BUILDKIT_HOST='',
                          FAIL_PROVISION='yes' if fail else 'no', SCOPE=scope,
+                         BASE_VOLUMES='1' if refused == 'volume' else '0',
                          FAIL_AFTER_COMMIT='yes' if after_commit else 'no'),
                 capture_output=True, text=True, timeout=12)
             self.assertFalse((root / 'alive').exists())
@@ -237,6 +239,9 @@ class ControllerTests(unittest.TestCase):
 
     def test_remote_docker_worker_refuses_before_creating_container(self):
         self.simulate('build', refused='remote')
+
+    def test_base_volume_refuses_before_creating_container(self):
+        self.simulate('build', refused='volume')
 
 
 if __name__ == '__main__':
