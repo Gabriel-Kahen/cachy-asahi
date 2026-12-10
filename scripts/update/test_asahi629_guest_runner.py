@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Source controls for the scoped updater worker; never dispatches QEMU."""
 
+from contextlib import nullcontext
 from pathlib import Path
 from runpy import run_path
 from tempfile import TemporaryDirectory
@@ -124,8 +125,76 @@ class GuestExtensionTests(unittest.TestCase):
                 path.write_bytes(b"old")
                 self.assertEqual(E.read_payloads(T, target, "recovery"), {leaf: predecessor})
 
+    def test_payload_inverse_keeps_durable_intent_if_commit_is_interrupted(self):
+        with TemporaryDirectory() as directory:
+            work = Path(directory).resolve()
+            scope = {"python": ("old", "new")}
+            operands = SimpleNamespace(IN=work / "input", TARGET=work / "target", REVERSED=scope)
+            archive = operands.IN / E.SCOPE / "recovery/python-old-aarch64.pkg.tar.xz"
+            archive.parent.mkdir(parents=True)
+            archive.write_bytes(b"selected archive")
+            signature = archive.with_name(archive.name + ".sig")
+            signature.write_bytes(b"selected signature")
+            journal = operands.TARGET / E.JOURNAL
+            journal.parent.mkdir(parents=True)
+            stage = {
+                "files": {
+                    f"recovery/{member.name}": T.pin(member.read_bytes()) for member in (archive, signature)
+                },
+                "inventories": {"candidate": E.lock_pin(T, {"python": "new"}),
+                                "recovery": E.lock_pin(T, {"python": "old"})},
+            }
+            plan = {"nonce": "selected", "updater_media": {E.SCOPE + E.MANIFEST: T.pin(b"stage")}}
+            reasons = {"python": 1}
+            transaction = Mock()
+            transaction.inventory.return_value = ({"python": "new"}, reasons)
+            backend = Mock()
+            backend.locked.side_effect = lambda *_args, **_kw: nullcontext(transaction)
+            expected = E.inverse_intent(stage, plan, T.pin(T.encoded(reasons)))
+
+            def interrupt():
+                self.assertEqual(T.read(journal / "intent.json"), T.encoded(expected))
+                sync.assert_called_once_with(T, ("/usr/bin/sync", "-f", journal), seconds=120)
+                raise InterruptedError("selected commit interruption")
+
+            transaction.commit.side_effect = interrupt
+            globals_ = E.payload_inverse.__globals__
+            with patch.dict(globals_, {"read_payloads": Mock()}), patch.dict(globals_, {"io": Mock()}):
+                sync = globals_["io"]
+                with self.assertRaisesRegex(InterruptedError, "selected commit interruption"):
+                    E.payload_inverse(T, operands, backend, stage, work, plan)
+                self.assertFalse((journal / "completed.json").exists())
+                with self.assertRaisesRegex(ValueError, "Existing payload inverse state"):
+                    E.payload_inverse(T, operands, backend, stage, work, plan)
+            transaction.prepare.assert_called_once_with({"python": ("old", archive)})
+            transaction.commit.assert_called_once_with()
+            self.assertEqual(T.read(journal / "intent.json"), T.encoded(expected))
+
+    def test_held_reader_keeps_partial_intent_without_claiming_commit(self):
+        with TemporaryDirectory() as directory:
+            target = Path(directory).resolve()
+            self.assertEqual(E.held_journal(T, target), {"state": "absent", "files": {}})
+            journal = target / E.JOURNAL
+            journal.mkdir(parents=True)
+            partial = b'{"phase": "commit-st'
+            intent = journal / "intent.json"
+            intent.write_bytes(partial)
+            observation = E.held_journal(T, target)
+            self.assertEqual(observation, {"state": "present", "files": {
+                "intent.json": {"hex": partial.hex(), "pin": T.pin(partial)}}})
+            N.review_held_journal(T, observation)
+            observation["files"]["intent.json"]["hex"] = b"unselected".hex()
+            with self.assertRaisesRegex(ValueError, "Held inverse journal bytes differ"):
+                N.review_held_journal(T, observation)
+            intent.unlink()
+            outside = target / "outside"
+            outside.write_bytes(b"outside evidence")
+            intent.symlink_to(outside)
+            self.assertEqual(E.held_journal(T, target), {"state": "unreadable", "files": {}})
+
     def test_stopped_readback_requires_exact_payloads_at_all_three_checkpoints(self):
-        stage = {"inventories": {}, "files": {}, "test": {"fingerprint": "test"}}
+        stage = {"inventories": {"candidate": T.pin(b"candidate"), "recovery": T.pin(b"recovery")},
+                 "files": {}, "test": {"fingerprint": "test"}}
         plan = {"nonce": "nonce", "updater_media": {E.SCOPE + E.MANIFEST: T.pin(b"media")}}
         pending = "".join(f"{name} {v[0]} -> {v[1]}\n" for name, v in sorted(L.O.REVERSED.items())).encode()
         report = {
@@ -139,6 +208,7 @@ class GuestExtensionTests(unittest.TestCase):
                 "forward": dict(exit=0, elevation_count=1, pending_after=[T.pin(b"")] * 2),
                 "protected": "protected",
                 "actions": E.expected_actions(L.O),
+                "log": T.pin(b"ALPM log"),
                 "signatures": {f"{role}/{role}.db": {"primary": "test", "signing": "test"}
                                for role in ("candidate", "recovery")},
                 "restored": {role: {"restored": {"pin": L.G.INITRAMFS_PIN}} for role in ("forward", "rollback")},
@@ -152,6 +222,15 @@ class GuestExtensionTests(unittest.TestCase):
             with self.subTest(payloads=payloads), self.assertRaisesRegex(ValueError, "Exact installed updater payload"):
                 N.reviewed(reader, Path("/unused"), plan, stage, held=False)
         row["payloads"] = known
+        with self.assertRaisesRegex(ValueError, "Missing durable payload inverse journal"):
+            N.reviewed(reader, Path("/unused"), plan, stage, held=False)
+        intent = E.inverse_intent(stage, plan, T.pin(b"installed reasons"))
+        completed = intent | {"phase": "completed", "intent": T.pin(T.encoded(intent)), "alpm_log": row["log"],
+                              "protected": row["protected"], "payloads": known["recovery"]}
+        row["inverse"] = dict(intent=intent, completed=T.pin(T.encoded(completed | {"flags": 1 << 6})))
+        with self.assertRaisesRegex(ValueError, "Payload inverse journal differs"):
+            N.reviewed(reader, Path("/unused"), plan, stage, held=False)
+        row["inverse"]["completed"] = T.pin(T.encoded(completed))
         self.assertIs(N.reviewed(reader, Path("/unused"), plan, stage, held=False), report)
 
 

@@ -378,11 +378,47 @@ database action log and ALPM lock. The stopped interruption receipt SHA-256
 is `127b0272fe3a5601ba40fe6d5c73f2f6e3bca9f849ea7ed640a2d6174d58983f`.
 [Exact inverse runbook](ASAHI629_INVERSE_REHEARSAL.md)
 
-The companion's tested entry updates the disposable database only. The
-remaining exercise needs a separately reviewed payload-capable recovery
-entry and an interruption at the selected commit boundary with actual
-installed files and hooks. Preserve the interrupted disk, log, journal
-and lock for stopped readback. After a verified inverse, boot the restored
-image and observe the ordinary-user session. Use a separately bound
-transition and boot fixture for any changes to the protected Asahi
-platform. Physical Apple boot and recovery remain open.
+### Payload inverse source checkpoint V3
+
+The V3 guest checkpoint packs the updater adapter and exact libalpm
+backend in the nonce-bound boot plan. The backend opens a single locked
+transaction in the owned offline AArch64/16 KiB guest after the
+file-repository preview. It loads the three pinned vendor-signed
+predecessor archives, refuses other targets or questions, and keeps
+payload, hook and scriptlet processing enabled. It verifies the
+candidate and predecessor inventories, package reasons and selected
+installed payload bytes while the lock is held. After release, the
+remaining checks verify the exact protected paths, initramfs, package
+records, runtime and transaction log.
+
+The guest writes and flushes `intent.json` before commit on the selected
+clone, then records `completed.json` after the readbacks. A new attempt
+refuses an existing journal. A natural HOLD copies any bounded partial or
+complete journal bytes into the result before the owner retires media.
+A pressure stop or power loss can preempt that export. Preserve the
+owned scratch image and terminal receipt on interruption. The stopped
+result reader requires the exact V3 journal before accepting a V3 PASS.
+The shipped companion `0.1.0-1` still provides its reviewed database-only
+entry. This checkpoint exercises prospective payload recovery source.
+
+For a fresh run, select the exact reviewed Asahi629 seed and base
+control image, the independent control and boot receipts, and the R132
+AArch64 transaction Image and config. Assemble a fresh independently
+verified Preview TEST transport with its five package signatures and
+original vendor operands. Stage the updater archive, its three pinned
+vendor runtime archives, and the two separately TEST-signed file
+repositories with their six exact vendor-signed maintenance archives.
+Issue a fresh nonce only after reprojecting the exact V3 source and media
+pins. The 3,072 MiB cache-none host profile needs its own issued selection,
+cold and warm QEMU-denial receipts, an exclusive quiet slot, at least
+24 GiB free and the unchanged memory and pressure guards. A different
+runner must enforce the same boundaries and attest its input/runtime
+identity independently.
+
+After a verified live V3 inverse, stage a separate controlled interruption
+and second boot of the stopped restored image. Observe the post-recovery
+ordinary-user session and record whether it actually reached the selected
+expected state. Use a separately bound transition and boot fixture for
+protected Asahi platform changes. V3 guest execution, installed successor
+qualification, interruption with actual payloads, boot/session and
+physical Apple recovery remain open.

@@ -77,14 +77,14 @@ rehearsal receipt must explicitly report any unrun controls.
 
 A changed boot, kernel, firmware, graphics or audio set needs a separately
 reviewed coordinated path. Keep generic updater permission and the generic
-downgrade refusal unchanged. A future installed inverse command should use
-a dedicated trusted entry with a fixed authenticated generation. It needs
-one ALPM prepare-to-commit lock or provable exclusive target ownership,
-fixed signature policy, a durable transaction state, explicit targets and
-a complete postcondition readback. Run these checkpoints in the isolated
-guest once the coordinator supplies the device-model-specific boot fixture,
-mount and recovery media, forward and predecessor archive generations,
-expected platform/module ownership and supervisor slot.
+downgrade refusal unchanged. The
+[V3 payload inverse checkpoint](ASAHI629_PREFLIGHT.md#payload-inverse-source-checkpoint-v3)
+applies the exact signed inverse under one lock and retains durable journal
+evidence in the isolated guest. It still needs real interruption and boot
+evidence. Run these checkpoints once the coordinator supplies the
+device-model-specific boot fixture, mount and recovery media, forward and
+predecessor archive generations, expected platform/module ownership and
+supervisor slot.
 
 | Stop point | Independent stopped observation | Next decision |
 | --- | --- | --- |

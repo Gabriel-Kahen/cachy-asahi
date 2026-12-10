@@ -58,13 +58,15 @@ def replace(T, body, old, new):
 def extend(T, worker, operands, extra):
     checkpoint = b'''
             phase = "updater-checkpoint"
+            adapter = None
             try:
                 leaf = "updater-recovery/guest_entry.py"
                 adapter = pinned_module(GUEST_CODE / leaf, selected["code"][leaf])
                 updater = adapter.run(T, O, sys.modules[__name__], selected)
             except Exception as error:
                 updater = dict(kind="%s", nonce=selected["nonce"],
-                               status="HOLD_ASAHI629_INSTALLED_UPDATER", error=str(error)[:640])
+                               status="HOLD_ASAHI629_INSTALLED_UPDATER", error=str(error)[:640],
+                               inverse_journal=(None if adapter is None else adapter.held_journal(T, O.TARGET)))
             T.need(updater["status"] == "PASS_ASAHI629_INSTALLED_UPDATER_INVERSE",
                    "Owned installed updater checkpoint held")
 ''' % E.KIND.encode("ascii")
@@ -94,7 +96,8 @@ def extend(T, worker, operands, extra):
 
 
 def source_pins(T):
-    paths = (HERE / "asahi629_guest_entry.py", Path(__file__), SCOPE_RUNNER, SCOPE_RUNNER.with_name("stage.py"))
+    paths = (HERE / "asahi629_guest_entry.py", HERE / "asahi629_inverse_alpm.py",
+             HERE / "asahi629_guest_runner.py", SCOPE_RUNNER, SCOPE_RUNNER.with_name("stage.py"))
     return {str(path.relative_to(HERE.parents[1])): T.read(path, cap=128 << 10, collect=False) for path in paths}
 
 
@@ -115,6 +118,7 @@ def derive(L, base, stage, stage_pin):
     code = {name: T.read(path, base["code"][name], cap=128 << 10) for name, path in paths.items()}
     code["asahi-guest.py"], code["operands.py"] = extend(T, code["asahi-guest.py"], code["operands.py"], media)
     code[E.ENTRY] = T.read(HERE / "asahi629_guest_entry.py", cap=128 << 10)
+    code[E.INVERSE_BACKEND] = T.read(HERE / "asahi629_inverse_alpm.py", cap=128 << 10)
     plan = base | {"code": {leaf: T.pin(body) for leaf, body in code.items()}, "updater_media": media}
     record = dict(kind=PLAN_KIND, status="PREPARED_UNISSUED", authority=None, nonce=base["nonce"],
                   base=T.pin(T.encoded(base)), stage=stage_pin, source=source_pins(T), plan=T.pin(T.encoded(plan)),
@@ -158,6 +162,19 @@ def pack(L, folder, stage, base, plan, code, original, root):
     return files, aliases, directories
 
 
+def review_held_journal(T, journal):
+    if journal is None:
+        return
+    T.need(type(journal) is dict and journal.keys() == {"state", "files"}
+           and journal["state"] in {"absent", "unreadable", "present"} and type(journal["files"]) is dict
+           and journal["files"].keys() <= {"intent.json", "completed.json"}
+           and (journal["state"] == "present" or not journal["files"]), "Malformed held inverse journal capture")
+    for record in journal["files"].values():
+        T.need(type(record) is dict and record.keys() == {"pin", "hex"} and type(record["hex"]) is str
+               and re.fullmatch(r"(?:[0-9a-f]{2}){0,4096}", record["hex"])
+               and T.pin(bytes.fromhex(record["hex"])) == record["pin"], "Held inverse journal bytes differ")
+
+
 def reviewed(L, output, plan, stage, *, held):
     T, O = L.T, L.O
     report = L.review(output, plan, held=held)
@@ -165,6 +182,8 @@ def reviewed(L, output, plan, stage, *, held):
     if held:
         T.need(row is None or row["kind"] == E.KIND and row["status"] == E.HOLD and row["nonce"] == plan["nonce"],
                "Unexpected held updater result")
+        if row is not None:
+            review_held_journal(T, row["inverse_journal"])
         return report
     T.need(row["kind"] == E.KIND and row["status"] == E.PASS and row["nonce"] == plan["nonce"]
            and row["stage"] == plan["updater_media"][E.SCOPE + E.MANIFEST]
@@ -179,6 +198,15 @@ def reviewed(L, output, plan, stage, *, held):
     T.need(row.get("payloads") == {phase: E.expected_payloads(phase)
                                   for phase in ("before", "candidate", "recovery")},
            "Exact installed updater payload evidence differs")
+    journal = row.get("inverse")
+    T.need(type(journal) is dict and journal.keys() == {"intent", "completed"}
+           and type(journal["intent"]) is dict and O.valid_pin(T, journal["intent"].get("reasons"), 64 << 10),
+           "Missing durable payload inverse journal evidence")
+    intent = E.inverse_intent(stage, plan, journal["intent"]["reasons"])
+    complete = intent | {"phase": "completed", "intent": T.pin(T.encoded(intent)), "alpm_log": row["log"],
+                         "protected": row["protected"], "payloads": row["payloads"]["recovery"]}
+    T.need(journal == {"intent": intent, "completed": T.pin(T.encoded(complete))},
+           "Payload inverse journal differs from the stopped report")
     packages = {leaf for leaf in stage["files"] if leaf.endswith(".pkg.tar.xz")}
     wanted = packages | {"candidate/candidate.db", "recovery/recovery.db"}
     project = {leaf for leaf in wanted if leaf.endswith((E.UPDATER, ".db"))}

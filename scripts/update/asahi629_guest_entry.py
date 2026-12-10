@@ -2,6 +2,7 @@
 """Exercise the packaged updater and exact inverse inside the boot-selected Asahi629 guest."""
 
 from contextlib import ExitStack
+from itertools import islice
 import os
 from pathlib import Path
 import re
@@ -14,10 +15,13 @@ import time
 
 SCOPE = "updater-recovery/"
 ENTRY = SCOPE + "guest_entry.py"
+INVERSE_BACKEND = SCOPE + "inverse_alpm.py"
 MANIFEST = "updater-stage.json"
-KIND = "ASAHI629_INSTALLED_UPDATER_CHECKPOINT_V2"
+KIND = "ASAHI629_INSTALLED_UPDATER_CHECKPOINT_V3"
 PASS = "PASS_ASAHI629_INSTALLED_UPDATER_INVERSE"
 HOLD = "HOLD_ASAHI629_INSTALLED_UPDATER"
+INVERSE_KIND = "ASAHI629_PAYLOAD_INVERSE_JOURNAL_V1"
+JOURNAL = "var/lib/cachy-asahi-updater629-recovery"
 LOCK = Path("var/lib/pacman/local")
 WORK = "/var/tmp/cachy-asahi-updater629"
 MEDIA = "/run/cachy-asahi-updater629-input"
@@ -333,7 +337,80 @@ def preserve_scoped_initramfs(T, G, path, original, evidence, artifacts, phase, 
     artifacts[phase] = dict(restored=observed, generated=None, hook=None)
 
 
-def lifecycle(T, O, G, stage, policy, work, start_platform):
+def inverse_intent(stage, plan, reasons):
+    return dict(kind=INVERSE_KIND, phase="commit-started", nonce=plan["nonce"],
+                stage=plan["updater_media"][SCOPE + MANIFEST], candidate=stage["inventories"]["candidate"],
+                recovery=stage["inventories"]["recovery"], reasons=reasons, flags=0)
+
+
+def durable_record(T, path, record):
+    raw = T.encoded(record)
+    with path.open("xb") as stream:
+        stream.write(raw)
+        stream.flush()
+        os.fsync(stream.fileno())
+    parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fsync(parent)
+    finally:
+        os.close(parent)
+    T.read(path, T.pin(raw), cap=4096)
+    return T.pin(raw)
+
+
+def held_journal(T, target):
+    """Export bounded journal bytes before a naturally held clone is retired."""
+    try:
+        journal = T.ordinary(target / JOURNAL)
+        if not journal.exists():
+            return dict(state="absent", files={})
+        entries = list(islice(journal.iterdir(), 3))
+        T.need(len(entries) <= 2 and {node.name for node in entries} <= {"intent.json", "completed.json"},
+               "Unexpected inverse journal directory")
+        files = {}
+        for entry in entries:
+            raw = T.read(entry, cap=4096)
+            files[entry.name] = dict(pin=T.pin(raw), hex=raw.hex())
+        return dict(state="present", files=files)
+    except (ValueError, OSError):
+        return dict(state="unreadable", files={})
+
+
+def lock_pin(T, rows):
+    raw = "".join(f"{name} {version}\n" for name, version in sorted(rows.items())).encode("ascii")
+    return T.pin(raw) | {"packages": len(rows)}
+
+
+def payload_inverse(T, O, backend, stage, work, plan):
+    media = O.IN / SCOPE
+    targets = {}
+    for name, (version, leaf, _) in expected_preview(stage, O, "recovery").items():
+        for suffix in ("", ".sig"):
+            T.read(media / (leaf + suffix), stage["files"][leaf + suffix], cap=64 << 20, collect=False)
+        targets[name] = (version, media / leaf)
+    journal = T.ordinary(O.TARGET / JOURNAL)
+    T.need(not os.path.lexists(journal), "Existing payload inverse state requires stopped review")
+    with backend.locked(O.TARGET, work / "trust", work / "alpm.log", payload_scope=O.REVERSED) as transaction:
+        before, reasons = transaction.inventory()
+        T.need(lock_pin(T, before) == stage["inventories"]["candidate"], "Expected exact locked candidate inventory")
+        read_payloads(T, O.TARGET, "candidate")
+        transaction.prepare(targets)
+        T.need(transaction.inventory() == (before, reasons), "Candidate changed during inverse preparation")
+        journal.mkdir(mode=0o700)
+        intent = inverse_intent(stage, plan, T.pin(T.encoded(reasons)))
+        pin = durable_record(T, journal / "intent.json", intent)
+        io(T, ("/usr/bin/sync", "-f", journal), seconds=120)
+        transaction.commit()
+        after, final_reasons = transaction.inventory()
+        T.need(lock_pin(T, after) == stage["inventories"]["recovery"] and reasons == final_reasons,
+               "Signed payload inverse did not restore the locked predecessor and reasons")
+        read_payloads(T, O.TARGET, "recovery")
+        output = bytes(transaction.scriptlet_output)
+        T.need(not T.HOOK_FAILURE.search(output), "Recovery hook or scriptlet failed")
+    return journal, intent, pin, output
+
+
+def lifecycle(T, O, G, stage, policy, work, start_platform, backend, plan):
     config = {name: work / (name + ".conf") for name in ("bootstrap", "candidate", "recovery")}
     (work / "cache").mkdir()
     for role, path in config.items():
@@ -379,10 +456,9 @@ def lifecycle(T, O, G, stage, policy, work, start_platform):
     pacman("recovery", "-Sy", seconds=120)
     preview_rows(T, expected_preview(stage, O, "recovery"),
                  pacman("recovery", "-Sp", *print_args, *sorted(O.REVERSED), seconds=120).stdout)
-    rollback = pacman("recovery", "-S", *sorted(O.REVERSED), seconds=420)
+    journal, intent, intent_pin, output = payload_inverse(T, O, backend, stage, work, plan)
     print("ASAHI629_UPDATER signed inverse exited successfully", flush=True)
-    T.need(not T.HOOK_FAILURE.search(rollback.stdout + rollback.stderr), "Recovery hook or transaction failed")
-    preserve_scoped_initramfs(T, G, O.TARGET / G.INITRAMFS, original, generated, artifacts, "rollback", rollback.stdout)
+    preserve_scoped_initramfs(T, G, O.TARGET / G.INITRAMFS, original, generated, artifacts, "rollback", output)
     restored = pacman("bootstrap", "-Q").stdout
     T.need(T.sorted_rows(restored) == before and pacman("bootstrap", "-Qqe").stdout == initial_reasons,
            "Rollback inventory or package installation reasons differ")
@@ -398,8 +474,14 @@ def lifecycle(T, O, G, stage, policy, work, start_platform):
     T.need(runtime == {"before": "3.14.7", "candidate": "3.14.8", "recovery": "3.14.7"},
            "AArch64 updater runtime observed unexpected Python versions")
     log = T.read(work / "alpm.log", cap=256 << 10)
+    actions = verify_alpm_actions(T, O, log)
+    completed = intent | {"phase": "completed", "intent": intent_pin, "alpm_log": T.pin(log),
+                          "protected": start_platform, "payloads": payloads["recovery"]}
+    complete_pin = durable_record(T, journal / "completed.json", completed)
+    io(T, ("/usr/bin/sync", "-f", journal), seconds=120)
     return dict(inventories=stage["inventories"], protected=start_platform, restored=artifacts,
-                actions=verify_alpm_actions(T, O, log), log=T.pin(log), installed_code=initial_files, payloads=payloads,
+                actions=actions, log=T.pin(log), installed_code=initial_files, payloads=payloads,
+                inverse=dict(intent=intent, completed=complete_pin),
                 refusal=refused, forward=updated, cli_uid=1000, runtime=runtime,
                 boot_session_recovery="NOT RUN")
 
@@ -413,6 +495,7 @@ def run(T, O, G, selected):
            "Missing updater checkpoint boot nonce")
     G.check_mounts(T, O, Path("/proc/self/mountinfo").read_text().splitlines())
     G.check_rtc(T, Path("/sys/class/rtc/rtc0"), int(time.time()))
+    backend = G.pinned_module(G.GUEST_CODE / INVERSE_BACKEND, selected["code"][INVERSE_BACKEND])
     digest = selected["updater_media"][SCOPE + MANIFEST]
     media = O.IN / SCOPE
     raw = T.read(media / MANIFEST, digest, cap=64 << 10)
@@ -463,6 +546,6 @@ def run(T, O, G, selected):
             chroot(T, O.TARGET, ("/usr/bin/sudo", "-n", "-l", "--", *UPGRADE), user=True)
             chroot(T, O.TARGET, ("/usr/bin/sudo", "-n", "-l", "--", PACMAN, "-R", "python"),
                    user=True, exit_code=1)
-            result = lifecycle(T, O, G, stage, policy, work, protected)
+            result = lifecycle(T, O, G, stage, policy, work, protected, backend, selected)
         T.need(set(G.target_submounts(O.TARGET)) == all_mounts, "Updater scope did not release the guest bind mounts")
     return dict(kind=KIND, status=PASS, nonce=selected["nonce"], stage=digest, signatures=certificates, **result)
