@@ -91,7 +91,7 @@ retrying an enrollment or trust-transition command that reported an existing loc
    package database before resuming. Inspect the managed include and trust
    state, then preview the intended operation without `--apply` before retrying.
 
-## Readiness on December 3, 2026
+## Readiness on December 10, 2026
 
 Overlay Preview 1 publishes five unsigned archives for existing installations,
 their corresponding source bundle and the tagged checksums. All seven
@@ -111,6 +111,19 @@ the original bytes, both raw build records and logs, and container retirement.
 Retain those records for release assembly and collect equivalent evidence for
 the other selected archives.
 [Hosted Setup8 build pair](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/47044180912)
+
+On December 10, two fresh native AArch64/4 KiB environments rebuilt the
+same published Zsh archive using the build worker with the historical
+build path. Independent readback matched both archives, both raw provenance
+records and all 57 artifact files. The original First Login CLI public job
+log also yielded both exact raw build records with all their file and recipe
+pins verified. The original Fish job log yielded both build records and
+archives. Its exporter omitted the two empty package logs, which were
+reconstructed as zero-byte leaves and matched both original SHA-256 pins.
+Keep the reconstruction receipt with the Fish build evidence.
+[Hosted Zsh build pair](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/48599947125)
+· [First Login CLI pair](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/44380483393)
+· [Fish pair](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/44243507361)
 
 The verified boot-bound Preview kit prepares a four-package shell trial for
 `apple,j413` and `apple,j415`. Each unit needs its own baseline, verified
