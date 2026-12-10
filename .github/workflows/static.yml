@@ -881,6 +881,7 @@ jobs:
         run: |
           python3 -I -B -Werror::ResourceWarning scripts/ci/first-login-ui03-native/test_contract.py
           python3 -I -B -Werror::ResourceWarning scripts/ci/first-login-ui03-native/test_base_stage.py
+          python3 -I -B -Werror::ResourceWarning scripts/ci/first-login-ui03-native/test_stage_transport.py
       - name: Check offline Asahi629 desktop and add-on qualification
         if: ${{ matrix.shard == 'all' || matrix.shard == 'desktop' }}
         run: |
