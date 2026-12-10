@@ -46,6 +46,34 @@ def git(root, *arguments):
     ).stdout
 
 
+class ArchiveAudit(unittest.TestCase):
+    def test_reads_exact_objects_in_current_checkout(self):
+        audit = runpy.run_path(str(HERE / "inspect_archive.py"))["audit"]
+        head = git(PROJECT, "rev-parse", "HEAD")
+        result = audit(PROJECT)
+        self.assertEqual(result["source_commit"], SOURCE)
+        self.assertEqual(result["packet_sha256"], PACKET_SHA)
+        self.assertEqual((result["source_rows"], result["metadata_pins"], result["verified_git_blobs"]), (265, 12, 266))
+        self.assertIsNone(result["authority"])
+        self.assertEqual(result["installation"], "NOT RUN")
+        self.assertEqual(git(PROJECT, "rev-parse", "HEAD"), head)
+
+    def test_object_hash_drift_and_tag_retargeting_are_refused(self):
+        tools = runpy.run_path(str(HERE / "inspect_archive.py"))
+        real = tools["git"]
+
+        def corrupt(repository, *arguments):
+            raw = real(repository, *arguments)
+            return raw + b"drift" if arguments[:2] == ("cat-file", "blob") else raw
+
+        with patch.dict(tools["audit"].__globals__, {"git": corrupt}):
+            with self.assertRaisesRegex(ValueError, "Archived installer bytes differ"):
+                tools["audit"](PROJECT)
+        with patch.dict(tools["archive"].__globals__, {"git": lambda *_: b"0" * 40}):
+            with self.assertRaisesRegex(ValueError, "Annotated archive tag changed"):
+                tools["archive"](PROJECT)
+
+
 class Registration(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

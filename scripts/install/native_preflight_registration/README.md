@@ -2,7 +2,8 @@
 
 The canonical Source for `installer-preflight` is commit
 `a113f522e6f17ac86daf82193442485e88b69316`. The archive tag retains that
-commit. Its canonical consumer path is
+commit as the direct parent of archive tip `d60a851b3548abd940c0dcbdfacf152629a6532c`.
+Use the Source commit for the registered launcher. Its canonical consumer path is
 `scripts/ci/development/packet.lock.json`. This directory retains a
 byte-identical copy of the packet.
 [Installer preflight source archive](https://github.com/Gabriel-Kahen/cachy-asahi/tree/archive/installer-preflight-source-2026-12-03)
@@ -33,6 +34,26 @@ modes at the exact Source commit. The [controller](../../ci/development/controll
 and [Session issuer](../../ci/development/repository_handoff.py) validate and
 register the exact `native_install_preflight.run` callback. The bridge then
 checks the receiver, runtime, profile, and builder pins.
+
+## Read the archive without a checkout
+
+If the canonical Source is in the local Git object store, run the
+read-only inspector from the repository root.
+
+```sh
+python3 -I -B scripts/install/native_preflight_registration/inspect_archive.py
+python3 -I -B scripts/install/native_preflight_registration/test_registration.py ArchiveAudit
+```
+
+The inspector verifies all 265 selected Git source modes and blob hashes,
+the 12 metadata pins, and the canonical packet at the fixed commit.
+It also accepts `--repository /absolute/bare/repository`. When the
+exact annotated tag is available in that repository, add `--verify-tag`
+to check its object, archive tip and exact Source parent. Git must have
+the objects locally. The inspector does not fetch or run the archived
+launcher. Treat its receipt as source verification for A03 and A15.
+
+## Source registration controls
 
 From the repository root, fetch the canonical Source into the local Git
 object store before running the focused controls.
