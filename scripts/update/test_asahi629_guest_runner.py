@@ -5,6 +5,8 @@
 from contextlib import nullcontext
 from pathlib import Path
 from runpy import run_path
+import shutil
+import subprocess
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
@@ -14,6 +16,8 @@ from unittest.mock import Mock, patch
 N = SimpleNamespace(**run_path(str(Path(__file__).with_name("asahi629_guest_runner.py"))))
 L = N.J.S.legacy()
 T, E = L.T, N.E
+MKE2FS = shutil.which("mke2fs")
+DEBUGFS = shutil.which("debugfs")
 
 
 class GuestExtensionTests(unittest.TestCase):
@@ -232,6 +236,48 @@ class GuestExtensionTests(unittest.TestCase):
             N.reviewed(reader, Path("/unused"), plan, stage, held=False)
         row["inverse"]["completed"] = T.pin(T.encoded(completed))
         self.assertIs(N.reviewed(reader, Path("/unused"), plan, stage, held=False), report)
+
+    @unittest.skipUnless(MKE2FS and DEBUGFS, "e2fsprogs is required for the stopped ext4 fixture")
+    def test_stopped_image_rejects_same_length_payload_mismatch(self):
+        intent = {"kind": E.INVERSE_KIND, "phase": "commit-started"}
+        completed = T.encoded(intent | {"phase": "completed"})
+        leaf = "usr/bin/selected"
+        checkpoint = dict(inverse=dict(intent=intent, completed=T.pin(completed)),
+                          payloads=dict(recovery={leaf: T.pin(b"old")}))
+        debugfs = Path(DEBUGFS).resolve(strict=True)
+        capture = run_path(str(N.CAPTURE)) | {"DEBUGFS": debugfs}
+
+        def modules(path):
+            return capture if path == str(N.CAPTURE) else run_path(path)
+
+        with TemporaryDirectory() as directory:
+            work = Path(directory).resolve()
+            root, image = work / "root", work / "scratch.raw"
+            journal = root / E.JOURNAL
+            journal.mkdir(parents=True, mode=0o700)
+            (root / "var/lib/pacman").mkdir()
+            (root / leaf).parent.mkdir(parents=True)
+            (root / leaf).write_bytes(b"old")
+            for name, body in (("intent.json", T.encoded(intent)), ("completed.json", completed)):
+                entry = journal / name
+                entry.write_bytes(body)
+                entry.chmod(0o600)
+            with image.open("xb") as stream:
+                stream.truncate(16 << 20)
+            subprocess.run([MKE2FS, "-q", "-F", "-t", "ext4", "-b", "4096", "-U", L.O.UUID,
+                            "-d", root, image], capture_output=True, check=True, timeout=10)
+            fields = "".join(f"set_inode_field /{path.relative_to(root)} {field} 0\n"
+                             for path in sorted(root.rglob("*")) for field in ("uid", "gid"))
+            subprocess.run([debugfs, "-w", "-f", "-", image], input=fields.encode(),
+                           capture_output=True, check=True, timeout=10)
+            options = dict(size=16 << 20, uuid=L.O.UUID, tool_pin=T.read(debugfs, cap=1 << 20, collect=False))
+            with patch.dict(N.stopped_payload.__globals__, run_path=modules):
+                observed = N.stopped_payload(T, image, checkpoint=checkpoint, **options)
+                self.assertEqual(observed["payloads"], checkpoint["payloads"]["recovery"])
+                self.assertTrue(observed["live_lock_absent"])
+                changed = checkpoint | {"payloads": {"recovery": {leaf: T.pin(b"new")}}}
+                with self.assertRaisesRegex(ValueError, "Stopped updater payload bytes differ"):
+                    N.stopped_payload(T, image, checkpoint=changed, **options)
 
 
 if __name__ == "__main__":
