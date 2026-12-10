@@ -2,6 +2,7 @@
 """Exercise the packaged updater and exact inverse inside the boot-selected Asahi629 guest."""
 
 from contextlib import ExitStack
+from itertools import islice
 import os
 from pathlib import Path
 import re
@@ -14,10 +15,13 @@ import time
 
 SCOPE = "updater-recovery/"
 ENTRY = SCOPE + "guest_entry.py"
+INVERSE_BACKEND = SCOPE + "inverse_alpm.py"
 MANIFEST = "updater-stage.json"
-KIND = "ASAHI629_INSTALLED_UPDATER_CHECKPOINT_V1"
+KIND = "ASAHI629_INSTALLED_UPDATER_CHECKPOINT_V3"
 PASS = "PASS_ASAHI629_INSTALLED_UPDATER_INVERSE"
 HOLD = "HOLD_ASAHI629_INSTALLED_UPDATER"
+INVERSE_KIND = "ASAHI629_PAYLOAD_INVERSE_JOURNAL_V1"
+JOURNAL = "var/lib/cachy-asahi-updater629-recovery"
 LOCK = Path("var/lib/pacman/local")
 WORK = "/var/tmp/cachy-asahi-updater629"
 MEDIA = "/run/cachy-asahi-updater629-input"
@@ -38,6 +42,31 @@ SERVICES = ("checkservices -F -P -R -i gdm.service -i plasmalogin.service -i sdd
 VENDOR_BIN = ("NoAUR\nNoFlatpak\nNoNotification\nNoALHPCheck\nNoColor\nPrivilegeElevationCommand=sudo\n")
 ENV = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "TZ": "UTC"}
 LOG_ACTION = re.compile(rb"\[ALPM\] (installed|upgraded|downgraded|removed|reinstalled) (.+)$")
+# Executable and interpreter-library members from the six pinned vendor archives
+# in the candidate and recovery repositories. The Perl executable is identical
+# in both archives, so include libperl to distinguish those releases.
+PAYLOADS = {
+    "usr/bin/NetworkManager": (
+        4530248, "e446b26f467e16811cd321eb06a89efc92a855760dbe4f436fa0b1a482e66c43",
+        "f8a246ea31d02ee1849983085ecef2bbf1ee9b80445a86e1595d13ac8c64eab8",
+    ),
+    "usr/bin/perl": (
+        67720, "056a9ecb8dd9192027b2849190a266aea08c3c4197e6bbac754205cf9115f7dc",
+        "056a9ecb8dd9192027b2849190a266aea08c3c4197e6bbac754205cf9115f7dc",
+    ),
+    "usr/lib/perl5/5.42/core_perl/CORE/libperl.so": (
+        4277576, "e297d19f8975344a28bf0828cf4d9cfadb7fbfb88e188d53684fed8638a04b43",
+        "72fa37d8044eb4d8f7bcce063029df17ba98225d0ad002b755a3433c69b37933",
+    ),
+    "usr/bin/python3.14": (
+        67720, "d1f9615fa32814f0bb9149959a72450c2d45e14fa8fe1e9c5ce41dc40d659350",
+        "c6bc1ef497b896b7575c546b13f9bafe52e2066f184fdd3fec6af4b5b6349947",
+    ),
+    "usr/lib/libpython3.14.so.1.0": (
+        6995416, "6d01ac24a706adc3d178321b786ab12629998cef33582b2c0d3d38546da75105",
+        "7e88cb35da4d8fc0fd4c3f595483f98765ee59e23ef43d9eb3ebd1e1c5432c65",
+    ),
+}
 
 
 def io(T, argv, *, env=ENV, data=None, exit_code=0, seconds=30):
@@ -102,6 +131,17 @@ def check_runtime(T, target):
              "assert os.getuid()==1000 and os.sysconf('SC_PAGE_SIZE')==16384 and pyalpm.alpmversion()=='16.0.1'; "
              "print(sys.version.split()[0])")
     return chroot(T, target, ("/usr/bin/python3.14", "-I", "-B", "-c", probe), user=True).stdout.strip().decode()
+
+
+def expected_payloads(phase):
+    forward = {"before": False, "candidate": True, "recovery": False}[phase]
+    return {path: dict(bytes=size, sha256=candidate if forward else predecessor)
+            for path, (size, candidate, predecessor) in PAYLOADS.items()}
+
+
+def read_payloads(T, target, phase):
+    return {path: T.read(target / path, expected, cap=expected["bytes"], collect=False)
+            for path, expected in expected_payloads(phase).items()}
 
 
 def archives(media, stage, phase):
@@ -297,7 +337,81 @@ def preserve_scoped_initramfs(T, G, path, original, evidence, artifacts, phase, 
     artifacts[phase] = dict(restored=observed, generated=None, hook=None)
 
 
-def lifecycle(T, O, G, stage, policy, work, start_platform):
+def inverse_intent(stage, plan, reasons):
+    return dict(kind=INVERSE_KIND, phase="commit-started", nonce=plan["nonce"],
+                stage=plan["updater_media"][SCOPE + MANIFEST], candidate=stage["inventories"]["candidate"],
+                recovery=stage["inventories"]["recovery"], reasons=reasons, flags=0)
+
+
+def durable_record(T, path, record):
+    raw = T.encoded(record)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
+    with os.fdopen(os.open(path, flags, 0o600), "wb") as stream:
+        stream.write(raw)
+        stream.flush()
+        os.fsync(stream.fileno())
+    parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fsync(parent)
+    finally:
+        os.close(parent)
+    T.read(path, T.pin(raw), cap=4096)
+    return T.pin(raw)
+
+
+def held_journal(T, target):
+    """Export bounded journal bytes before a naturally held clone is retired."""
+    try:
+        journal = T.ordinary(target / JOURNAL)
+        if not journal.exists():
+            return dict(state="absent", files={})
+        entries = list(islice(journal.iterdir(), 3))
+        T.need(len(entries) <= 2 and {node.name for node in entries} <= {"intent.json", "completed.json"},
+               "Unexpected inverse journal directory")
+        files = {}
+        for entry in entries:
+            raw = T.read(entry, cap=4096)
+            files[entry.name] = dict(pin=T.pin(raw), hex=raw.hex())
+        return dict(state="present", files=files)
+    except (ValueError, OSError):
+        return dict(state="unreadable", files={})
+
+
+def lock_pin(T, rows):
+    raw = "".join(f"{name} {version}\n" for name, version in sorted(rows.items())).encode("ascii")
+    return T.pin(raw) | {"packages": len(rows)}
+
+
+def payload_inverse(T, O, backend, stage, work, plan):
+    media = O.IN / SCOPE
+    targets = {}
+    for name, (version, leaf, _) in expected_preview(stage, O, "recovery").items():
+        for suffix in ("", ".sig"):
+            T.read(media / (leaf + suffix), stage["files"][leaf + suffix], cap=64 << 20, collect=False)
+        targets[name] = (version, media / leaf)
+    journal = T.ordinary(O.TARGET / JOURNAL)
+    T.need(not os.path.lexists(journal), "Existing payload inverse state requires stopped review")
+    with backend.locked(O.TARGET, work / "trust", work / "alpm.log", payload_scope=O.REVERSED) as transaction:
+        before, reasons = transaction.inventory()
+        T.need(lock_pin(T, before) == stage["inventories"]["candidate"], "Expected exact locked candidate inventory")
+        read_payloads(T, O.TARGET, "candidate")
+        transaction.prepare(targets)
+        T.need(transaction.inventory() == (before, reasons), "Candidate changed during inverse preparation")
+        journal.mkdir(mode=0o700)
+        intent = inverse_intent(stage, plan, T.pin(T.encoded(reasons)))
+        pin = durable_record(T, journal / "intent.json", intent)
+        io(T, ("/usr/bin/sync", "-f", journal), seconds=120)
+        transaction.commit()
+        after, final_reasons = transaction.inventory()
+        T.need(lock_pin(T, after) == stage["inventories"]["recovery"] and reasons == final_reasons,
+               "Signed payload inverse did not restore the locked predecessor and reasons")
+        read_payloads(T, O.TARGET, "recovery")
+        output = bytes(transaction.scriptlet_output)
+        T.need(not T.HOOK_FAILURE.search(output), "Recovery hook or scriptlet failed")
+    return journal, intent, pin, output
+
+
+def lifecycle(T, O, G, stage, policy, work, start_platform, backend, plan):
     config = {name: work / (name + ".conf") for name in ("bootstrap", "candidate", "recovery")}
     (work / "cache").mkdir()
     for role, path in config.items():
@@ -307,6 +421,7 @@ def lifecycle(T, O, G, stage, policy, work, start_platform):
     before_rows = T.canonical_lock(before, 633)
     verify_projected_policy(T, O, policy, before)
     runtime = {"before": check_runtime(T, O.TARGET)}
+    payloads = {"before": read_payloads(T, O.TARGET, "before")}
     local = O.TARGET / LOCK
     pre = T.local_database_snapshot(local, count=633)
     print_args = ("--print-format", "TARGET %n %v %h %l")
@@ -335,16 +450,16 @@ def lifecycle(T, O, G, stage, policy, work, start_platform):
     snapshot = T.local_database_snapshot(local, count=633)
     candidate_rows = T.canonical_lock(T.sorted_rows(actual), 633)
     same_unselected(T, pre, snapshot, before_rows, candidate_rows, O.REVERSED)
+    payloads["candidate"] = read_payloads(T, O.TARGET, "candidate")
     runtime["candidate"] = check_runtime(T, O.TARGET)
     T.need(T.pin(T.encoded(G.base.platform(T, O.TARGET))) == start_platform, "Protected state changed after update")
     pacman("bootstrap", "-Dk")
     pacman("recovery", "-Sy", seconds=120)
     preview_rows(T, expected_preview(stage, O, "recovery"),
                  pacman("recovery", "-Sp", *print_args, *sorted(O.REVERSED), seconds=120).stdout)
-    rollback = pacman("recovery", "-S", *sorted(O.REVERSED), seconds=420)
+    journal, intent, intent_pin, output = payload_inverse(T, O, backend, stage, work, plan)
     print("ASAHI629_UPDATER signed inverse exited successfully", flush=True)
-    T.need(not T.HOOK_FAILURE.search(rollback.stdout + rollback.stderr), "Recovery hook or transaction failed")
-    preserve_scoped_initramfs(T, G, O.TARGET / G.INITRAMFS, original, generated, artifacts, "rollback", rollback.stdout)
+    preserve_scoped_initramfs(T, G, O.TARGET / G.INITRAMFS, original, generated, artifacts, "rollback", output)
     restored = pacman("bootstrap", "-Q").stdout
     T.need(T.sorted_rows(restored) == before and pacman("bootstrap", "-Qqe").stdout == initial_reasons,
            "Rollback inventory or package installation reasons differ")
@@ -355,12 +470,19 @@ def lifecycle(T, O, G, stage, policy, work, start_platform):
            "Packaged updater source drifted across the inverse")
     after = T.local_database_snapshot(local, count=633)
     same_unselected(T, pre, after, before_rows, before_rows, O.REVERSED)
+    payloads["recovery"] = read_payloads(T, O.TARGET, "recovery")
     runtime["recovery"] = check_runtime(T, O.TARGET)
     T.need(runtime == {"before": "3.14.7", "candidate": "3.14.8", "recovery": "3.14.7"},
            "AArch64 updater runtime observed unexpected Python versions")
     log = T.read(work / "alpm.log", cap=256 << 10)
+    actions = verify_alpm_actions(T, O, log)
+    completed = intent | {"phase": "completed", "intent": intent_pin, "alpm_log": T.pin(log),
+                          "protected": start_platform, "payloads": payloads["recovery"]}
+    complete_pin = durable_record(T, journal / "completed.json", completed)
+    io(T, ("/usr/bin/sync", "-f", journal), seconds=120)
     return dict(inventories=stage["inventories"], protected=start_platform, restored=artifacts,
-                actions=verify_alpm_actions(T, O, log), log=T.pin(log), installed_code=initial_files,
+                actions=actions, log=T.pin(log), installed_code=initial_files, payloads=payloads,
+                inverse=dict(intent=intent, completed=complete_pin),
                 refusal=refused, forward=updated, cli_uid=1000, runtime=runtime,
                 boot_session_recovery="NOT RUN")
 
@@ -374,6 +496,7 @@ def run(T, O, G, selected):
            "Missing updater checkpoint boot nonce")
     G.check_mounts(T, O, Path("/proc/self/mountinfo").read_text().splitlines())
     G.check_rtc(T, Path("/sys/class/rtc/rtc0"), int(time.time()))
+    backend = G.pinned_module(G.GUEST_CODE / INVERSE_BACKEND, selected["code"][INVERSE_BACKEND])
     digest = selected["updater_media"][SCOPE + MANIFEST]
     media = O.IN / SCOPE
     raw = T.read(media / MANIFEST, digest, cap=64 << 10)
@@ -424,6 +547,6 @@ def run(T, O, G, selected):
             chroot(T, O.TARGET, ("/usr/bin/sudo", "-n", "-l", "--", *UPGRADE), user=True)
             chroot(T, O.TARGET, ("/usr/bin/sudo", "-n", "-l", "--", PACMAN, "-R", "python"),
                    user=True, exit_code=1)
-            result = lifecycle(T, O, G, stage, policy, work, protected)
+            result = lifecycle(T, O, G, stage, policy, work, protected, backend, selected)
         T.need(set(G.target_submounts(O.TARGET)) == all_mounts, "Updater scope did not release the guest bind mounts")
     return dict(kind=KIND, status=PASS, nonce=selected["nonce"], stage=digest, signatures=certificates, **result)

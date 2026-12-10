@@ -23,6 +23,7 @@ from unittest.mock import patch
 HERE = Path(__file__).resolve().parent
 A = SimpleNamespace(**run_path(str(HERE / "actor.py")))
 S = A.S
+REBIND = SimpleNamespace(**run_path(str(HERE / "rebind.py")))
 SURFACE = SimpleNamespace(**run_path(str(HERE / "surface_session.py")))
 DIAGNOSTICS = SimpleNamespace(**run_path(str(HERE / "diagnostics.py")))
 FUSE = S.REPO / S.P.FUSE
@@ -96,6 +97,71 @@ class CandidatePortal(unittest.TestCase):
         with self.assertRaises(ValueError):
             portal["validate"](row | {"session": row["session"] | {"surface": {}}}, NONCE, self.docs)
 
+    def test_native_only_requires_observation_sync_and_owned_socket_retirement(self):
+        source = S.code_files(S.P.NATIVE_ONLY)
+        root = Path(self.enterContext(TemporaryDirectory())).resolve()
+        for leaf, data in source.items():
+            path = root / leaf
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        rendered = source[S.P.PORTAL + "session.py"].decode()
+        selected = rendered[rendered.index("def run(args):"):rendered.index("def main():")]
+        self.assertIn("SURFACE.owned_surface", selected)
+        self.assertNotIn('start("backend"', selected)
+        self.assertNotIn('start("portal"', selected)
+        self.assertNotIn('start("witness"', selected)
+        self.assertIn('"wayland_sockets_absent_twice"] = True', selected)
+        self.assertIn('env | {"WAYLAND_DEBUG": "server"}', selected)
+        self.assertNotIn(b"WAYLAND_DEBUG", self.code[S.P.PORTAL + "session.py"])
+        header = S.P.LANE + "native_socket_loop.h"
+        client_source = S.P.LANE + "surface.c"
+        self.assertEqual(source[header], self.code[header])
+        self.assertIn(header, run_path(str(root / S.P.PORTAL / "preflight.py"))["SOURCES"])
+        self.assertIn(header.encode(), self.code[S.P.PORTAL + "preflight.py"])
+        for body in (self.code[client_source], source[client_source]):
+            post_frame = body.split(b'emit("FRAME"', 1)[1]
+            self.assertIn(b"sync_observation(display, &surface)", post_frame)
+            self.assertNotIn(b"wl_display_roundtrip", post_frame)
+        self.assertNotIn(b"#define PORTAL_SYNC_PROGRESS", self.code[client_source])
+        self.assertIn(b"#define PORTAL_SYNC_PROGRESS", source[client_source])
+
+        portal = run_path(str(root / S.P.FUSE / "screencast_receipt.py"))
+        native = run_path(str(root / S.P.LANE / "surface_session.py"))
+        row = OLD["receipt"]()
+        row.update(kind=S.P.NATIVE_KIND, status=S.P.NATIVE_STATUS, sdk=self.sdk, native_stage_retired=True)
+        del row["screen_cast_staged_retired"]
+        row["binaries"]["surface"] = {"bytes": 9900, "sha256": "4" * 64}
+        session = row["session"]
+        for leaf in ("picker", "frame", "transcript"):
+            del session[leaf]
+        session["packages"]["glib2"] = "2.90.1-1"
+        session["retired"] = {name: proof for name, proof in session["retired"].items() if name in portal["SERVICES"]}
+        compositor = session["retired"]["compositor"]
+        compositor["exit"] = 0
+        proof = surface(NONCE, compositor["pid"])
+        proof["observation_sync_transcript"] = proof.pop("close_sync_transcript").replace("CLOSE_SYNC", "OBSERVATION_SYNC")
+        proof["sync_progress_transcript"] = native["SYNC_PROGRESS"].decode("ascii")
+        session.update(surface=proof, wayland_sockets_absent_twice=True)
+        self.assertEqual(portal["validate"](row, NONCE, self.docs), row)
+        with self.assertRaises(ValueError):
+            self.receipt["validate"](row, NONCE, self.docs)
+        with self.assertRaisesRegex(ValueError, "socket retirement"):
+            portal["validate"](row | {"session": session | {"wayland_sockets_absent_twice": False}}, NONCE, self.docs)
+        with self.assertRaisesRegex(ValueError, "sync progress"):
+            broken = proof | {"sync_progress_transcript": proof["sync_progress_transcript"].replace("sync_acknowledged", "sync_deadline")}
+            portal["validate"](row | {"session": session | {"surface": broken}}, NONCE, self.docs)
+        with self.assertRaisesRegex(ValueError, "sync progress"):
+            broken = proof | {"sync_progress_transcript": proof["sync_progress_transcript"] +
+                "ASAHI629_WAYLAND_SYNC_HOLD callback=12 send_queue=768 read_queue=0\n"}
+            portal["validate"](row | {"session": session | {"surface": broken}}, NONCE, self.docs)
+        with self.assertRaisesRegex(ValueError, "compositor differs|distinct owned service"):
+            changed = deepcopy(row)
+            changed["session"]["retired"]["compositor"]["exit"] = -15
+            portal["validate"](changed, NONCE, self.docs)
+        with self.assertRaises(ValueError):
+            proof["observation_sync_transcript"] = proof["observation_sync_transcript"].replace("OBSERVATION_SYNC", "CLOSE_SYNC")
+            portal["validate"](row, NONCE, self.docs)
+
     @unittest.skipUnless(hasattr(os, "memfd_create"), "Linux memfd is required for the Wayland allocation fixture")
     def test_owned_child_memfd_grows_with_unchanged_limits_and_bounded_log_drains(self):
         with ExitStack() as stack:
@@ -167,6 +233,51 @@ class CandidatePortal(unittest.TestCase):
         self.assertEqual(S.CONTROL["bytes"], generic_size)
         self.assertNotEqual(S.CONTROL["sha256"], generic_sha)
         self.assertEqual(S.CONTROL["sha256"], "825613f10f54f560f78fdd9829cecd93ef967c26e37d3a6f62dc260ec9028b1c")
+
+    def test_rebind_admits_only_exact_historical_bytes_at_the_current_identity(self):
+        room = Path(self.enterContext(TemporaryDirectory())).resolve()
+        root, observation, proof = (room / name for name in ("root.raw", "historical.json", "rebind.json"))
+        original = b"sealed candidate disk"
+        root.write_bytes(original)
+        root.chmod(0o400)
+        info = root.lstat()
+        historical = {"bytes": len(original), "sha256": S.pin(original)["sha256"], "dev": info.st_dev + 1,
+                      "inode": info.st_ino, "nlink": info.st_nlink, "fsck_exit": 0, "uuid": S.SEALED_UUID,
+                      "state_sha256": S.SEALED_STATE}
+        observation.write_bytes(S.wire({"sealed": historical, "owner": {"natural": True}}))
+        observation_pin = S.pin(observation.read_bytes())
+        body_pin = S.pin(original)
+        bindings = {"OBSERVATION": observation_pin, "SEALED_ROOT": body_pin}
+        with patch.dict(S.candidate_seal.__globals__, bindings), patch.dict(REBIND.S.sealed_observation.__globals__, bindings), \
+                patch.multiple(REBIND.S, **bindings):
+            with self.assertRaisesRegex(ValueError, "inode changed"):
+                S.same_candidate(root, S.candidate_seal(observation)[0])
+            self.assertEqual(S.candidate_seal(observation), (historical, None))
+            checked = REBIND.observe(root, observation)
+            proof.write_bytes(S.wire(checked))
+            approved = S.pin(proof.read_bytes())
+            rebound, observed = S.candidate_seal(observation, proof, approved["sha256"])
+            self.assertEqual(observed, approved)
+            self.assertEqual(rebound | {"dev": historical["dev"], "rebound_times": None},
+                             historical | {"rebound_times": None})
+            self.assertEqual(S.same_candidate(root, rebound)[0], info.st_dev)
+            with self.assertRaisesRegex(ValueError, "approved"):
+                S.candidate_seal(observation, proof)
+            with self.assertRaisesRegex(ValueError, "file bytes"):
+                S.candidate_seal(observation, proof, "f" * 64)
+            for changed in (checked | {"inode": checked["inode"] + 1}, checked | {"body": S.pin(b"replacement")}):
+                proof.write_bytes(S.wire(changed))
+                with self.assertRaisesRegex(ValueError, "re-attestation differs"):
+                    S.candidate_seal(observation, proof, S.pin(proof.read_bytes()))
+            os.utime(root, ns=(info.st_atime_ns, info.st_mtime_ns + 1000))
+            with self.assertRaisesRegex(ValueError, "timestamps changed"):
+                S.same_candidate(root, rebound)
+            root.chmod(0o600)
+            root.write_bytes(original[::-1])
+            root.chmod(0o400)
+            with self.assertRaisesRegex(ValueError, "image digest differs"):
+                REBIND.observe(root, observation)
+        self.assertEqual(S.pin(observation.read_bytes()), observation_pin)
 
     def test_authority_rejects_unissued_live(self):
         root = Path(self.enterContext(TemporaryDirectory())).resolve()

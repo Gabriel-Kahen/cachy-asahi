@@ -236,36 +236,13 @@ static bool buffer(struct surface *surface, uint32_t color)
     return surface->buffer != NULL;
 }
 
-static bool wait_release(struct wl_display *display, const struct surface *surface)
-{
-    struct pollfd watches[] = {
-        {.fd = wl_display_get_fd(display), .events = POLLIN},
-        {.fd = STDIN_FILENO, .events = POLLIN},
-    };
-    for (;;) {
-        if (wl_display_dispatch_pending(display) < 0 || surface->invalid || surface->closed)
-            return false;
-        if (wl_display_flush(display) < 0 && errno != EAGAIN)
-            return false;
-        int status = poll(watches, 2, 170000);
-        if (status < 0 && errno == EINTR)
-            continue;
-        if (status < 1 || watches[0].revents & (POLLERR | POLLHUP | POLLNVAL))
-            return false;
-        if (watches[0].revents & POLLIN && wl_display_dispatch(display) < 0)
-            return false;
-        if (watches[1].revents) {
-            char input;
-            return read(STDIN_FILENO, &input, 1) == 1 && input == 'R';
-        }
-    }
-}
-
 static bool still_mapped(const struct surface *surface)
 {
     return surface->serial && surface->frame_done && surface->output_named && surface->output_mode
         && surface->output_done && surface->on_output && surface->entries == 1 && !surface->invalid && !surface->closed;
 }
+
+#include "native_socket_loop.h"
 
 static bool emit(const char *phase, const char *title, const char *app_id, long expected, const struct surface *surface)
 {
@@ -317,7 +294,7 @@ int main(int argc, char **argv)
             return failure("Wayland disconnected before surface enter and frame");
     if (!still_mapped(&surface) || !peer(display, (pid_t)expected) || !emit("FRAME", title, app_id, expected, &surface))
         return failure("native surface or compositor changed before the frame");
-    if (!wait_release(display, &surface) || wl_display_roundtrip(display) < 0 || !still_mapped(&surface)
+    if (!wait_release(display, &surface) || !sync_observation(display, &surface) || !still_mapped(&surface)
         || !peer(display, (pid_t)expected) || !emit("CLOSE_SYNC", title, app_id, expected, &surface))
         return failure("native surface left the selected output or Wayland recheck failed");
     xdg_toplevel_destroy(toplevel);

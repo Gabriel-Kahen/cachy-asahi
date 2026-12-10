@@ -40,11 +40,18 @@ def selection(preparation, stage, *, prepared_pin=None):
          and prepared["host_sources"] == S.host_sources() and prepared["control"]["pin"] == S.CONTROL,
          "Expected the selected unissued candidate portal recipe")
     plan, _ = S.selected(stage / "code/plan.json", prepared["plan"], canonical=True)
+    previous = prepared["previous"]
+    rebind = stage / S.REBIND_LEAF
+    need(os.path.lexists(rebind) == (S.REBIND_LEAF in previous), "Candidate re-attestation is missing or unselected")
+    rebound, _ = S.candidate_seal(stage / "candidate-observation.json", rebind if S.REBIND_LEAF in previous else None,
+                                  previous.get(S.REBIND_LEAF))
     code = S.code_files(plan["profile"])
     need(plan["code"] == {leaf: pin(body) for leaf, body in code.items()}
          and plan["inputs"] == S.SERVICE_INPUTS and plan["nonce"] == prepared["nonce"]
-         and plan["kind"] == S.G.REPORTS[plan["profile"]][0]
-         and plan["candidate"] == S.sealed_observation(stage / "candidate-observation.json") == prepared["root"]["seal"]
+         and plan["kind"] == S.guest_labels(plan["profile"])[0]
+         and previous["preview_transport"]["sha256"] == S.preview_digest(plan["profile"])
+         and previous["service"]["sha256"] == S.SERVICE_PASS
+         and plan["candidate"] == rebound == prepared["root"]["seal"]
          and pin(read(stage / "boot-init.sh", 32 << 10)) == prepared["boot"]
          == pin(read(HERE / "boot-init.sh", 32 << 10)), "Staged guest inputs or source selection differ")
     for root, files in ((stage / "code", plan["code"]), (stage / "code/data", plan["inputs"]),

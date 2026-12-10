@@ -16,6 +16,7 @@ from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parents[2]
+ARCHIVE_REPOSITORY = Path(os.environ.get("CACHY_ASAHI_ARCHIVE_TEST_REPO", PROJECT)).resolve()
 SOURCE = "a113f522e6f17ac86daf82193442485e88b69316"
 FROZEN = "bcf0cee981ee4b7f7b082f636922c859dc7e0abc"
 COMPOSITION = "installer-preflight"
@@ -44,6 +45,34 @@ def git(root, *arguments):
         ["git", "--no-replace-objects", "-c", "core.hooksPath=/dev/null", "-C", str(root), *arguments],
         env=environment, stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True,
     ).stdout
+
+
+class ArchiveAudit(unittest.TestCase):
+    def test_reads_exact_objects_in_current_checkout(self):
+        audit = runpy.run_path(str(HERE / "inspect_archive.py"))["audit"]
+        head = git(ARCHIVE_REPOSITORY, "rev-parse", "HEAD")
+        result = audit(ARCHIVE_REPOSITORY)
+        self.assertEqual(result["source_commit"], SOURCE)
+        self.assertEqual(result["packet_sha256"], PACKET_SHA)
+        self.assertEqual((result["source_rows"], result["metadata_pins"], result["verified_git_blobs"]), (265, 12, 266))
+        self.assertIsNone(result["authority"])
+        self.assertEqual(result["installation"], "NOT RUN")
+        self.assertEqual(git(ARCHIVE_REPOSITORY, "rev-parse", "HEAD"), head)
+
+    def test_object_hash_drift_and_tag_retargeting_are_refused(self):
+        tools = runpy.run_path(str(HERE / "inspect_archive.py"))
+        real = tools["git"]
+
+        def corrupt(repository, *arguments):
+            raw = real(repository, *arguments)
+            return raw + b"drift" if arguments[:2] == ("cat-file", "blob") else raw
+
+        with patch.dict(tools["audit"].__globals__, {"git": corrupt}):
+            with self.assertRaisesRegex(ValueError, "Archived installer bytes differ"):
+                tools["audit"](ARCHIVE_REPOSITORY)
+        with patch.dict(tools["archive"].__globals__, {"git": lambda *_: b"0" * 40}):
+            with self.assertRaisesRegex(ValueError, "Annotated archive tag changed"):
+                tools["archive"](ARCHIVE_REPOSITORY)
 
 
 class Registration(unittest.TestCase):

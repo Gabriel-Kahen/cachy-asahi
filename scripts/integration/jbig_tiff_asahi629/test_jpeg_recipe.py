@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 R = run_path(str(Path(__file__).with_name("jpeg_recipe.py")))
 I = run_path(str(Path(__file__).with_name("inputs.py")))
+VIEWER = run_path(str(Path(__file__).with_name("viewer_recipe.py")))
 PARENT = Path(__file__).resolve().parents[3] / "scripts/build/project-libraries/recipes/libtiff/PKGBUILD"
 
 
@@ -73,6 +74,67 @@ class RecipeTest(unittest.TestCase):
             self.assertEqual(lines.count("\tdepends = libjpeg-turbo"), 1)
             self.assertEqual(lines.count("\tdepends = libjpeg.so=8-64"), 1)
             self.assertEqual({child.name for child in root.iterdir()}, {"PKGBUILD"})
+
+
+class ViewerRecipeTest(unittest.TestCase):
+    def source(self):
+        package = R["recipe"](PARENT.read_bytes())
+        publication = PARENT.with_name("PUBLICATION.md").read_bytes()
+        publication_pin = R["source_specs"](I["read"])["PUBLICATION.md"]
+        return package, publication, publication_pin
+
+    def test_viewer_build_and_package_fail_without_the_selected_executable(self):
+        package, publication, pin = self.source()
+        recipe, updated = VIEWER["successor"](package, publication, pin)
+        self.assertIn(b"tiff-opengl:BOOL=ON", recipe)
+        self.assertIn(b"-Dtiff-opengl=ON", recipe)
+        for path in (b"$srcdir/build/tools/tiffgt", b"$pkgdir/usr/bin/tiffgt"):
+            self.assertTrue(any(b"-f " + path in line and b"-x " + path in line and b"return 1" in line
+                                for line in recipe.splitlines()))
+        for unchanged in (b"'libjpeg.so=8-64'", b"'jbigkit=2.2'", b"'libtiff.so=6-64'",
+                          b"-Dlerc=OFF", b"-Dtiff-contrib=OFF", b"-Dtiff-docs=OFF"):
+            self.assertIn(unchanged, recipe)
+        self.assertIn(VIEWER["pin"](updated)["sha256"].encode(), recipe)
+        self.assertNotIn(pin["sha256"].encode(), recipe)
+        with self.assertRaisesRegex(ValueError, "Exact TIFF JPEG successor"):
+            VIEWER["successor"](package, publication + b"drift", pin)
+
+    def test_stage_reuses_the_exact_source_and_rejects_drift(self):
+        package, publication, _ = self.source()
+        fixture = {name: name.encode() for name in R["FILES"]} | {
+            "PKGBUILD": package, "PUBLICATION.md": publication}
+        pins = {name: VIEWER["pin"](body) for name, body in fixture.items()}
+        place = VIEWER["place"]
+        with TemporaryDirectory() as room, patch.dict(VIEWER["JPEG"], source_specs=lambda read: pins):
+            root = Path(room)
+            original, output = root / "source", root / "viewer"
+            original.mkdir()
+            for name, data in fixture.items():
+                (original / name).write_bytes(data)
+            receipt = place(original, output)
+            self.assertEqual((receipt["version"], receipt["archive"], receipt["build"]), ("4.7.2-1.3", None, "NOT RUN"))
+            self.assertEqual({name for name in pins if receipt["files"][name] != pins[name]}, {"PKGBUILD", "PUBLICATION.md"})
+            self.assertEqual({name: (original / name).read_bytes() for name in pins}, fixture)
+            with self.assertRaises(FileExistsError):
+                place(original, output)
+            (original / "stage-source.py").write_bytes(b"drift")
+            with self.assertRaisesRegex(ValueError, "wrong type or size"):
+                place(original, root / "rejected")
+            self.assertFalse((root / "rejected").exists())
+
+    @unittest.skipUnless(shutil.which("makepkg") and os.geteuid() != 0, "requires a non-root Arch makepkg host")
+    def test_srcinfo_keeps_the_viewer_dependency_optional(self):
+        with TemporaryDirectory() as room:
+            root = Path(room)
+            recipe, _ = VIEWER["successor"](*self.source())
+            (root / "PKGBUILD").write_bytes(recipe)
+            lines = subprocess.run(["makepkg", "--printsrcinfo"], cwd=root, check=True, timeout=20,
+                                   capture_output=True, text=True).stdout.splitlines()
+        self.assertIn("\tpkgrel = 1.3", lines)
+        self.assertIn("\toptdepends = freeglut: for using tiffgt", lines)
+        self.assertNotIn("\tdepends = freeglut", lines)
+        for package in ("freeglut", "glu", "mesa"):
+            self.assertIn(f"\tmakedepends = {package}", lines)
 
 
 if __name__ == "__main__":

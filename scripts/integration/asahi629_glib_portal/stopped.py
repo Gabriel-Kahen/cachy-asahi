@@ -21,6 +21,12 @@ TOOLS = {
 }
 STATUS = "PASS_STOPPED_CANDIDATE_GLIB_WAYLAND_AND_SCREENCAST"
 SCREENCAST_ONLY_STATUS = "PASS_STOPPED_CANDIDATE_GLIB_SCREENCAST_ONLY"
+NATIVE_ONLY_STATUS = "PASS_STOPPED_CANDIDATE_GLIB_NATIVE_WAYLAND_ONLY"
+PROFILE_CHECKS = {
+    S.P.COMBINED: (STATUS, {"documents": "PASS", "wayland_frame_callback": "PASS", "hyprland_portal_screencast": "PASS"}),
+    S.P.SCREENCAST_ONLY: (SCREENCAST_ONLY_STATUS, {"documents": "PASS", "hyprland_portal_screencast": "PASS"}),
+    S.P.NATIVE_ONLY: (NATIVE_ONLY_STATUS, {"documents": "PASS", "wayland_frame_callback": "PASS"}),
+}
 
 
 def owner(path, digest, prepared, plan):
@@ -60,7 +66,7 @@ def guest(observed, staged, plan, prepared):
          "proof", "physical_m2", "composition_approval"}, "Malformed guest result")
     nonce = plan["nonce"]
     boot = receipt["boot_id"]
-    expected_kind, expected_status = S.G.REPORTS[plan["profile"]]
+    expected_kind, expected_status = S.guest_labels(plan["profile"])
     need(receipt["kind"] == expected_kind and receipt["status"] == expected_status and receipt["nonce"] == nonce
          and receipt["machine"] == "aarch64" and receipt["page_size"] == 16384 and str(UUID(boot)) == boot
          and receipt["plan_sha256"] == prepared["plan"]["sha256"] and receipt["candidate"] == plan["candidate"]
@@ -106,11 +112,8 @@ def verify(staged, run, packet, *, preparation_sha, owner_sha):
     before = S.same_candidate(source, plan["candidate"])
     clone_after = clone(evidence / "scratch.raw", packet, actor["clone_before"], plan)
     need(S.same_candidate(source, plan["candidate"]) == before, "Sealed candidate changed during independent readback")
-    combined = plan["profile"] == S.P.COMBINED
-    checks = {"documents": "PASS", "hyprland_portal_screencast": "PASS"}
-    if combined:
-        checks["wayland_frame_callback"] = "PASS"
-    return {"status": STATUS if combined else SCREENCAST_ONLY_STATUS,
+    status, checks = PROFILE_CHECKS[plan["profile"]]
+    return {"status": status,
             "nonce": plan["nonce"], "preparation": prepare_pin, "owner": owner_pin,
             "sealed_candidate": plan["candidate"], "stopped_clone": clone_after, "result_image": result_pin,
             "checks": checks,

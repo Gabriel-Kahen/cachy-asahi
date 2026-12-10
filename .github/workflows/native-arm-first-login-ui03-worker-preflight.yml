@@ -1,0 +1,60 @@
+name: native-arm-first-login-ui03-worker-preflight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: native-arm-first-login-ui03-worker-preflight
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: github.repository == 'Gabriel-Kahen/cachy-asahi' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci/first-login-ui03-native
+      - name: Verify runner architecture and Docker limits
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ARCH" = ARM64
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash scripts/ci/first-login-ui03-native/check_worker.sh --buildkit
+          printf 'architecture=%s\npage_size=%s\n' "$(uname -m)" "$(getconf PAGESIZE)"
+          docker version --format 'server={{.Server.Os}}/{{.Server.Arch}} {{.Server.Version}}'
+      - name: Probe ordinary-user namespaces inside the default Docker policy
+        run: |
+          set -euo pipefail
+          seed=ghcr.io/menci/archlinuxarm@sha256:d2064fd353031cebad94bbc16dd3d5b30c77b8f68314d49b66d2784b7d65637b
+          seed_id=sha256:f80130fa7055713d9ed52c75a2237134ebf84af7a939d256007097736d652964
+          timeout 180 docker pull --platform linux/arm64 "$seed"
+          observed=$(docker image inspect --format '{{.Os}}/{{.Architecture}} {{.Id}} {{if .Config.Volumes}}{{len .Config.Volumes}}{{else}}0{{end}}' "$seed")
+          test "$observed" = "linux/arm64 $seed_id 0"
+          owner="ui03-worker-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          label=org.cachy-asahi.ui03-worker-probe
+          containers() { timeout 10 docker ps -aq --no-trunc --filter "name=^/$owner$"; }
+          remaining=$(containers)
+          test -z "$remaining"
+          finish() {
+            status=$?
+            trap - EXIT
+            if ! remaining=$(containers); then exit 1; fi
+            if [[ -n $remaining ]]; then
+              [[ $remaining =~ ^[0-9a-f]{64}$ ]]
+              identity=$(timeout 10 docker inspect --format "{{.Name}} {{index .Config.Labels \"$label\"}} {{.Image}}" "$remaining")
+              test "$identity" = "/$owner $owner $seed_id"
+              timeout 10 docker rm -f "$remaining" >/dev/null
+            fi
+            remaining=$(containers)
+            test -z "$remaining"
+            if (( status == 0 )); then printf 'PASS_UI03_WORKER_USER_NAMESPACE_PREFLIGHT_ONLY\n'; fi
+            exit "$status"
+          }
+          trap finish EXIT
+          timeout --kill-after=5 25 docker run --rm --pull=never --platform linux/arm64 \
+            --name "$owner" --label "$label=$owner" --network none --read-only \
+            --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \
+            --cpus 1 --memory 128m --memory-swap 128m --pids-limit 32 \
+            --entrypoint /usr/bin/unshare "$seed_id" --user /usr/bin/true

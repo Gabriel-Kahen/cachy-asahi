@@ -117,6 +117,39 @@ the exact JPEG dependency in `.PKGINFO`, and the corrected PKGBUILD digest
 in `.BUILDINFO`. The default passive audit still takes the historical
 archive and reproduces its original projection.
 
+### Viewer-enabled source successor
+
+The tested project `4.7.2-1.2` recipe disables OpenGL and rejects a
+packaged `tiffgt`. The exact filtered source already includes the
+upstream viewer and its CMake checks. Prepare the separate `4.7.2-1.3`
+recipe from the exact seven-file JPEG successor source.
+
+```sh
+python3 -I -B "$lane/viewer_recipe.py" \
+  --materialized "$reviewed_tiff12_source" --output "$fresh_tiff13_source"
+```
+
+The source receipt records exact input and output hashes. The successor
+enables OpenGL and requires an executable `tiffgt` after build and
+installation into the package directory. It preserves the existing JPEG
+and project JBIG dependencies, codec settings, and library provisions.
+The recipe declares freeglut, GLU and Mesa for the build and follows the
+vendor package by making freeglut optional at runtime.
+
+The vendor viewer ELF needs `libtiff.so.6`, `libGL.so.1`,
+`libglut.so.3` and `libc.so.6`. Asahi629 already selects ALARM
+freeglut `3.8.0-1`, GLU `9.0.3-3`, libglvnd `1.7.0-3` and Mesa
+`1:26.2.4-1`. The exact four package signatures and the vendor TIFF
+signature verified against the retained ALARM certificate. Source
+verification and host CMake generation confirmed the viewer target.
+
+The new archive still needs a locked AArch64 build and readback of the
+viewer ELF, its dependency closure and the two shared libraries. A new
+signed install and reversal must retain the Asahi graphics providers,
+exercise the scoped TIFF consumers and display the built viewer with
+the independently checked [XWayland pixel witness](../asahi629_glib_tiff/README.md).
+Keep using the original pinned inputs to replay the `4.7.2-1.2` lifecycle.
+
 The passive audit joins the original completed Asahi629 transport, seed,
 result and terminal receipts. It authenticates seven original ALARM
 signatures and checks the four provider archives, exact installed archive

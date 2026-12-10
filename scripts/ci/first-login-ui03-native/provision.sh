@@ -13,15 +13,15 @@ readonly target=/ui03-tools/scripts/ci/first-login-ui03-native
 readonly label=org.cachy-asahi.first-login-ui03-owner
 [[ $scope == build || $scope == gui ]]
 [[ $base =~ ^sha256:[0-9a-f]{64}$ && $stage == /* && $output == /* ]]
-[[ $(uname -m) == aarch64 && $(id -u) != 0 ]] || {
-    echo 'Expected a native AArch64 host and ordinary controller account' >&2
-    exit 2
-}
+bash "$slice/check_worker.sh"
 for path in "$stage" "$slice"; do
     [[ $path != *','* && $path != *$'\n'* && $(realpath -e -- "$path") == "$path" ]]
 done
-[[ $(timeout 20 docker info --format '{{.Architecture}}') =~ ^(aarch64|arm64)$ ]]
-[[ $(timeout 20 docker image inspect --format '{{.Os}}/{{.Architecture}} {{.Id}} {{len .Config.Volumes}}' "$base") == "linux/arm64 $base 0" ]]
+profile=$(timeout 20 docker image inspect --format '{{.Os}}/{{.Architecture}} {{.Id}} {{if .Config.Volumes}}{{len .Config.Volumes}}{{else}}0{{end}}' "$base")
+if [[ $profile != "linux/arm64 $base 0" ]]; then
+    printf 'UI03 worker refused: expected the selected ARM64 image without declared volumes\n' >&2
+    exit 2
+fi
 python3 -I -B "$slice/contract.py" verify "$scope" "$stage"
 mkdir -- "$output"
 

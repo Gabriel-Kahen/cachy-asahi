@@ -91,7 +91,7 @@ retrying an enrollment or trust-transition command that reported an existing loc
    package database before resuming. Inspect the managed include and trust
    state, then preview the intended operation without `--apply` before retrying.
 
-## Readiness on December 2, 2026
+## Readiness on December 10, 2026
 
 Overlay Preview 1 publishes five unsigned archives for existing installations,
 their corresponding source bundle and the tagged checksums. All seven
@@ -101,6 +101,29 @@ November 30 native AArch64 build with 4 KiB pages reproduced the exact
 `24ba05b60e2740c2e3b97e91a0e502ba17e53c9c083ea6506d7a5e9de8fb8874`.
 [Public Preview 1](https://github.com/Gabriel-Kahen/cachy-asahi/releases/tag/overlay-preview-1)
 · [Hosted Zsh rebuild](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/46342478184)
+
+On December 3, two fresh native AArch64/4 KiB containers reproduced the
+published 33,900-byte Setup8 `0.3.0-1` archive with SHA-256
+`8de3bd0cf2d9333b41925fecdef5cbfe2ec6d40c3424d90746182142e0c7dc47`.
+Both used the same reviewed 574-package build image, separate container
+identities and the stock build worker. Independent artifact readback checked
+the original bytes, both raw build records and logs, and container retirement.
+Retain those records for release assembly and collect equivalent evidence for
+the other selected archives.
+[Hosted Setup8 build pair](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/47044180912)
+
+On December 10, two fresh native AArch64/4 KiB environments rebuilt the
+same published Zsh archive using the build worker with the historical
+build path. Independent readback matched both archives, both raw provenance
+records and all 57 artifact files. The original First Login CLI public job
+log also yielded both exact raw build records with all their file and recipe
+pins verified. The original Fish job log yielded both build records and
+archives. Its exporter omitted the two empty package logs, which were
+reconstructed as zero-byte leaves and matched both original SHA-256 pins.
+Keep the reconstruction receipt with the Fish build evidence.
+[Hosted Zsh build pair](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/48599947125)
+· [First Login CLI pair](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/44380483393)
+· [Fish pair](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/44243507361)
 
 The verified boot-bound Preview kit prepares a four-package shell trial for
 `apple,j413` and `apple,j415`. Each unit needs its own baseline, verified

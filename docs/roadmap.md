@@ -2,6 +2,9 @@
 
 The destination is a maintained, independent CachyOS-derived ARM port for Apple Silicon covering all five requirements below. The initial overlay is an intermediate release, not full-goal completion. See [goal.md](../goal.md) for the ambition and [implementation sequence](../outline.md) for dependencies and parallel work.
 
+The [software backlog](workstreams/remaining-software-work.md) tracks the
+next engineering steps and the evidence required to close each one.
+
 [Overlay Preview 1](release/overlay-preview-1.md) publishes five opt-in packages
 for existing installations, with matching source and tagged checksums. Stable
 overlay acceptance still requires a supported Asahi composition, production

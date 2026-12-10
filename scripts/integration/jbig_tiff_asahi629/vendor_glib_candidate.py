@@ -130,7 +130,7 @@ def verify_trial(source, refs):
                 alpm_journal=groups, glib_trust={v: row["proof"] for v, row in glib["trust"].items()}, vendor=vendor)
 
 
-def assemble(evidence):
+def assemble(evidence, protected_catalog=REPO / CATALOG):
     refs, source = {}, {}
     for key, (relative, size, digest) in INPUTS.items():
         path = evidence / relative
@@ -142,7 +142,7 @@ def assemble(evidence):
     catalog_pin = I.pin(102377, "78357cbf8fe00bb1ac39467c13b65eadc8880cb62a3013d9f8737b30b0c63a2f")
     I.require(all(review["protected_catalog"][key] == value for key, value in catalog_pin.items()),
               "Catalog approval input differs from the composition audit")
-    catalog = json.loads(I.read(REPO / CATALOG, catalog_pin))
+    catalog = json.loads(I.read(protected_catalog, catalog_pin))
     start = I.read(evidence / GUEST / "rollback.lock", I.BASELINE)
     candidate, proposed = selection(start, catalog)
     I.require(decision["status"] == "UNAPPROVED" and decision["original_stock_mismatch"] == {}
@@ -237,10 +237,12 @@ def qualification():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--evidence", required=True, type=Path)
+    parser.add_argument("--protected-catalog", type=Path, default=REPO / CATALOG,
+                        help="Path to the retained, checksum-pinned protected archive catalog")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     try:
-        manifest, locks = assemble(args.evidence.resolve(strict=True))
+        manifest, locks = assemble(args.evidence.resolve(strict=True), args.protected_catalog)
         args.output.mkdir(mode=0o700)
         for name, body in locks.items():
             (args.output / name).write_bytes(body)

@@ -5,6 +5,7 @@ import io
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import sys
 import tarfile
@@ -120,11 +121,16 @@ actorfile = root / 'actor'
 commands = root / 'commands'
 with commands.open('a') as stream:
     stream.write(json.dumps(args) + '\n')
-if args[0] == 'info':
-    print('aarch64')
+if args[:2] == ['context', 'inspect']:
+    print(os.environ['ENDPOINT'])
+elif args[:2] == ['buildx', 'inspect']:
+    print('Driver: docker')
+elif args[0] == 'info':
+    print(os.environ['SERVER_CAPABILITIES'])
 elif args[:2] == ['image', 'inspect']:
     if args[-1] == base:
-        print(f'linux/arm64 {base} 0')
+        assert '{{if .Config.Volumes}}{{len .Config.Volumes}}{{else}}0{{end}}' in args[3]
+        print(f'linux/arm64 {base} ' + os.environ['BASE_VOLUMES'])
     else:
         owner = actorfile.read_text()
         if '{{.Os}}' in args[3]:
@@ -164,9 +170,16 @@ elif args[:2] != ['image', 'rm']:
 
 @unittest.skipIf(os.geteuid() == 0, 'controller requires an ordinary account')
 class ControllerTests(unittest.TestCase):
-    def simulate(self, scope, fail=False, after_commit=False):
-        with tempfile.TemporaryDirectory() as td:
+    def simulate(self, scope, fail=False, after_commit=False, refused=None):
+        with tempfile.TemporaryDirectory() as td, socket.socket(socket.AF_UNIX) as daemon:
             root = Path(td)
+            daemon.bind(str(root / 'docker.sock'))
+            endpoint = f'unix://{root / "docker.sock"}'
+            if refused == 'remote':
+                endpoint = 'tcp://other-host.example:2376'
+            capabilities = 'linux arm64 true true true true'
+            if refused == 'memory':
+                capabilities = 'linux arm64 false false true true'
             bin_dir = root / 'bin'
             bin_dir.mkdir()
             scripts = {'uname': '#!/bin/sh\necho aarch64\n', 'python3': '#!/bin/sh\nexit 0\n',
@@ -180,12 +193,21 @@ class ControllerTests(unittest.TestCase):
             result = subprocess.run(
                 ['bash', str(HERE / 'provision.sh'), scope, 'sha256:' + 'a' * 64, str(root), str(output)],
                 env=dict(os.environ, PATH=f'{bin_dir}:{os.environ["PATH"]}', FIXTURE=str(root),
+                         ENDPOINT=endpoint, SERVER_CAPABILITIES=capabilities,
+                         DOCKER_HOST='', BUILDX_BUILDER='', BUILDKIT_HOST='',
                          FAIL_PROVISION='yes' if fail else 'no', SCOPE=scope,
+                         BASE_VOLUMES='1' if refused == 'volume' else '0',
                          FAIL_AFTER_COMMIT='yes' if after_commit else 'no'),
                 capture_output=True, text=True, timeout=12)
             self.assertFalse((root / 'alive').exists())
-            self.assertIn('owned_container_absent=2', (output / 'cleanup.log').read_text())
             commands = (root / 'commands').read_text()
+            if refused:
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertFalse(output.exists())
+                self.assertIn('UI03 worker refused:', result.stderr)
+                self.assertNotIn('"create"', commands)
+                return
+            self.assertIn('owned_container_absent=2', (output / 'cleanup.log').read_text())
             self.assertIn('"--network", "none"', commands)
             self.assertNotIn('--privileged', commands)
             if fail:
@@ -211,6 +233,15 @@ class ControllerTests(unittest.TestCase):
 
     def test_bad_committed_image_readback_retires_owned_image(self):
         self.simulate('gui', after_commit=True)
+
+    def test_worker_without_resource_limits_refuses_before_creating_container(self):
+        self.simulate('build', refused='memory')
+
+    def test_remote_docker_worker_refuses_before_creating_container(self):
+        self.simulate('build', refused='remote')
+
+    def test_base_volume_refuses_before_creating_container(self):
+        self.simulate('build', refused='volume')
 
 
 if __name__ == '__main__':

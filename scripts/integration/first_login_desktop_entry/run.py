@@ -73,35 +73,27 @@ def stage(archive_path, destination, paths, expected=None):
     return sha
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--preview-packages', type=Path, required=True)
-    parser.add_argument('--ui-archive', type=Path, required=True)
-    args = parser.parse_args()
-    if os.geteuid() == 0 or not __debug__:
-        parser.error('Run as an ordinary user with Python assertions enabled.')
-    tools = ('bwrap', 'dbus-run-session', 'fish', 'gtk-launch', 'xauth', 'xdotool', 'Xvfb', 'xvfb-run', 'zsh')
-    missing = [name for name in tools if not Path('/usr/bin', name).is_file()]
-    if missing:
-        parser.error(f'Missing host tools: {", ".join(missing)}')
-    revision = subprocess.check_output(['git', '-C', str(HERE), 'rev-parse', 'HEAD'], text=True).strip()
+def run_journey(preview_packages, ui_archive):
     with tempfile.TemporaryDirectory(prefix='first-login-desktop-') as temp:
         root = Path(temp)
         payload = root / 'payload'
-        inputs = {name: stage(args.preview_packages / name, payload, paths, sha)
+        inputs = {name: stage(preview_packages / name, payload, paths, sha)
                   for name, (sha, paths) in PACKAGES.items()}
-        inputs[args.ui_archive.name] = stage(args.ui_archive, payload, UI_FILES)
+        inputs[ui_archive.name] = stage(ui_archive, payload, UI_FILES)
         shutil.copyfile(HERE / 'journey.py', root / 'journey.py')
         for name in ('home', 'runtime'):
             (root / name).mkdir(mode=0o700)
         result = root / 'result.json'
         result.touch()
+        machine_id = root / 'machine-id'
+        machine_id.write_text(os.urandom(16).hex() + '\n')
         subprocess.run([
             '/usr/bin/bwrap', '--unshare-all', '--die-with-parent', '--new-session',
             '--ro-bind', '/usr', '/usr', '--ro-bind', '/etc', '/etc',
             '--symlink', 'usr/bin', '/bin', '--symlink', 'usr/lib', '/lib',
             '--symlink', 'usr/lib', '/lib64', '--dev', '/dev', '--proc', '/proc',
-            '--tmpfs', '/tmp', '--tmpfs', '/run', '--dir', '/var',
+            '--tmpfs', '/tmp', '--tmpfs', '/run', '--tmpfs', '/var',
+            '--ro-bind', str(machine_id), '/var/lib/dbus/machine-id',
             '--ro-bind', str(payload), '/payload', '--bind', str(root / 'home'), '/journey/home',
             '--bind', str(root / 'runtime'), '/journey/runtime',
             '--ro-bind', str(root / 'journey.py'), '/journey/journey.py',
@@ -117,8 +109,22 @@ def main():
             'GSK_RENDERER': 'cairo', 'GDK_DEBUG': 'no-portals', 'GTK_A11Y': 'atspi',
             'GDK_DISABLE': 'gl,vulkan,dmabuf',
         }, stdout=sys.stderr, check=True, timeout=100)
-        print(json.dumps({'revision': revision, 'architecture': os.uname().machine,
-                          'packages': inputs, **json.loads(result.read_text())}, indent=2))
+        return {'architecture': os.uname().machine, 'packages': inputs, **json.loads(result.read_text())}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--preview-packages', type=Path, required=True)
+    parser.add_argument('--ui-archive', type=Path, required=True)
+    args = parser.parse_args()
+    if os.geteuid() == 0 or not __debug__:
+        parser.error('Run as an ordinary user with Python assertions enabled.')
+    tools = ('bwrap', 'dbus-run-session', 'fish', 'gtk-launch', 'xauth', 'xdotool', 'Xvfb', 'xvfb-run', 'zsh')
+    missing = [name for name in tools if not Path('/usr/bin', name).is_file()]
+    if missing:
+        parser.error(f'Missing host tools: {", ".join(missing)}')
+    revision = subprocess.check_output(['git', '-C', str(HERE), 'rev-parse', 'HEAD'], text=True).strip()
+    print(json.dumps({'revision': revision, **run_journey(args.preview_packages, args.ui_archive)}, indent=2))
 
 
 if __name__ == '__main__':

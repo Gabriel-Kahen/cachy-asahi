@@ -19,7 +19,7 @@ REPORT = "cachy-asahi-suspend-drain-v1"
 MACHINE_ID = re.compile(r"m2-[0-9a-f]{32}")
 NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}")
 DIGEST = re.compile(r"[0-9a-f]{64}")
-MODELS = {"apple,j413", "apple,j415"}
+MODELS = {"13-inch": "apple,j413", "15-inch": "apple,j415"}
 IDENTITY_FIELDS = ("type", "manufacturer", "model_name", "technology")
 CONTEXT_FIELDS = ["status", "present", "online"]
 NANOSECONDS = 10**9
@@ -42,16 +42,19 @@ def checked_json(path, expected, cap):
 def machine():
     compatible = metrics.read_text(Path("/sys/firmware/devicetree/base/compatible"))
     raw = compatible["raw"] if compatible["status"] == "ok" else ""
-    devices = [name for name in raw.split("\0") if name]
-    models = MODELS.intersection(devices)
-    model = next(iter(models)) if "apple,t8112" in devices and len(models) == 1 and len(set(devices)) == len(devices) else None
+    devices = raw.removesuffix("\0").split("\0")
+    models = set(MODELS.values()).intersection(devices)
+    exact = ("apple,t8112" in devices and len(models) == 1 and len(set(devices)) == len(devices)
+             and all(name and name.isascii() and name.isprintable() for name in devices))
     boot = metrics.read_text(Path("/proc/sys/kernel/random/boot_id"))
     boot_id = (boot["raw"] or "").strip()
     metrics.need(boot["status"] == "ok" and re.fullmatch(
         r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", boot_id), "Linux boot identity unavailable")
     uname = os.uname()
     return dict(architecture=uname.machine, kernel=uname.release, page_size_bytes=os.sysconf("SC_PAGE_SIZE"),
-                model=model, boot_id_sha256=metrics.pin_bytes(boot_id.encode())["sha256"])
+                model=next(iter(models)) if exact else None,
+                device_tree_compatible="\n".join(devices) if raw else None,
+                boot_id_sha256=metrics.pin_bytes(boot_id.encode())["sha256"])
 
 
 def energy_sensor(directory):
@@ -66,17 +69,29 @@ def collector():
             for path in (Path(__file__), Path(metrics.__file__))}
 
 
+def physical_machine(observed):
+    return (observed["architecture"] == "aarch64"
+            and type(observed["page_size_bytes"]) is int and observed["page_size_bytes"] == 16384
+            and observed["model"] in MODELS.values())
+
+
 def capture(args):
     metrics.need(sys.platform == "linux" and hasattr(time, "CLOCK_BOOTTIME"), "Linux boottime clock required")
     observed = machine()
     baseline, pin = checked_json(args.baseline, args.baseline_sha256, 2 * 1024**2)
-    metrics.need(baseline["schema_version"] == 1 and baseline["record_type"] == "environment-baseline"
+    metrics.need(type(baseline["schema_version"]) is int and baseline["schema_version"] == 1
+                 and baseline["record_type"] == "environment-baseline"
                  and baseline["execution_context"] == args.execution_context
+                 and type(baseline["page_size_bytes"]) is int
                  and all(baseline[key] == observed[key] for key in ("architecture", "kernel", "page_size_bytes")),
                  "baseline context, architecture, kernel or page size differs from capture")
     if observed["model"] is not None:
-        expected = {"13-inch": "apple,j413", "15-inch": "apple,j415"}.get(baseline["m2_air_size"])
+        expected = MODELS.get(baseline["m2_air_size"])
         metrics.need(expected == observed["model"], "baseline M2 Air model differs from capture")
+    if args.execution_context == "physical":
+        metrics.need(physical_machine(observed), "physical capture requires an exact AArch64 M2 Air with 16 KiB pages")
+        metrics.need(baseline.get("device_tree_compatible") == observed["device_tree_compatible"],
+                     "baseline device-tree identity differs from capture")
     sensor = energy_sensor(Path("/sys/class/power_supply") / args.battery)
     trial = dict(machine_id=args.machine_id, trial_id=args.trial_id, battery=args.battery,
                  execution_context=args.execution_context, minimum_suspended_seconds=args.minimum_suspended_seconds)
@@ -132,8 +147,7 @@ def compare(before, after, pins):
                   energy_lost_uwh=None, window_average_w=None, hardware_validation="NOT RUN",
                   energy_scope="Battery gauge difference across the full window, including awake time.",
                   operator_review="Confirm actual sleep mode, wakes, power continuity and gauge resolution.")
-    if not (trial["execution_context"] == "physical" and machine_info["architecture"] == "aarch64"
-            and machine_info["page_size_bytes"] == 16384 and machine_info["model"] in MODELS):
+    if trial["execution_context"] != "physical" or not physical_machine(machine_info):
         report["reason"] = "declared physical M2 Air with aarch64 and 16 KiB pages required"
     elif before["sensor"] != after["sensor"]:
         report["reason"] = "battery identity changed between endpoints"

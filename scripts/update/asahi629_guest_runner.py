@@ -3,10 +3,14 @@
 """Select the updater-only checkpoint on the retained Asahi629 guest controller."""
 
 import argparse
+from contextlib import ExitStack
+import fcntl
 from itertools import islice
+import os
 from pathlib import Path
 import re
 from runpy import run_path
+import stat
 import sys
 import time
 from types import SimpleNamespace
@@ -14,6 +18,8 @@ from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 SCOPE_RUNNER = HERE.parent / "integration/jbig_tiff_asahi629/runner.py"
+CAPTURE = SCOPE_RUNNER.with_name("alpm_capture.py")
+RAW_TREE = HERE.parent / "integration/asahi629_glib_recovery/raw_ext4.py"
 J = SimpleNamespace(**run_path(str(SCOPE_RUNNER)))
 E = SimpleNamespace(**run_path(str(HERE / "asahi629_guest_entry.py")))
 PLAN_KIND = "ASAHI629_INSTALLED_UPDATER_EXTENSION_UNISSUED_V1"
@@ -58,16 +64,18 @@ def replace(T, body, old, new):
 def extend(T, worker, operands, extra):
     checkpoint = b'''
             phase = "updater-checkpoint"
+            adapter = None
             try:
                 leaf = "updater-recovery/guest_entry.py"
                 adapter = pinned_module(GUEST_CODE / leaf, selected["code"][leaf])
                 updater = adapter.run(T, O, sys.modules[__name__], selected)
             except Exception as error:
-                updater = dict(kind="ASAHI629_INSTALLED_UPDATER_CHECKPOINT_V1", nonce=selected["nonce"],
-                               status="HOLD_ASAHI629_INSTALLED_UPDATER", error=str(error)[:640])
+                updater = dict(kind="%s", nonce=selected["nonce"],
+                               status="HOLD_ASAHI629_INSTALLED_UPDATER", error=str(error)[:640],
+                               inverse_journal=(None if adapter is None else adapter.held_journal(T, O.TARGET)))
             T.need(updater["status"] == "PASS_ASAHI629_INSTALLED_UPDATER_INVERSE",
                    "Owned installed updater checkpoint held")
-'''
+''' % E.KIND.encode("ascii")
     seam = b'                query(stage)\n        phase = "seal"\n'
     worker = replace(T, worker, seam, b"                query(stage)\n" + checkpoint + b'        phase = "seal"\n')
     worker = replace(T, worker, b'    commands = command_plan(O, manifest)\n',
@@ -94,7 +102,8 @@ def extend(T, worker, operands, extra):
 
 
 def source_pins(T):
-    paths = (HERE / "asahi629_guest_entry.py", Path(__file__), SCOPE_RUNNER, SCOPE_RUNNER.with_name("stage.py"))
+    paths = (HERE / "asahi629_guest_entry.py", HERE / "asahi629_inverse_alpm.py",
+             HERE / "asahi629_guest_runner.py", SCOPE_RUNNER, SCOPE_RUNNER.with_name("stage.py"), CAPTURE, RAW_TREE)
     return {str(path.relative_to(HERE.parents[1])): T.read(path, cap=128 << 10, collect=False) for path in paths}
 
 
@@ -115,6 +124,7 @@ def derive(L, base, stage, stage_pin):
     code = {name: T.read(path, base["code"][name], cap=128 << 10) for name, path in paths.items()}
     code["asahi-guest.py"], code["operands.py"] = extend(T, code["asahi-guest.py"], code["operands.py"], media)
     code[E.ENTRY] = T.read(HERE / "asahi629_guest_entry.py", cap=128 << 10)
+    code[E.INVERSE_BACKEND] = T.read(HERE / "asahi629_inverse_alpm.py", cap=128 << 10)
     plan = base | {"code": {leaf: T.pin(body) for leaf, body in code.items()}, "updater_media": media}
     record = dict(kind=PLAN_KIND, status="PREPARED_UNISSUED", authority=None, nonce=base["nonce"],
                   base=T.pin(T.encoded(base)), stage=stage_pin, source=source_pins(T), plan=T.pin(T.encoded(plan)),
@@ -158,6 +168,67 @@ def pack(L, folder, stage, base, plan, code, original, root):
     return files, aliases, directories
 
 
+def review_held_journal(T, journal):
+    if journal is None:
+        return
+    T.need(type(journal) is dict and journal.keys() == {"state", "files"}
+           and journal["state"] in {"absent", "unreadable", "present"} and type(journal["files"]) is dict
+           and journal["files"].keys() <= {"intent.json", "completed.json"}
+           and (journal["state"] == "present" or not journal["files"]), "Malformed held inverse journal capture")
+    for record in journal["files"].values():
+        T.need(type(record) is dict and record.keys() == {"pin", "hex"} and type(record["hex"]) is str
+               and re.fullmatch(r"(?:[0-9a-f]{2}){0,4096}", record["hex"])
+               and T.pin(bytes.fromhex(record["hex"])) == record["pin"], "Held inverse journal bytes differ")
+
+
+def stopped_payload(T, image, *, size, uuid, tool_pin, checkpoint):
+    capture = SimpleNamespace(**run_path(str(CAPTURE)))
+    tree_type = run_path(str(RAW_TREE))["Tree"]
+    image, tool = T.ordinary(image), T.ordinary(capture.DEBUGFS)
+    deadline = time.monotonic() + 75
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+    with ExitStack() as resources:
+        image_fd = os.open(image, flags)
+        resources.callback(os.close, image_fd)
+        before = os.fstat(image_fd)
+        T.need(stat.S_ISREG(before.st_mode) and before.st_uid == os.geteuid()
+               and before.st_nlink == 1 and before.st_size == size and not before.st_mode & 0o022,
+               "Expected the private stopped updater scratch image")
+        fcntl.flock(image_fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        header, observed_uuid = capture.ext4(T, image_fd, size)
+        T.need(observed_uuid == uuid, "Stopped updater scratch UUID differs")
+        tool_fd = os.open(tool, flags)
+        resources.callback(os.close, tool_fd)
+        tool_meta = os.fstat(tool_fd)
+        T.need(stat.S_ISREG(tool_meta.st_mode) and tool_meta.st_uid == tool_meta.st_gid == 0
+               and tool_meta.st_nlink == 1 and stat.S_IMODE(tool_meta.st_mode) == 0o755
+               and 0 < tool_meta.st_size <= 1 << 20
+               and T.pin(os.pread(tool_fd, tool_meta.st_size + 1, 0)) == tool_pin,
+               "Expected exact stopped updater debugfs tool")
+        tree = tree_type(lambda request, limit: capture.command(T, tool_fd, image_fd, request, limit, deadline))
+        lock, _ = tree.path("var/lib/pacman/db.lck", optional=True, owner=True)
+        T.need(lock is None, "Stopped updater scratch retained its ALPM lock")
+        directory, parent = tree.path(E.JOURNAL, owner=True)
+        T.need(directory[1:4] == (stat.S_IFDIR | 0o700, 0, 0), "Expected a private stopped updater journal")
+        entries = tree.entries(directory[0], parent)
+        T.need(entries.keys() == {"intent.json", "completed.json"}, "Stopped updater journal namespace differs")
+        observed = {name: T.pin(tree.ordinary(node, 4096)) for name, node in entries.items()}
+        inverse = checkpoint["inverse"]
+        T.need(observed == {"intent.json": T.pin(T.encoded(inverse["intent"])), "completed.json": inverse["completed"]}
+               and all(node[1] == stat.S_IFREG | 0o600 for node in entries.values()),
+               "Stopped updater journal bytes or permissions differ")
+        payloads = {}
+        for leaf, expected in checkpoint["payloads"]["recovery"].items():
+            entry, _ = tree.path(leaf, owner=True)
+            payloads[leaf] = T.pin(tree.ordinary(entry, expected["bytes"]))
+        T.need(payloads == checkpoint["payloads"]["recovery"], "Stopped updater payload bytes differ")
+        T.need(T.identity(before) == T.identity(os.fstat(image_fd)) == T.identity(image.lstat())
+               and T.identity(tool_meta) == T.identity(os.fstat(tool_fd)) == T.identity(tool.lstat())
+               and capture.ext4(T, image_fd, size)[0] == header,
+               "Stopped updater scratch or reader changed during readback")
+    return dict(superblock=T.pin(header), uuid=observed_uuid, journal=observed, payloads=payloads, live_lock_absent=True)
+
+
 def reviewed(L, output, plan, stage, *, held):
     T, O = L.T, L.O
     report = L.review(output, plan, held=held)
@@ -165,6 +236,8 @@ def reviewed(L, output, plan, stage, *, held):
     if held:
         T.need(row is None or row["kind"] == E.KIND and row["status"] == E.HOLD and row["nonce"] == plan["nonce"],
                "Unexpected held updater result")
+        if row is not None:
+            review_held_journal(T, row["inverse_journal"])
         return report
     T.need(row["kind"] == E.KIND and row["status"] == E.PASS and row["nonce"] == plan["nonce"]
            and row["stage"] == plan["updater_media"][E.SCOPE + E.MANIFEST]
@@ -176,6 +249,18 @@ def reviewed(L, output, plan, stage, *, held):
         "".join(f"{name} {v[0]} -> {v[1]}\n" for name, v in sorted(O.REVERSED.items())).encode())] * 2)
         and row["forward"] == dict(exit=0, elevation_count=1, pending_after=[T.pin(b"")] * 2),
         "Installed updater pending/elevation behavior differs")
+    T.need(row.get("payloads") == {phase: E.expected_payloads(phase)
+                                  for phase in ("before", "candidate", "recovery")},
+           "Exact installed updater payload evidence differs")
+    journal = row.get("inverse")
+    T.need(type(journal) is dict and journal.keys() == {"intent", "completed"}
+           and type(journal["intent"]) is dict and O.valid_pin(T, journal["intent"].get("reasons"), 64 << 10),
+           "Missing durable payload inverse journal evidence")
+    intent = E.inverse_intent(stage, plan, journal["intent"]["reasons"])
+    complete = intent | {"phase": "completed", "intent": T.pin(T.encoded(intent)), "alpm_log": row["log"],
+                         "protected": row["protected"], "payloads": row["payloads"]["recovery"]}
+    T.need(journal == {"intent": intent, "completed": T.pin(T.encoded(complete))},
+           "Payload inverse journal differs from the stopped report")
     packages = {leaf for leaf in stage["files"] if leaf.endswith(".pkg.tar.xz")}
     wanted = packages | {"candidate/candidate.db", "recovery/recovery.db"}
     project = {leaf for leaf in wanted if leaf.endswith((E.UPDATER, ".db"))}
@@ -216,7 +301,11 @@ def controller(L, folder, stage, stage_pin, expected):
 
             owns = J.with_globals(L.Controller.rehearse, copy_transport=copy, review=review,
                                   **J.image_reads(L, self.paths, actual["references"], out=self.out))
-            return owns(self, actual | {"plan": record["plan"]}, plan, authority_path, authority_digest)
+            result = owns(self, actual | {"plan": record["plan"]}, plan, authority_path, authority_digest)
+            if result["status"] == L.G.PASS:
+                result["stopped_payload"] = stopped_payload(T, self.out / "scratch.raw", size=L.O.SIZE, uuid=L.O.UUID,
+                    tool_pin=actual["tools"]["/usr/bin/debugfs"], checkpoint=result["updater_checkpoint"])
+            return result
     return ScopedController
 
 

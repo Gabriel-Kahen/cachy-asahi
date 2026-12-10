@@ -3,9 +3,9 @@
 The read-only preflight uses the actual Asahi629 reversal lock as the before
 inventory. It selects the original forward lock as the candidate and the
 reversal lock as the exact recovery inventory. Each has 629 package rows.
-The historic rehearsal started from the 261-package Minimal seed. Updating
-this 629-package before inventory through the installed updater remains
-untested.
+The base rehearsal started from the 261-package Minimal seed. The installed
+updater trial bootstrapped four runtime packages from the observed 629-package
+baseline, then operated on 633 package rows.
 
 | Package | Before and recovery | Candidate |
 | --- | --- | --- |
@@ -57,11 +57,10 @@ the three vendor signature receipts, and the before, candidate and recovery
 lock pins. The before and recovery projections are identical.
 
 This report retains the original 629-package audit and adds
-`updater_runtime_projection` with status `PROJECTED_ONLY`. Current updater
-TEST signing, signed candidate and recovery repositories, actual ALPM
-dependency and transaction preparation, and installed load and recovery
-checks remain pending. In particular, exercise the CPython 3.14 `pyalpm`
-module against the selected `libalpm.so.16` under both Python versions.
+`updater_runtime_projection` with status `PROJECTED_ONLY`. The separate
+[stopped guest result](#verified-november-29-installed-updater-run) covers
+execution, including `pyalpm` against `libalpm.so.16` under both Python
+versions. Issue fresh TEST trust for any new run.
 
 ## Unselected inputs
 
@@ -136,10 +135,10 @@ unshare --user --map-root-user --net -- python3 -I -B scripts/update/asahi629_re
   --updater "$UPDATER_ARCHIVE" --updater-runtime "$Q3_VENDOR_MEDIA"
 ```
 
-This receipt qualifies the signed package-database round trip. The
-installed updater, AArch64 runtime ABI, payload rollback, hook behavior,
-and actual boot and session recovery still need execution. A coordinated
-Apple platform update also needs its own protected transition inputs.
+This receipt qualifies the signed package-database round trip. See the
+later installed guest result for the signed Pacman payload round trip.
+A coordinated Apple platform update needs its own protected transition
+inputs and boot/session observations.
 
 ## Payload and AArch64 userspace checks
 
@@ -323,7 +322,108 @@ The offline initramfs control used the exact retained stock image, the
 retained generated image, and the genuine successful mkinitcpio output.
 The corrected helper accepted an unchanged stock image without a rebuild,
 refused metadata-only and payload drift without a verified hook, and
-restored the original exactly after the verified regeneration. The
-configured installed updater CLI returned zero in the first guest.
-The full installed inverse and post-recovery boot/session observation
-remain open.
+restored the original exactly after the verified regeneration.
+
+### Verified November 29 installed updater run
+
+A later offline AArch64 guest with 16 KiB pages passed the installed
+`arch-update 4.4.2-3` forward action as UID 1000 and restored the predecessor
+with a separate signed Pacman payload transaction. The stopped receipt
+verified all 633 package rows and install reasons, the 362 protected paths,
+all 24 installed updater code files and the Python/PyALPM runtime under the
+predecessor, candidate and restored versions. The guest powered off
+naturally. A second read independently reproduced the same receipt.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Retired owner terminal | `13d0ba1a6c583fac146e3ee2bf8597e20f55fb49878fc668980e69aba0343a20` |
+| Stopped 64 MiB result filesystem | `79a28e2271949a084eac47ae1e359e19f792c3703fac3061815d4f943fea0d25` |
+| Independent stopped readback | `e0966e3db51636c7e6d0a608654b14b300228d3364935c2a3c5a5a493d3a8f1b` |
+
+The next checkpoint revision also requires five selected installed payload
+pins before the update, at the candidate and after recovery. The pins come
+from the exact detached-signature-verified vendor archives in the review
+stage. They cover NetworkManager, Perl and Python executables and the
+interpreter libraries. The guest streams each installed file through the
+existing pin verifier. Stopped receipt review compares all three maps
+against the selected archive-member pins. The five-file witness is ready
+for a fresh guarded run. Its fixture controls include leaving same-length
+candidate bytes behind after recovery.
+
+### December 3 exact-payload successor
+
+The refreshed TEST packet passed both QEMU-denied preboot replays with the
+same selected command and at least 2.35 GiB of headroom under the 6 GiB cap.
+The live guest booted and mounted the resized root. Three host full-memory
+PSI samples of 3.10%, 3.10% and 3.26% triggered the existing watchdog
+before an updater checkpoint. The actor peaked at 2,468,163,584 bytes
+with zero actor swap or memory-limit events. The same samples recorded
+183.6 MiB in host-wide swap-out increments.
+
+Independent stopped custody verified two empty actor scans and a clean
+result filesystem with no guest report. The custody receipt SHA-256 is
+`70af0ea4a8a30f80d3804910e4bfe42559b156e32001c9442f003fc5d0bfd7d9`.
+Reaching the installed payload checkpoint still needs a fresh run.
+
+### Installed recovery companion and remaining exercises
+
+The signed `cachy-asahi-update-recover 0.1.0-1` package passed its
+install, `apply-db-only` and removal lifecycle in a mapped disposable
+namespace. A debugger stopped a later execution with SIGKILL after
+`alpm_trans_commit` returned zero and before the command could verify
+and publish completion. Independent stopped readback confirmed the exact
+predecessor, unchanged records outside the selection, and three downgrade
+actions. An actual retry refused and preserved the in-progress journal,
+database action log and ALPM lock. The stopped interruption receipt SHA-256
+is `127b0272fe3a5601ba40fe6d5c73f2f6e3bca9f849ea7ed640a2d6174d58983f`.
+[Exact inverse runbook](ASAHI629_INVERSE_REHEARSAL.md)
+
+### Payload inverse source checkpoint V3
+
+The V3 guest checkpoint packs the updater adapter and exact libalpm
+backend in the nonce-bound boot plan. The backend opens a single locked
+transaction in the owned offline AArch64/16 KiB guest after the
+file-repository preview. It loads the three pinned vendor-signed
+predecessor archives, refuses other targets or questions, and keeps
+payload, hook and scriptlet processing enabled. It verifies the
+candidate and predecessor inventories, package reasons and selected
+installed payload bytes while the lock is held. After release, the
+remaining checks verify the exact protected paths, initramfs, package
+records, runtime and transaction log.
+
+The guest writes and flushes `intent.json` before commit on the selected
+clone, then records `completed.json` after the readbacks. A new attempt
+refuses an existing journal. A natural HOLD copies any bounded partial or
+complete journal bytes into the result before the owner retires media.
+A pressure stop or power loss can preempt that export. Preserve the
+owned scratch image and terminal receipt on interruption. The stopped
+result reader requires the exact V3 journal before accepting a V3 PASS.
+After a natural guest exit, the controller independently reopens the
+clean scratch filesystem with its selected read-only debugfs binary.
+It verifies both journal files, the five actual predecessor payload
+files, and absence of the ALPM lock before retiring the clone. Its
+stopped payload observation belongs to the actor report.
+The shipped companion `0.1.0-1` still provides its reviewed database-only
+entry. This checkpoint exercises prospective payload recovery source.
+
+For a fresh run, select the exact reviewed Asahi629 seed and base
+control image, the independent control and boot receipts, and the R132
+AArch64 transaction Image and config. Assemble a fresh independently
+verified Preview TEST transport with its five package signatures and
+original vendor operands. Stage the updater archive, its three pinned
+vendor runtime archives, and the two separately TEST-signed file
+repositories with their six exact vendor-signed maintenance archives.
+Issue a fresh nonce only after reprojecting the exact V3 source and media
+pins. The 3,072 MiB cache-none host profile needs its own issued selection,
+cold and warm QEMU-denial receipts, an exclusive quiet slot, at least
+24 GiB free and the unchanged memory and pressure guards. A different
+runner must enforce the same boundaries and attest its input/runtime
+identity independently.
+
+After a verified live V3 inverse, stage a separate controlled interruption
+and second boot of the stopped restored image. Observe the post-recovery
+ordinary-user session and record whether it actually reached the selected
+expected state. Use a separately bound transition and boot fixture for
+protected Asahi platform changes. V3 guest execution, installed successor
+qualification, interruption with actual payloads, boot/session and
+physical Apple recovery remain open.

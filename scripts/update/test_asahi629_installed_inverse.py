@@ -56,5 +56,20 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(other.read_bytes(), b"owner evidence")
 
 
+class HookEvidenceTests(unittest.TestCase):
+    def test_scriptlet_event_is_collected_and_bounded(self):
+        backend = C.ALPM
+        session = backend.Session(None, None, None, {})
+        event = backend.Scriptlet(backend.SCRIPTLET_INFO, b"hook line\n")
+        pointer = backend.C.cast(backend.C.byref(event), backend.C.POINTER(backend.C.c_int))
+        session.record_event(None, pointer)
+        self.assertEqual(session.scriptlet_output, b"hook line\n")
+        self.assertFalse(session.rejected)
+        event.line = b"x" * (2 << 20)
+        session.record_event(None, pointer)
+        self.assertEqual(session.scriptlet_output, b"hook line\n")
+        self.assertTrue(session.rejected)
+
+
 if __name__ == "__main__":
     unittest.main()

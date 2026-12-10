@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Prepare and commit the fixed Asahi629 inverse in a disposable ALPM database."""
+"""Prepare and commit the fixed Asahi629 inverse under one ALPM lock."""
 
 from contextlib import contextmanager
 import ctypes as C
@@ -11,7 +11,6 @@ import stat
 
 
 HERE = Path(__file__).resolve().parent
-REVERSED = run_path(str(HERE.parent / "install/asahi629_trial/operands.py"))["REVERSED"]
 ARCH = b"aarch64"
 LIBRARY = "/usr/lib/libalpm.so.16"
 FLAGS = (1 << 6) | (1 << 7) | (1 << 10)  # DBONLY, NOHOOKS, NOSCRIPTLET
@@ -41,6 +40,20 @@ List = C.POINTER(Node)
 Node._fields_ = [("data", C.c_void_p), ("prev", List), ("next", List)]
 
 
+class Question(C.Structure):
+    _fields_ = [("type", C.c_int), ("answer", C.c_int)]
+
+
+Ask = C.CFUNCTYPE(None, C.c_void_p, C.POINTER(Question))
+Log = C.CFUNCTYPE(None, C.c_void_p, C.c_int, C.c_void_p, C.c_void_p)
+Event = C.CFUNCTYPE(None, C.c_void_p, C.POINTER(C.c_int))
+SCRIPTLET_INFO = 17  # alpm_event_type_t on libalpm 16.0.1
+
+
+class Scriptlet(C.Structure):
+    _fields_ = [("type", C.c_int), ("line", C.c_char_p)]
+
+
 def library():
     lib = C.CDLL(LIBRARY)
     handle, code, text = C.c_void_p, C.c_int, C.c_char_p
@@ -53,7 +66,12 @@ def library():
         "alpm_option_set_gpgdir": (code, [handle, text]),
         "alpm_option_set_logfile": (code, [handle, text]),
         "alpm_option_add_architecture": (code, [handle, text]),
+        "alpm_option_add_hookdir": (code, [handle, text]),
+        "alpm_option_set_default_siglevel": (code, [handle, code]),
         "alpm_option_set_local_file_siglevel": (code, [handle, code]),
+        "alpm_option_set_questioncb": (code, [handle, Ask, handle]),
+        "alpm_option_set_logcb": (code, [handle, Log, handle]),
+        "alpm_option_set_eventcb": (code, [handle, Event, handle]),
         "alpm_get_localdb": (handle, [handle]),
         "alpm_db_get_pkgcache": (List, [handle]),
         "alpm_pkg_get_name": (text, [handle]),
@@ -85,10 +103,31 @@ def library():
 
 
 class Session:
-    def __init__(self, lib, handle, lock, lock_identity):
-        self.lib, self.handle, self.lock, self.lock_identity = lib, handle, lock, lock_identity
+    def __init__(self, lib, handle, lock, scope):
+        self.lib, self.handle, self.lock = lib, handle, lock
+        self.lock_identity = None
+        self.scope = scope
         self.state = "locked"
         self.archives = {}
+        self.rejected = False
+        self.scriptlet_output = bytearray()
+
+    def reject_question(self, _context, question):
+        question.contents.answer = 0
+        self.rejected = True
+
+    def check_log(self, _context, level, _message, _arguments):
+        if level & 1:  # ALPM_LOG_ERROR
+            self.rejected = True
+
+    def record_event(self, _context, event):
+        if event.contents.value != SCRIPTLET_INFO:
+            return
+        line = C.cast(event, C.POINTER(Scriptlet)).contents.line
+        if line is None or len(self.scriptlet_output) + len(line) > 2 << 20:
+            self.rejected = True
+            return
+        self.scriptlet_output.extend(line)
 
     def check_lock(self):
         need(self.state != "closed" and trusted_path(self.lock) == self.lock_identity,
@@ -115,6 +154,7 @@ class Session:
                 if free_items is not None:
                     self.lib.alpm_list_free_inner(details, C.cast(free_items, C.c_void_p))
                 self.lib.alpm_list_free(details)
+        need(not self.rejected, operation + ": ALPM reported an error or asked a question")
 
     def package_rows(self, node, maximum):
         versions, reasons = {}, {}
@@ -165,11 +205,12 @@ class Session:
         self.check_lock()
         need(self.state == "locked", "ALPM inverse can only be prepared once")
         self.state = "preparing"
-        need(type(archives) is dict and archives.keys() == REVERSED.keys(), "Expected the exact three inverse targets")
+        need(type(archives) is dict and archives.keys() == self.scope.keys(),
+             "Expected the exact three inverse targets")
         installed, _ = self.inventory()
         wanted = {}
         for name, (version, path) in sorted(archives.items()):
-            predecessor, candidate = REVERSED[name]
+            predecessor, candidate = self.scope[name]
             need(version == predecessor and installed.get(name) == candidate
                  and self.lib.alpm_pkg_vercmp(version.encode(), candidate.encode()) < 0,
                  "Expected the exact descending Asahi629 versions")
@@ -187,12 +228,12 @@ class Session:
         need(all(trusted_path(file) == pin for file, pin in self.archives.items()),
              "Prepared ALPM package files changed before commit")
         self.state = "commit-started"
-        self.transaction_call(self.lib.alpm_trans_commit, "Commit database-only ALPM inverse")
+        self.transaction_call(self.lib.alpm_trans_commit, "Commit signed ALPM inverse")
         self.state = "committed"
 
 
 @contextmanager
-def locked(root: Path, trust: Path, log: Path):
+def locked(root: Path, trust: Path, log: Path, *, payload_scope=None):
     """Use one real ALPM lock for candidate observation, prepare, commit and readback."""
     need(os.getuid() == os.geteuid() == 0 and root != Path("/"), "Expected owned disposable root")
     db = root / "var/lib/pacman"
@@ -200,12 +241,24 @@ def locked(root: Path, trust: Path, log: Path):
         trusted_path(path, directory=True)
     if log.exists() or log.is_symlink():
         trusted_path(log)
+    if payload_scope is None:
+        scope = run_path(str(HERE.parent / "install/asahi629_trial/operands.py"))["REVERSED"]
+        flags = FLAGS
+    else:
+        need(root == Path("/trial-scratch") and root.is_mount()
+             and root.stat().st_dev != Path("/").stat().st_dev and os.uname().machine == "aarch64"
+             and os.sysconf("SC_PAGE_SIZE") == 16384 and set(os.listdir("/sys/class/net")) == {"lo"}
+             and set(payload_scope) == {"networkmanager", "perl", "python"},
+             "Payload inverse requires the owned offline 16 KiB guest target")
+        scope, flags = payload_scope, 0
     lib = library()
+    if payload_scope is not None:
+        need(lib.alpm_version() == b"16.0.1", "Expected exact payload observer libalpm ABI")
     error = C.c_int()
     handle = lib.alpm_initialize(os.fsencode(root), os.fsencode(db), C.byref(error))
     need(handle, "Initialize private libalpm: " + lib.alpm_strerror(error.value).decode())
     lock = db / "db.lck"
-    session = Session(lib, handle, lock, None)
+    session = Session(lib, handle, lock, scope)
     started = False
     try:
         for method, value in ((lib.alpm_option_set_gpgdir, os.fsencode(trust)),
@@ -213,10 +266,25 @@ def locked(root: Path, trust: Path, log: Path):
                               (lib.alpm_option_add_architecture, ARCH),
                               (lib.alpm_option_set_local_file_siglevel, REQUIRED_PACKAGE_SIGNATURE)):
             session.check(method(handle, value), "Configure fixed ALPM inverse")
-        session.check(lib.alpm_trans_init(handle, FLAGS), "Acquire ALPM database lock")
+        if payload_scope is not None:
+            hooks = root / "etc/pacman.d/hooks"
+            if hooks.exists() or hooks.is_symlink():
+                trusted_path(hooks, directory=True)
+            session.question_callback = Ask(session.reject_question)
+            session.log_callback = Log(session.check_log)
+            session.event_callback = Event(session.record_event)
+            for method, value in ((lib.alpm_option_add_hookdir, os.fsencode(hooks)),
+                                  (lib.alpm_option_set_default_siglevel, REQUIRED_PACKAGE_SIGNATURE)):
+                session.check(method(handle, value), "Configure payload ALPM inverse")
+            session.check(lib.alpm_option_set_questioncb(handle, session.question_callback, None),
+                          "Refuse ALPM payload questions")
+            session.check(lib.alpm_option_set_logcb(handle, session.log_callback, None), "Capture ALPM payload errors")
+            session.check(lib.alpm_option_set_eventcb(handle, session.event_callback, None),
+                          "Capture bounded ALPM scriptlet output")
+        session.check(lib.alpm_trans_init(handle, flags), "Acquire ALPM database lock")
         started = True
         session.lock_identity = trusted_path(lock)
-        need(lib.alpm_trans_get_flags(handle) == FLAGS, "Unexpected ALPM transaction flags")
+        need(lib.alpm_trans_get_flags(handle) == flags, "Unexpected ALPM transaction flags")
         yield session
     finally:
         try:

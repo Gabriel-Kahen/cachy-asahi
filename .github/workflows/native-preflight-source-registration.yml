@@ -19,6 +19,13 @@ jobs:
       SOURCE_COMMIT: a113f522e6f17ac86daf82193442485e88b69316
       PACKET_SHA256: 6892cec93380a9773ecd8b4905227fa5aefb4b3796f68271025166d7a6d5d7e3
     steps:
+      - name: Check out the selected installer archive reader
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          path: .ci-inputs/native-preflight-review
+          sparse-checkout: scripts/install/native_preflight_registration
+          fetch-depth: 1
+          persist-credentials: false
       - name: Check out the canonical installer source
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
         with:
@@ -30,6 +37,17 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: '3.14'
+      - name: Verify the retained archive with the selected reader
+        id: archive
+        run: |
+          set -euo pipefail
+          source_repo="$GITHUB_WORKSPACE/.ci-inputs/native-preflight-source"
+          reader="$GITHUB_WORKSPACE/.ci-inputs/native-preflight-review/scripts/install/native_preflight_registration"
+          archive_ref=refs/tags/archive/installer-preflight-source-2026-12-03
+          git -C "$source_repo" fetch --depth=2 --no-tags origin "$archive_ref:$archive_ref"
+          python -I -B "$reader/inspect_archive.py" --repository "$source_repo" --verify-tag
+          CACHY_ASAHI_ARCHIVE_TEST_REPO="$source_repo" \
+            python -I -B -Werror::ResourceWarning "$reader/test_registration.py" ArchiveAudit
       - name: Verify the canonical Git source and packet
         id: verify
         working-directory: .ci-inputs/native-preflight-source
@@ -65,6 +83,7 @@ jobs:
       - name: Record source-only evidence
         if: ${{ always() }}
         env:
+          ARCHIVE_OUTCOME: ${{ steps.archive.outcome }}
           VERIFY_OUTCOME: ${{ steps.verify.outcome }}
           CLEANUP_OUTCOME: ${{ steps.cleanup.outcome }}
           RECEIVER_OUTCOME: ${{ steps.receiver.outcome }}
@@ -73,6 +92,7 @@ jobs:
             printf '### Native preflight source-only evidence\n\n'
             printf -- '- Source commit `%s`\n' "$SOURCE_COMMIT"
             printf -- '- Canonical packet SHA-256 `%s`\n' "$PACKET_SHA256"
+            printf -- '- Retained archive audit and reader controls — %s\n' "$ARCHIVE_OUTCOME"
             printf -- '- Git and packet verification — %s\n' "$VERIFY_OUTCOME"
             printf -- '- Cleanup models (11 selected) — %s\n' "$CLEANUP_OUTCOME"
             printf -- '- Receiver controls (37 selected) — %s\n\n' "$RECEIVER_OUTCOME"
