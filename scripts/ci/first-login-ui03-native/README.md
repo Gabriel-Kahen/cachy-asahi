@@ -114,6 +114,32 @@ but ordinary-user `unshare` and Bubblewrap both failed in its default offline
 container. The container was removed and confirmed absent twice. That worker
 is unsuitable under the current configuration.
 
+The [December 10 hosted ARM64 probe](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/48600042747)
+reached a 4 KiB worker whose Docker daemon reported all required resource
+controls. A host `unshare --user` succeeded. The ordinary user in the selected
+offline Docker container received `Operation not permitted` and both container
+absence checks passed. The Docker lane requires an executor that supports the
+existing profile.
+
+## Run the staged GUI in a native host namespace
+
+On a dedicated native worker that supports an ordinary-user nested Bubblewrap
+session, the graphical journey can run against an independently prepared exact
+636-package root tree. The launcher binds that tree read-only and verifies the
+GUI lock and staged input payloads from inside the namespace. It binds a source
+snapshot matching the current commit and verifies the independently selected UI
+archive hash before launching the existing desktop-entry journey. A generated
+machine ID is private to its temporary session.
+
+```sh
+python3 -I -B "$slice/host_gui.py" run \
+  "$REVIEWED_GUI_ROOT" "$STAGE" "$REPRODUCED_UI_ARCHIVE" "$REVIEWED_UI_SHA"
+```
+
+This path requires the exact graphical root and staged media in advance.
+Its receipt covers the ordinary user's staged GUI journey. The native build
+pair and signed ALPM installation/removal each need their own run.
+
 Run portable controls with `python3 -I -B scripts/ci/first-login-ui03-native/test_contract.py -v`.
 These exercise the profile and archive gates and simulated container control.
 They supply no native provision, graphical ARM, signed UI lifecycle or hardware
