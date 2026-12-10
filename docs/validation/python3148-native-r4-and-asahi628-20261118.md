@@ -15,6 +15,21 @@ regression test reproduced the failure and verified that the corrected
 code stages the exact CPython source archive.
 [Earlier native run](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/44393779214)
 
+## December 10 independent native rebuild
+
+A second full-profile build ran on a separate hosted AArch64 runner with
+4 KiB pages. Both runs used the same 345-package builder inventory, reviewed
+recipe, epoch and checks. Independent readback verified all 860 files in
+artifact `16432554808`, the Python and Tk ELF payloads, and owned cleanup.
+The 12,909,216-byte archive matched the first build byte for byte.
+[Independent native rebuild](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/48606691216)
+
+The preceding attempt stopped during base acquisition when 26 pinned
+archive and signature pairs returned HTTP 404. The successful run fetched
+those exact bytes from the immutable public carrier and verified them
+against the original pins and signatures.
+[Acquisition diagnostic](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/48605053084)
+
 ## Disposable Asahi guest rehearsal
 
 An emulated AArch64 guest with 16 KiB pages repeated the signed stock
@@ -35,5 +50,5 @@ Independent readback checked both candidate records in the original result
 disk and confirmed twice that the guest scope and both owned containers
 had retired. The full local receipt has SHA-256
 `33ae542f82c9e4cb05c986870540bcb6878785e5563f211fd6c299f2d3f7c213`.
-The coordinated maintenance proposal remains unapproved. A second native
-build, physical M2 validation, and release approval are pending.
+The coordinated maintenance proposal remains unapproved. Physical M2
+validation and release approval are pending.

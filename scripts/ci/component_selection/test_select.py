@@ -85,6 +85,17 @@ class SelectionTests(unittest.TestCase):
                 self.assertFalse(report['groups']['full-port']['run'])
         self.assert_full(self.choose('examples/development/unreviewed.py'))
 
+    def test_production_handoff_keeps_release_controls_and_unknown_path_fallback(self):
+        handoff = 'docs/release/production-handoff.md'
+        report = self.choose(handoff)
+        self.assertEqual(report['mode'], 'narrow')
+        self.assertEqual(report['groups']['static']['matrix']['include'], [
+            {'component': 'release-package-v2', 'python': '3.14', 'tests': 7},
+        ])
+        self.assertFalse(report['groups']['full-port']['run'])
+        self.assertFalse(report['groups']['parallel']['run'])
+        self.assert_full(self.choose(handoff, 'docs/unreviewed.md'))
+
     def test_every_reviewed_path_keeps_all_declared_consumers(self):
         for path,routes in POLICY['paths'].items():
             with self.subTest(path=path):

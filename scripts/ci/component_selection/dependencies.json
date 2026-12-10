@@ -575,6 +575,11 @@
     }
   },
   "paths": {
+    "docs/release/production-handoff.md": {
+      "static": [
+        "release-package-v2"
+      ]
+    },
     "examples/development/README.md": {
       "parallel": [
         "developer"

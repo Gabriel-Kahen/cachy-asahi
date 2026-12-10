@@ -19,10 +19,12 @@ The source-intake receipt SHA-256 is
 
 The separate project archives passed recipe identity and declared-input
 checks, and their TEST-signed install and inverse passed on Asahi629 in
-an emulated ARM64/16 KiB guest. Selecting those builds still requires a
-review of package differences and distribution inputs, completion of the
-native rebuild record, an approved composition, and target qualification.
+an emulated ARM64/16 KiB guest. Each has a byte-identical native AArch64
+4 KiB build pair. Selecting those builds still requires a review of package
+differences and distribution inputs, an approved composition, and target
+qualification.
 [Project interpreter trial](../../scripts/integration/asahi629_interpreters/README.md#december-2-guarded-run)
+· [Python native build pair](../validation/python3148-native-r4-and-asahi628-20261118.md#december-10-independent-native-rebuild)
 
 ## Forward recipe custody, November 28, 2026
 
@@ -75,15 +77,16 @@ digests matched the checked-in project recipes.
 | [Python 3.14.8-1.1](../../packages/port/python3148-source-candidate/PKGBUILD) | 12,909,216 | `45b1f1791eaf19412c0bb151dc23daa00318d235e5624d433ce4b32ed2209049` | `30c8d332c80dbd2b34ac950ae46a4ead14526005ba90b33cc0efcf9cb03731fd` |
 | [Perl 5.42.3-1.3](../../packages/port/perl5423-repro-candidate/PKGBUILD) | 22,071,176 | `647c5f1d2c6965ec2e26b37e75d29c819fafa344f16002153493e9fc62121c22` | `cf0df8990ac83f48a4c29978c932922108f0e01cb6d052209934da5b01af4068` |
 
-- Python passed one full-profile native AArch64 4 KiB build and a TEST-signed
-  emulated AArch64 16 KiB swap and rollback on the 626 → 628 → 626 inventory.
+- Python passed two byte-identical full-profile native AArch64 4 KiB builds
+  and a TEST-signed emulated AArch64 16 KiB swap and rollback on the
+  626 → 628 → 626 inventory.
   The same compiled consumer ran before and during the swap, and headless Tcl
   exercised `_tkinter` on the candidate. The 629-package rollback lock has
   neither Tcl nor Tk. A full-profile trial needs explicit signed Tcl/Tk
   operands and their reverse removal. The prior trial retained both at
   `8.6.16-1`. The project package retains the `python3` and
   `python-externally-managed` provisions and omits the two matching ALARM
-  `replaces` entries. A second clean native Python build remains pending.
+  `replaces` entries.
   [Python qualification](../validation/python3148-native-r4-and-asahi628-20261118.md)
 - Perl passed two byte-identical native AArch64 4 KiB builds, a separate
   TEST-signed native ARM4K swap and rollback, and an emulated ARM16K lifecycle
