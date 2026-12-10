@@ -398,6 +398,11 @@ complete journal bytes into the result before the owner retires media.
 A pressure stop or power loss can preempt that export. Preserve the
 owned scratch image and terminal receipt on interruption. The stopped
 result reader requires the exact V3 journal before accepting a V3 PASS.
+After a natural guest exit, the controller independently reopens the
+clean scratch filesystem with its selected read-only debugfs binary.
+It verifies both journal files, the five actual predecessor payload
+files, and absence of the ALPM lock before retiring the clone. Its
+stopped payload observation belongs to the actor report.
 The shipped companion `0.1.0-1` still provides its reviewed database-only
 entry. This checkpoint exercises prospective payload recovery source.
 

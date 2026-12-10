@@ -345,7 +345,8 @@ def inverse_intent(stage, plan, reasons):
 
 def durable_record(T, path, record):
     raw = T.encoded(record)
-    with path.open("xb") as stream:
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
+    with os.fdopen(os.open(path, flags, 0o600), "wb") as stream:
         stream.write(raw)
         stream.flush()
         os.fsync(stream.fileno())

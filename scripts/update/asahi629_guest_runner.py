@@ -3,10 +3,14 @@
 """Select the updater-only checkpoint on the retained Asahi629 guest controller."""
 
 import argparse
+from contextlib import ExitStack
+import fcntl
 from itertools import islice
+import os
 from pathlib import Path
 import re
 from runpy import run_path
+import stat
 import sys
 import time
 from types import SimpleNamespace
@@ -14,6 +18,8 @@ from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 SCOPE_RUNNER = HERE.parent / "integration/jbig_tiff_asahi629/runner.py"
+CAPTURE = SCOPE_RUNNER.with_name("alpm_capture.py")
+RAW_TREE = HERE.parent / "integration/asahi629_glib_recovery/raw_ext4.py"
 J = SimpleNamespace(**run_path(str(SCOPE_RUNNER)))
 E = SimpleNamespace(**run_path(str(HERE / "asahi629_guest_entry.py")))
 PLAN_KIND = "ASAHI629_INSTALLED_UPDATER_EXTENSION_UNISSUED_V1"
@@ -97,7 +103,7 @@ def extend(T, worker, operands, extra):
 
 def source_pins(T):
     paths = (HERE / "asahi629_guest_entry.py", HERE / "asahi629_inverse_alpm.py",
-             HERE / "asahi629_guest_runner.py", SCOPE_RUNNER, SCOPE_RUNNER.with_name("stage.py"))
+             HERE / "asahi629_guest_runner.py", SCOPE_RUNNER, SCOPE_RUNNER.with_name("stage.py"), CAPTURE, RAW_TREE)
     return {str(path.relative_to(HERE.parents[1])): T.read(path, cap=128 << 10, collect=False) for path in paths}
 
 
@@ -175,6 +181,54 @@ def review_held_journal(T, journal):
                and T.pin(bytes.fromhex(record["hex"])) == record["pin"], "Held inverse journal bytes differ")
 
 
+def stopped_payload(T, image, *, size, uuid, tool_pin, checkpoint):
+    capture = SimpleNamespace(**run_path(str(CAPTURE)))
+    tree_type = run_path(str(RAW_TREE))["Tree"]
+    image, tool = T.ordinary(image), T.ordinary(capture.DEBUGFS)
+    deadline = time.monotonic() + 75
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+    with ExitStack() as resources:
+        image_fd = os.open(image, flags)
+        resources.callback(os.close, image_fd)
+        before = os.fstat(image_fd)
+        T.need(stat.S_ISREG(before.st_mode) and before.st_uid == os.geteuid()
+               and before.st_nlink == 1 and before.st_size == size and not before.st_mode & 0o022,
+               "Expected the private stopped updater scratch image")
+        fcntl.flock(image_fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        header, observed_uuid = capture.ext4(T, image_fd, size)
+        T.need(observed_uuid == uuid, "Stopped updater scratch UUID differs")
+        tool_fd = os.open(tool, flags)
+        resources.callback(os.close, tool_fd)
+        tool_meta = os.fstat(tool_fd)
+        T.need(stat.S_ISREG(tool_meta.st_mode) and tool_meta.st_uid == tool_meta.st_gid == 0
+               and tool_meta.st_nlink == 1 and stat.S_IMODE(tool_meta.st_mode) == 0o755
+               and 0 < tool_meta.st_size <= 1 << 20
+               and T.pin(os.pread(tool_fd, tool_meta.st_size + 1, 0)) == tool_pin,
+               "Expected exact stopped updater debugfs tool")
+        tree = tree_type(lambda request, limit: capture.command(T, tool_fd, image_fd, request, limit, deadline))
+        lock, _ = tree.path("var/lib/pacman/db.lck", optional=True, owner=True)
+        T.need(lock is None, "Stopped updater scratch retained its ALPM lock")
+        directory, parent = tree.path(E.JOURNAL, owner=True)
+        T.need(directory[1:4] == (stat.S_IFDIR | 0o700, 0, 0), "Expected a private stopped updater journal")
+        entries = tree.entries(directory[0], parent)
+        T.need(entries.keys() == {"intent.json", "completed.json"}, "Stopped updater journal namespace differs")
+        observed = {name: T.pin(tree.ordinary(node, 4096)) for name, node in entries.items()}
+        inverse = checkpoint["inverse"]
+        T.need(observed == {"intent.json": T.pin(T.encoded(inverse["intent"])), "completed.json": inverse["completed"]}
+               and all(node[1] == stat.S_IFREG | 0o600 for node in entries.values()),
+               "Stopped updater journal bytes or permissions differ")
+        payloads = {}
+        for leaf, expected in checkpoint["payloads"]["recovery"].items():
+            entry, _ = tree.path(leaf, owner=True)
+            payloads[leaf] = T.pin(tree.ordinary(entry, expected["bytes"]))
+        T.need(payloads == checkpoint["payloads"]["recovery"], "Stopped updater payload bytes differ")
+        T.need(T.identity(before) == T.identity(os.fstat(image_fd)) == T.identity(image.lstat())
+               and T.identity(tool_meta) == T.identity(os.fstat(tool_fd)) == T.identity(tool.lstat())
+               and capture.ext4(T, image_fd, size)[0] == header,
+               "Stopped updater scratch or reader changed during readback")
+    return dict(superblock=T.pin(header), uuid=observed_uuid, journal=observed, payloads=payloads, live_lock_absent=True)
+
+
 def reviewed(L, output, plan, stage, *, held):
     T, O = L.T, L.O
     report = L.review(output, plan, held=held)
@@ -247,7 +301,11 @@ def controller(L, folder, stage, stage_pin, expected):
 
             owns = J.with_globals(L.Controller.rehearse, copy_transport=copy, review=review,
                                   **J.image_reads(L, self.paths, actual["references"], out=self.out))
-            return owns(self, actual | {"plan": record["plan"]}, plan, authority_path, authority_digest)
+            result = owns(self, actual | {"plan": record["plan"]}, plan, authority_path, authority_digest)
+            if result["status"] == L.G.PASS:
+                result["stopped_payload"] = stopped_payload(T, self.out / "scratch.raw", size=L.O.SIZE, uuid=L.O.UUID,
+                    tool_pin=actual["tools"]["/usr/bin/debugfs"], checkpoint=result["updater_checkpoint"])
+            return result
     return ScopedController
 
 
