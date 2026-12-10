@@ -138,7 +138,8 @@ provenance.
 Use the viewer source materializer's exact seven-file recipe and receipt,
 the reviewed native builder's sorted `pacman -Q` lock, and the detached
 signatures of the four locked ALARM graphics inputs and selected project
-JBIG archive. Use the dearmored reviewed ALARM public keyring. Supply the reviewed signer fingerprint for the JBIG input.
+JBIG archive. Use the dearmored reviewed ALARM public keyring and supply
+the reviewed signer fingerprint for the JBIG input.
 
 ```sh
 python3 -I -B scripts/build/project-libraries/verify_viewer.py \

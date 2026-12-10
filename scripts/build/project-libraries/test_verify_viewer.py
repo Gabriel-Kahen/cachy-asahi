@@ -77,12 +77,11 @@ class TIFFViewerTests(unittest.TestCase):
     def test_wrong_archive_pin_precedes_recipe_and_elf_checks(self):
         with tempfile.TemporaryDirectory() as scratch:
             archive = Path(scratch) / "candidate.pkg.tar.xz"
-            archive.touch()
-            with patch.object(viewer, "package", return_value={"errors": [], "sha256": "actual"}), \
-                    patch.object(viewer, "bind_artifact") as bind:
+            archive.write_bytes(b"fixture")
+            with patch.object(viewer, "package") as inspect:
                 with self.assertRaisesRegex(ValueError, "viewer archive pin"):
                     viewer.inspect_archive(archive, "other", Path("recipe"), {}, {})
-                bind.assert_not_called()
+                inspect.assert_not_called()
 
     def test_receipt_pins_the_viewer_recipe_without_changing_legacy_plan(self):
         source = {"kind": "ASAHI629_TIFF_VIEWER_SOURCE_V1", "package": "cachy-asahi-libtiff",

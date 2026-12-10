@@ -25,7 +25,7 @@ from verify_packages import (
 SOURCE_RECEIPT = "523eb9c6aa0547b6ed3ff4c72b6b136179a5d56e99c5b0c6565a3f7034c1ad81"
 JBIG_ARCHIVE = {"bytes": 143352, "sha256": "98636579a9653b64987646ab2066fb0e4d9763ae44d52984c7d4677827a2af97"}
 ALARM_SIGNER = "68B3537F39A313B3E574D06777193F152BDBE6A6"
-# These are the exact official graphics providers pinned in the viewer source receipt.
+# These signed archives supply the graphics versions named in the source receipt.
 GRAPHICS = {
     "freeglut": ("3.8.0-1", 179092,
                  "e1c520135c3180aab2d41181479307a0cd59e92fd1e40a6d565819b1e5a3a03a",
@@ -141,23 +141,27 @@ def check_viewer(archive, members):
 
 
 def inspect_archive(archive, expected, recipe, review, rows):
-    need(archive.is_file() and not archive.is_symlink(), "ordinary TIFF viewer archive required")
-    result = package(archive)
-    need(not result["errors"], f"TIFF viewer package checks: {result['errors']}")
-    need(result["sha256"] == expected, "reviewed TIFF viewer archive pin")
-    inputs = review["input_sha256"]
-    errors = bind_artifact(review["metadata"], result, inputs["PKGBUILD"])
-    need(not errors, f"TIFF viewer archive and recipe differ: {errors}")
-    check_buildinfo(result["metadata"][".BUILDINFO"], rows)
-    members = result["members"]
-    check_notices(recipe, "libtiff", members, inputs)
-    return {
-        "archive_sha256": result["sha256"], "recipe_inputs": inputs,
-        "corresponding_source_files": check_sources(archive, "libtiff", members, inputs),
-        "libraries": {soname: check_library(archive, soname, members, required)
-                      for soname, required in LIBRARIES["libtiff"].items()},
-        "viewer": check_viewer(archive, members),
-    }
+    body = read(archive, 16 * 1024 * 1024, no_check)
+    need(body and sha(body) == expected, "reviewed TIFF viewer archive pin")
+    with tempfile.TemporaryDirectory(prefix="tiff-viewer-archive-") as scratch:
+        snapshot = Path(scratch) / archive.name
+        snapshot.write_bytes(body)
+        result = package(snapshot)
+        need(not result["errors"], f"TIFF viewer package checks: {result['errors']}")
+        need(result["sha256"] == expected, "TIFF viewer archive snapshot changed")
+        inputs = review["input_sha256"]
+        errors = bind_artifact(review["metadata"], result, inputs["PKGBUILD"])
+        need(not errors, f"TIFF viewer archive and recipe differ: {errors}")
+        check_buildinfo(result["metadata"][".BUILDINFO"], rows)
+        members = result["members"]
+        check_notices(recipe, "libtiff", members, inputs)
+        return {
+            "archive_sha256": result["sha256"], "recipe_inputs": inputs,
+            "corresponding_source_files": check_sources(snapshot, "libtiff", members, inputs),
+            "libraries": {soname: check_library(snapshot, soname, members, required)
+                          for soname, required in LIBRARIES["libtiff"].items()},
+            "viewer": check_viewer(snapshot, members),
+        }
 
 
 def main():

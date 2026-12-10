@@ -475,6 +475,8 @@ jobs:
                       test_refresh_preflight.py test_glib_compat.py; do
             python3 -I -B -Werror::ResourceWarning "$lane/$test"
           done
+          python3 -I -B -Werror::ResourceWarning -m unittest discover \
+            -s scripts/build/project-libraries -p test_verify_viewer.py
       - name: Check explicit lock and ordered suspend without a desktop session
         if: ${{ matrix.shard == 'all' || matrix.shard == 'foundation' }}
         run: |
