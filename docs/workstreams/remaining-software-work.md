@@ -38,9 +38,9 @@ the earlier evidence and decisions.
 - **Next.** The hosted ARM64 probe passed ordinary-user namespace creation
   on the host and recorded an explicit refusal inside default Docker. Provide
   a compliant native executor and read-only access to the ten retained pairs.
-  The separate host namespace launcher can exercise the staged GUI when the
-  exact 636-package root and UI archive are ready. Native builds and signed
-  ALPM lifecycle still need their own runs.
+  The standalone graphical journey also needs an independently approved
+  immutable 636-package root and the exact UI archive. Native builds and the
+  signed ALPM lifecycle require their own runs.
 - **Done when** independent readback verifies byte-identical builds and their
   complete checks. Record the signed UI package lifecycle and a separate
   ordinary-user journey launched from the installed desktop entry, covering
