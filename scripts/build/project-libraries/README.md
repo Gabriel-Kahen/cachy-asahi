@@ -132,3 +132,28 @@ distribution basis and the missing historical TIFF uvcode generator
 provenance.
 [Native builds and lifecycle evidence](../../../docs/validation/project-libraries-native-20261125.md)
 [Source and licensing design](../../../docs/workstreams/maintained-jbigkit-libtiff-project-source-filter.md)
+
+## Inspect the TIFF 4.7.2-1.3 viewer archive
+
+Use the viewer source materializer's exact seven-file recipe and receipt,
+the reviewed native builder's sorted `pacman -Q` lock, and the detached
+signatures of the four locked ALARM graphics inputs and selected project
+JBIG archive. Use the dearmored reviewed ALARM public keyring. Supply the reviewed signer fingerprint for the JBIG input.
+
+```sh
+python3 -I -B scripts/build/project-libraries/verify_viewer.py \
+  --archive "$candidate" --archive-sha256 "$candidate_sha256" \
+  --recipe "$viewer_recipe" --source-receipt "$viewer_source_receipt" \
+  --builder-lock "$inventory" --builder-lock-sha256 "$inventory_sha256" \
+  --graphics-cache "$graphics_inputs" --alarm-keyring "$alarm_keyring" \
+  --jbig "$project_jbig" --jbig-signature "$project_jbig_sig" \
+  --project-keyring "$jbig_keyring" --project-signer "$jbig_fingerprint"
+```
+
+The reader checks the archive against the exact source, complete BUILDINFO
+lock, signed graphics inputs and 143,352-byte Minimal206 project JBIG
+archive. It checks the TIFF library SONAMEs and requires a regular executable
+AArch64 `usr/bin/tiffgt` with direct dependencies on libtiff, libGL and GLUT.
+The result is passive archive evidence. Keep the native worker's original
+build and test records and the signed installation and reversal receipts for
+their respective gates.
