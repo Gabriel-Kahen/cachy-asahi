@@ -121,24 +121,18 @@ offline Docker container received `Operation not permitted` and both container
 absence checks passed. The Docker lane requires an executor that supports the
 existing profile.
 
-## Run the staged GUI in a native host namespace
+## Native host namespace GUI status
 
-On a dedicated native worker that supports an ordinary-user nested Bubblewrap
-session, the graphical journey can run against an independently prepared exact
-636-package root tree. The launcher binds that tree read-only and verifies the
-GUI lock and staged input payloads from inside the namespace. It binds a source
-snapshot matching the current commit and verifies the independently selected UI
-archive hash before launching the existing desktop-entry journey. A generated
-machine ID is private to its temporary session.
+The host namespace path is on hold. The worker must bind an independently
+approved immutable root identity before running the root's Python interpreter.
+The 636-package inventory and read-only namespace bind leave the root's file
+identity unverified. A future launcher also needs to validate the native GUI
+receipt and the selected archive digest reported by the journey in both the
+actor and controller.
 
-```sh
-python3 -I -B "$slice/host_gui.py" run \
-  "$REVIEWED_GUI_ROOT" "$STAGE" "$REPRODUCED_UI_ARCHIVE" "$REVIEWED_UI_SHA"
-```
-
-This path requires the exact graphical root and staged media in advance.
-Its receipt covers the ordinary user's staged GUI journey. The native build
-pair and signed ALPM installation/removal each need their own run.
+The [standalone desktop-entry journey](../../integration/first_login_desktop_entry/README.md)
+remains available on a suitable host. Native reproducibility and signed ALPM
+installation and removal require their own runs.
 
 Run portable controls with `python3 -I -B scripts/ci/first-login-ui03-native/test_contract.py -v`.
 These exercise the profile and archive gates and simulated container control.
