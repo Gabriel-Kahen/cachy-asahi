@@ -117,13 +117,40 @@ same published Zsh archive using the build worker with the historical
 build path. Independent readback matched both archives, both raw provenance
 records and all 57 artifact files. The original First Login CLI public job
 log also yielded both exact raw build records with all their file and recipe
-pins verified. The original Fish job log yielded both build records and
-archives. Its exporter omitted the two empty package logs, which were
-reconstructed as zero-byte leaves and matched both original SHA-256 pins.
-Keep the reconstruction receipt with the Fish build evidence.
+pins verified.
 [Hosted Zsh build pair](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/48599947125)
 · [First Login CLI pair](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/44380483393)
-· [Fish pair](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/44243507361)
+
+Use the December 10 Fish and optional Hyprland pairs as the primary build
+evidence. Each pair ran in two clean containers on one `ubuntu-24.04-arm`
+AArch64 runner with 4 KiB pages. Independent readback verified both original
+archives, complete raw worker file and recipe bindings, build inventories,
+and image and volume retirement.
+
+- Fish config `0.1.0-2` used the 341-package inventory and runner image
+  `20261129.199.1`. Both 5,516-byte archives match the published SHA-256
+  `6dee81130f3ba3e570791cf079d2152893461ec27fa6e2e34a3d614986f9a949`.
+  Workflow source `14253c65ce17669c63a2ef08a95f6a88e15f1c29` retained
+  both actual makepkg check logs and both actual zero-byte package logs
+  in artifact `16431727860`.
+  [Hosted Fish build pair](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/48602840372)
+- Optional Hyprland settings `0.1.0-3` used the 349-package inventory and
+  runner image `20261207.207.1`. Both 15,409-byte archives match the
+  published SHA-256
+  `c920fb0b9bec7370f94faaa4eabaff4b00bfea55310b5970b61935dfe9ed69c1`.
+  Workflow source `903286459b239172ef4ee6792a24a9e7bcc0a4d7` retained
+  both original compressed archives and complete worker records in
+  artifact `16432441392`.
+  [Hosted Hyprland build pair](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/48601572993)
+
+Keep the historical Fish build records and archives, including the receipt
+for the two zero-byte package logs reconstructed from their original
+SHA-256 pins after the exporter omitted them. Retain the earlier Hyprland
+component record and its isolated TEST-signed lifecycle evidence. Production
+signing, native 16 KiB testing and supported-target installation and recovery
+have their own evidence requirements.
+[Original Fish pair](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/44243507361)
+· [Historical Hyprland component](../validation/hyprland03-native-20261108.md)
 
 The verified boot-bound Preview kit prepares a four-package shell trial for
 `apple,j413` and `apple,j415`. Each unit needs its own baseline, verified
@@ -140,8 +167,8 @@ The independent project-signer check refused that database.
 [Recipient verification](endpoint-client.md)
 
 Production still needs the approved supported Asahi composition and recovery
-set, release-bound records from both Air sizes, and the full stable build
-evidence for the selected packages. Name human signing custodians, exercise
+set, release-bound records from both Air sizes, and stable-gate assembly for
+the exact selected package set. Name human signing custodians, exercise
 offline key recovery and revocation, and select the production HTTPS origin,
 retention coverage and authenticated trust channel before promotion.
 [Stable gate format](interface.md#stable-gate-envelope-version-1)
