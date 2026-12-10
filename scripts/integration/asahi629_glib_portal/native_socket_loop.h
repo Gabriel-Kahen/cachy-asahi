@@ -1,16 +1,18 @@
 /* SPDX-License-Identifier: MIT */
-/* Exact post-frame release and observation sync for the native-only route. */
+/* Bounded release and sync on the same connection as the frame witness. */
 #include <sys/ioctl.h>
 #include <time.h>
-
-static bool still_mapped(const struct surface *surface);
 
 enum poll_step { KEEP_READING, RELEASED, EXPIRED, IO_FAILED };
 
 static void progress(const char *stage)
 {
+#ifdef PORTAL_SYNC_PROGRESS
     fprintf(stderr, "ASAHI629_WAYLAND_PROGRESS_V1 %s\n", stage);
     fflush(stderr);
+#else
+    (void)stage;
+#endif
 }
 
 static uint64_t clock_ms(void)

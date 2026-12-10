@@ -20,6 +20,8 @@ CAPSULE = SimpleNamespace(**run_path(str(REPO / (P.FUSE + "screencast_capsule.py
 C = SimpleNamespace(**run_path(str(REPO / "scripts/install/overlay583_trial/controller.py")))
 need, read, pin = PLATFORM.need, PLATFORM.read, PLATFORM.pin
 PREPARATION = "ASAHI629_CANDIDATE_GLIB_PORTAL_PREPARATION_UNISSUED_V1"
+CANDIDATE_REBIND = "ASAHI629_CANDIDATE_GLIB_PORTAL_DEVICE_REBIND_V1"
+REBIND_LEAF = "candidate-device-rebind.json"
 # The independently retained cold-generic control root used by Documents and ScreenCast.
 CONTROL = {"bytes": 1610612736, "sha256": "825613f10f54f560f78fdd9829cecd93ef967c26e37d3a6f62dc260ec9028b1c"}
 SEALED_ROOT = {"bytes": 16 << 30,
@@ -43,7 +45,7 @@ PRIOR = {"documents-stopped-pass.json": CAPSULE.DOCUMENTS_STOPPED, "candidate-ob
 GUEST_FILES = {P.LANE + "guest.py", G.PLATFORM}
 PLATFORM_SHA = "c17692f2a2ac40dec82b39eaf3b5f2ada438525745b3774c3c60d97fb169bc76"
 HOST_SOURCES = {
-    *(P.LANE + name for name in ("actor.py", "owner.py", "projection.py", "selection.py", "stopped.py")),
+    *(P.LANE + name for name in ("actor.py", "owner.py", "projection.py", "rebind.py", "selection.py", "stopped.py")),
     "scripts/install/overlay583_trial/controller.py", "scripts/install/overlay583_trial/trial.py",
     *("scripts/integration/arm16k_perl5423_vm/" + name for name in (
         "contracts.py", "runtime.py", "helper-origin.json", "frozen/owned_process.py", "frozen/independent_readback.py")),
@@ -115,6 +117,9 @@ def same_candidate(path, seal, *, owner=True):
          and stat.S_IMODE(info.st_mode) == 0o400 and (not owner or info.st_uid == os.getuid())
          and (info.st_dev, info.st_ino, info.st_size, info.st_nlink) ==
          (seal["dev"], seal["inode"], seal["bytes"], seal["nlink"]), "Sealed candidate inode changed")
+    if "rebound_times" in seal:
+        need({"mtime_ns": info.st_mtime_ns, "ctime_ns": info.st_ctime_ns} == seal["rebound_times"],
+             "Re-attested candidate timestamps changed")
     return (info.st_dev, info.st_ino, info.st_mode, info.st_size, info.st_nlink, info.st_mtime_ns, info.st_ctime_ns)
 
 
@@ -128,6 +133,25 @@ def sealed_observation(path):
     return seal
 
 
+def candidate_seal(observation, rebind=None, expected=None):
+    seal = sealed_observation(observation)
+    need((rebind is None) == (expected is None), "An independently approved candidate re-attestation digest is required")
+    if rebind is None:
+        return seal, None
+    receipt, observed = selected(rebind, expected, cap=2048, canonical=True)
+    need(type(receipt) is dict and receipt.keys() == {"kind", "historical_observation", "previous_device",
+         "current_device", "inode", "body", "times"}, "Malformed candidate re-attestation")
+    times = receipt["times"]
+    dev = receipt["current_device"]
+    need(receipt["kind"] == CANDIDATE_REBIND and receipt["historical_observation"] == OBSERVATION
+         and type(receipt["previous_device"]) is int and receipt["previous_device"] == seal["dev"]
+         and type(dev) is int and dev > 0 and dev != seal["dev"]
+         and type(receipt["inode"]) is int and receipt["inode"] == seal["inode"]
+         and receipt["body"] == SEALED_ROOT and type(times) is dict and times.keys() == {"mtime_ns", "ctime_ns"}
+         and all(type(value) is int and value > 0 for value in times.values()), "Candidate re-attestation differs")
+    return seal | {"dev": dev, "rebound_times": times}, observed
+
+
 def qemu(plan, worker):
     nonce = plan["nonce"]
     part = f"{int(nonce[:8], 16) or 1:08x}-01"
@@ -139,12 +163,18 @@ def qemu(plan, worker):
 def prepare(args):
     nonce = args.nonce or secrets.token_hex(16)
     need(re.fullmatch(r"[0-9a-f]{32}", nonce), "Expected an independent 128-bit nonce")
-    for path in (args.output, args.root, args.control, args.kernel, args.config, args.device_help,
-                 args.documents, args.observation, args.service, args.preview):
+    rebind = args.candidate_rebind
+    paths = [args.output, args.root, args.control, args.kernel, args.config, args.device_help,
+             args.documents, args.observation, args.service, args.preview]
+    if rebind is not None:
+        paths.append(rebind)
+    for path in paths:
         need(path.is_absolute() and re.fullmatch(r"/[A-Za-z0-9_./+-]+", str(path)), "Expected literal absolute paths")
     need(args.output.parent.resolve(strict=True) == args.output.parent and not os.path.lexists(args.output),
          "Expected fresh private staging output")
-    seal = sealed_observation(args.observation)
+    digest = args.candidate_rebind_sha256
+    need(digest is None or re.fullmatch(r"[0-9a-f]{64}", digest), "Expected a lowercase candidate re-attestation SHA-256")
+    seal, rebind_pin = candidate_seal(args.observation, rebind, digest)
     same_candidate(args.root, seal)
     need(args.control.resolve(strict=True) == args.control and args.control.is_file()
          and args.control.stat().st_size == CONTROL["bytes"], "Selected control root geometry differs")
@@ -183,11 +213,15 @@ def prepare(args):
         stage_file(source_path, stage / "successor" / role, {"bytes": size, "sha256": digest})
     for leaf, source_path in (("documents-stopped-pass.json", args.documents), ("candidate-observation.json", args.observation)):
         stage_file(source_path, stage / leaf, PRIOR[leaf])
+    previous = {"service": service_pin, "preview_transport": preview_pin, **PRIOR}
+    if rebind_pin is not None:
+        stage_file(rebind, stage / REBIND_LEAF, rebind_pin)
+        previous[REBIND_LEAF] = rebind_pin
     write(stage / "code/plan.json", wire(plan))
     write(stage / "boot-init.sh", boot)
     prepared = {"kind": PREPARATION, "authority": "UNISSUED", "nonce": nonce, "plan": pin(wire(plan)),
                 "root": {"path": str(args.root), "seal": seal}, "control": {"path": str(args.control), "pin": CONTROL},
-                "previous": {"service": service_pin, "preview_transport": preview_pin, **PRIOR},
+                "previous": previous,
                 "boot": pin(boot), "host_sources": host_sources(), "actor_image": CAPSULE.ACTOR, "expected_qemu": argv,
                 "qemu_sha256": CAPSULE.argv_digest(argv), "guest_launches": 0}
     write(args.output / "preparation.json", wire(prepared))
@@ -199,6 +233,8 @@ def main():
     for name in ("device-help", "kernel", "config", "root", "control", "documents", "observation", "service", "preview", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--nonce")
+    parser.add_argument("--candidate-rebind", type=Path)
+    parser.add_argument("--candidate-rebind-sha256")
     parser.add_argument("--profile", choices=P.PROFILES, default=P.COMBINED)
     print(wire(prepare(parser.parse_args())).decode("ascii"), end="")
 

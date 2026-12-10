@@ -41,7 +41,7 @@ BASE = {
     "scripts/virtual/common.py", "scripts/virtual/gbm_probe.c",
     LANE + "diagnostics.py",
 }
-SURFACE = {LANE + "surface.c", LANE + "surface_session.py"}
+SURFACE = {LANE + "surface.c", LANE + "surface_session.py", LANE + "native_socket_loop.h"}
 
 
 def pin(raw):
@@ -64,7 +64,7 @@ def project(root, profile=COMBINED):
     if profile not in PROFILES:
         raise ValueError("Unknown candidate portal profile")
     if profile == NATIVE_ONLY:
-        return native_profile(project(root, COMBINED), root)
+        return native_profile(project(root, COMBINED))
     combined = profile == COMBINED
     kind = KIND if combined else SCREENCAST_KIND
     donors = {}
@@ -195,7 +195,9 @@ def project(root, profile=COMBINED):
 
     preflight = sdk(donors[PORTAL + "preflight.py"].decode(), combined)
     preflight = once(preflight, '"/usr/bin/pacman", "-Q"', LOCAL_PACMAN + '"-Q"')
-    stage_sources = (LANE + "surface_session.py", LANE + "diagnostics.py") if combined else (LANE + "diagnostics.py",)
+    stage_sources = [LANE + "diagnostics.py"]
+    if combined:
+        stage_sources.extend((LANE + "surface_session.py", LANE + "native_socket_loop.h"))
     source_row = '"scripts/virtual/common.py", "scripts/integration/qt629_atspi_probe/run.py",'
     preflight = once(preflight, source_row, source_row + "\n    " + ", ".join(map(repr, stage_sources)) + ",")
     if combined:
@@ -252,7 +254,7 @@ def project(root, profile=COMBINED):
     return output
 
 
-def native_profile(output, root):
+def native_profile(output):
     session_leaf = PORTAL + "session.py"
     session = output[session_leaf].decode()
     start = session.index('        backend = trace.launched("backend",')
@@ -312,17 +314,9 @@ def native_profile(output, root):
     supervisor = once(supervisor, f'kind="{KIND}", status="{STATUS}"', f'kind="{NATIVE_KIND}", status="{NATIVE_STATUS}"')
     output[supervisor_leaf] = once(supervisor, "screen_cast_staged_retired=True", "native_stage_retired=True").encode()
 
-    native_loop = LANE + "native_socket_loop.h"
-    output[native_loop] = (root / native_loop).read_bytes()
-    preflight_leaf = PORTAL + "preflight.py"
-    output[preflight_leaf] = once(output[preflight_leaf].decode(), "SOURCES = frozenset({",
-                                 "SOURCES = frozenset({\n    " + repr(native_loop) + ",").encode()
     source_leaf = LANE + "surface.c"
     source = output[source_leaf].decode()
-    loop = source[source.index("static bool wait_release("):source.index("static bool still_mapped(")]
-    source = once(source, loop, '#include "native_socket_loop.h"\n\n')
-    source = once(source, '!wait_release(display, &surface) || wl_display_roundtrip(display) < 0',
-                  '!wait_release(display, &surface) || !sync_observation(display, &surface)')
+    source = once(source, '#include "native_socket_loop.h"', '#define PORTAL_SYNC_PROGRESS\n#include "native_socket_loop.h"')
     output[source_leaf] = once(source, 'emit("CLOSE_SYNC"', 'emit("OBSERVATION_SYNC"').encode()
     client_leaf = LANE + "surface_session.py"
     client = output[client_leaf].decode().replace("CLOSE_SYNC", "OBSERVATION_SYNC")
@@ -362,7 +356,7 @@ def owned_marker(client, compositor, nonce, phase):''')
                   '    need(proof["sync_progress_transcript"] == SYNC_PROGRESS.decode("ascii"), "Wrong native sync progress")\n'
                   '    peer = proof["peer"]')
     output[client_leaf] = client.encode()
-    for name in (session_leaf, receipt_leaf, supervisor_leaf, preflight_leaf, client_leaf):
+    for name in (session_leaf, receipt_leaf, supervisor_leaf, client_leaf):
         compile(output[name], name, "exec", dont_inherit=True)
     return output
 
