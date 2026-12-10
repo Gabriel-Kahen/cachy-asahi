@@ -245,13 +245,22 @@ class GuestExtensionTests(unittest.TestCase):
         checkpoint = dict(inverse=dict(intent=intent, completed=T.pin(completed)),
                           payloads=dict(recovery={leaf: T.pin(b"old")}))
         debugfs = Path(DEBUGFS).resolve(strict=True)
-        capture = run_path(str(N.CAPTURE)) | {"DEBUGFS": debugfs}
+        tool_pin = T.read(debugfs, cap=1 << 20, collect=False)
+        capture = run_path(str(N.CAPTURE))
 
         def modules(path):
             return capture if path == str(N.CAPTURE) else run_path(path)
 
         with TemporaryDirectory() as directory:
             work = Path(directory).resolve()
+            metadata = debugfs.stat()
+            capture["DEBUGFS"] = debugfs
+            if (metadata.st_uid, metadata.st_gid) != (0, 0):
+                # Host root can be unmapped in the test's user namespace.
+                fixture_tool = work / "debugfs"
+                fixture_tool.write_bytes(T.read(debugfs, tool_pin, cap=1 << 20))
+                fixture_tool.chmod(0o755)
+                capture["DEBUGFS"] = fixture_tool
             root, image = work / "root", work / "scratch.raw"
             journal = root / E.JOURNAL
             journal.mkdir(parents=True, mode=0o700)
@@ -270,7 +279,7 @@ class GuestExtensionTests(unittest.TestCase):
                              for path in sorted(root.rglob("*")) for field in ("uid", "gid"))
             subprocess.run([debugfs, "-w", "-f", "-", image], input=fields.encode(),
                            capture_output=True, check=True, timeout=10)
-            options = dict(size=16 << 20, uuid=L.O.UUID, tool_pin=T.read(debugfs, cap=1 << 20, collect=False))
+            options = dict(size=16 << 20, uuid=L.O.UUID, tool_pin=tool_pin)
             with patch.dict(N.stopped_payload.__globals__, run_path=modules):
                 observed = N.stopped_payload(T, image, checkpoint=checkpoint, **options)
                 self.assertEqual(observed["payloads"], checkpoint["payloads"]["recovery"])
