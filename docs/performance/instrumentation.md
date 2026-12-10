@@ -185,6 +185,11 @@ battery `macsmc-battery` and calculates `energy_now` from the remaining charge
 and nominal voltage. Verify that the installed driver exposes that reading.
 [Linux Apple SMC power driver](https://github.com/torvalds/linux/blob/master/drivers/power/supply/macsmc-power.c)
 
+Physical endpoint capture checks the live AArch64 architecture, 16 KiB pages,
+unambiguous M2 Air device tree and exact compatibility fields in the pinned
+baseline before sampling. Keep the same boot and the independently reviewed
+machine pseudonym for both endpoints.
+
 ```bash
 # Set baseline_sha256 to the retained pin of the physical baseline JSON.
 # Use the same machine pseudonym, trial, battery and planned minimum at both ends.

@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import stat
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -53,6 +54,61 @@ class SuspendDrainTests(unittest.TestCase):
 
     def compare(self):
         return drain.compare(*self.endpoints, pins={})
+
+    def test_physical_capture_checks_live_identity_before_reading_a_battery(self):
+        path = self.root / "baseline.json"
+        args = SimpleNamespace(baseline=path, execution_context="physical", phase="before", battery="macsmc-battery",
+                               machine_id="m2-" + "2"*32, trial_id="trial-01", minimum_suspended_seconds=3600)
+        machine = self.endpoints[0]["machine"] | {"device_tree_compatible": "apple,j413\napple,t8112"}
+        baseline = dict(schema_version=1, record_type="environment-baseline", execution_context="physical",
+                        architecture=machine["architecture"], kernel=machine["kernel"], page_size_bytes=16384,
+                        device_tree_compatible=machine["device_tree_compatible"], m2_air_size="13-inch")
+        fixture = self.endpoints[0]
+        with (patch.object(drain, "energy_sensor", return_value=fixture["sensor"]) as sensor,
+              patch.object(metrics, "snapshot", return_value=fixture["sample"])):
+            for live, selected, reason in (
+                (machine | {"architecture": "x86_64", "model": None}, baseline | {"architecture": "x86_64"},
+                 "exact AArch64 M2 Air"),
+                (machine | {"page_size_bytes": 4096}, baseline | {"page_size_bytes": 4096},
+                 "exact AArch64 M2 Air"),
+                (machine, baseline | {"device_tree_compatible": "apple,j415\napple,t8112"},
+                 "device-tree identity"),
+                (machine, baseline | {"device_tree_compatible": None}, "device-tree identity"),
+                (machine, baseline | {"m2_air_size": "15-inch"}, "M2 Air model"),
+                (machine, baseline | {"page_size_bytes": 16384.0}, "baseline context"),
+                (machine, baseline | {"schema_version": True}, "baseline context"),
+            ):
+                with self.subTest(reason=reason), patch.object(drain, "machine", return_value=live):
+                    path.write_bytes(metrics.encoded(selected))
+                    args.baseline_sha256 = metrics.pin_bytes(path.read_bytes())["sha256"]
+                    with self.assertRaisesRegex(ValueError, reason):
+                        drain.capture(args)
+                    sensor.assert_not_called()
+            with patch.object(drain, "machine", return_value=machine):
+                path.write_bytes(metrics.encoded(baseline))
+                args.baseline_sha256 = metrics.pin_bytes(path.read_bytes())["sha256"]
+                record = drain.capture(args)
+            self.assertEqual(record["machine"], machine)
+            self.assertEqual(record["sample"], fixture["sample"])
+            sensor.assert_called_once_with(Path("/sys/class/power_supply/macsmc-battery"))
+
+    def test_compatible_property_requires_exact_tokens(self):
+        boot_id = {"status": "ok", "raw": "00000000-0000-4000-a000-000000000000\n"}
+        for raw, expected in (
+            ("apple,j413\0apple,t8112\0", "apple,j413"),
+            ("apple,j415\0apple,t8112\0", "apple,j415"),
+            ("apple,j413\0\0apple,t8112\0", None),
+            ("apple,j413\0apple,j415\0apple,t8112\0", None),
+            ("apple,j413\0apple,j413\0apple,t8112\0", None),
+            ("apple,j413\napple,t8112\0", None),
+            ("apple,j413\0", None),
+        ):
+            with self.subTest(raw=raw), patch.object(metrics, "read_text", side_effect=[
+                {"status": "ok", "raw": raw}, boot_id,
+            ]):
+                observed = drain.machine()
+                self.assertEqual(observed["model"], expected)
+                self.assertEqual(observed["device_tree_compatible"], raw.removesuffix("\0").replace("\0", "\n"))
 
     def test_long_window_keeps_awake_time_and_acceptance_separate(self):
         result = self.compare()
