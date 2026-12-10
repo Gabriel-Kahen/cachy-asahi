@@ -1,6 +1,6 @@
 # Remaining software work
 
-Reviewed December 3, 2026 against `main` at `2bebcae3723756655cbe6907637abc3e404a2f7d`.
+Reviewed December 10, 2026 against `main` at `a22f7cbcd46afb0512eec4eb24c635947eb89306`.
 Use this list to plan work for the existing-Asahi overlay and the full port.
 The [November 27 audit](remaining-development-audit-20261127.md) preserves
 the earlier evidence and decisions.
@@ -15,10 +15,11 @@ the earlier evidence and decisions.
   Wayland window produced a compositor frame, then the picker stayed alive
   without registering with AT-SPI. In a separate native-only run, a flushed
   `wl_display.sync` request received no callback by the six-second deadline.
-- **Next.** Trace the client event loop and compositor dispatch in the
-  native-only run. Verify the round trip, then trace picker registration with
-  the same native client still mapped in the combined run. Preserve the
-  authenticated display and capture witnesses and the existing resource guards.
+- **Next.** The bounded wait passed private Wayland protocol controls in both
+  profiles. The retained candidate matched its full SHA-256 after a host
+  remount. Once the owner resource floor and fresh TEST transport are
+  satisfied, verify the native round trip, then trace AT-SPI picker
+  registration with the same client mapped in the combined run.
 - **Done when** one ordinary-user session records the native frame, picker
   selection, complete PipeWire frame, explicit portal closure and a native
   Wayland round trip after closure. Independent stopped readback must verify
@@ -34,10 +35,12 @@ the earlier evidence and decisions.
   and all 13 staging items. The other ten exact vendor pairs are held locally.
   The December 3 staged desktop-entry rehearsal passed on x86_64. Native
   reproducibility, the native desktop journey and signed lifecycle remain open.
-- **Next.** Arrange a native ARM64 worker with Docker/BuildKit, Bubblewrap
-  support and read-only access to the reviewed package inputs. For hosted
-  execution, register the dispatch workflow on the default branch. Provision
-  both pinned profiles and build the same recipe in two fresh containers.
+- **Next.** The hosted ARM64 probe passed ordinary-user namespace creation
+  on the host and recorded an explicit refusal inside default Docker. Provide
+  a compliant native executor and read-only access to the ten retained pairs.
+  The separate host namespace launcher can exercise the staged GUI when the
+  exact 636-package root and UI archive are ready. Native builds and signed
+  ALPM lifecycle still need their own runs.
 - **Done when** independent readback verifies byte-identical builds and their
   complete checks. Record the signed UI package lifecycle and a separate
   ordinary-user journey launched from the installed desktop entry, covering
@@ -51,12 +54,14 @@ the earlier evidence and decisions.
   and a separate signed Pacman payload inverse, restoring the exact 633 package
   rows and 362 protected paths. The installed recovery companion passed its
   database-only inverse and a separate post-commit interruption test. The
-  successor verifies the actual NetworkManager, Perl and Python binaries and
-  libraries at the baseline, candidate and recovered checkpoints.
+  scoped V3 source verifies actual NetworkManager, Perl and Python files,
+  journals its signed payload inverse under one ALPM lock, and independently
+  reads back the stopped root.
 - **Next.** Use a fresh guarded ARM64/16 KiB run with the corrected checkpoint,
   signed update and recovery repositories, and exact updater-equipped lock.
-  Exercise the installed payload-capable recovery companion, including an
-  interruption and recovery at the selected transaction boundary.
+  Qualify the V3 inverse with natural retirement. A separately versioned
+  installed companion, interrupted payload recovery, and a post-recovery
+  boot and session need their own receipts.
 - **Done when** stopped readback independently verifies the installed results
   against the package, journal and protected-path expectations, and the
   recovered system boots and reaches the expected ordinary-user session.
@@ -68,7 +73,8 @@ the earlier evidence and decisions.
   passed scoped serial rollback and separate service, GTK, vendor `tiffgt` and
   isolated ScreenCast checks. The signed JBIG/TIFF swap and restoration passed
   with a temporary compatible GLib. Resolve the combined-session work above
-  and the project TIFF package's missing `tiffgt`. Review the selected Qt
+  and qualify the viewer-enabled project TIFF `4.7.2-1.3` source successor
+  on AArch64 through a signed swap and inverse. Review the selected Qt
   archive and its exact replacement and rollback set. Verify that the recovery
   console still works when the inverse restores the original GTK/GIO mismatch.
   [Composition and GLib evidence](supported-composition-maintenance.md)
@@ -91,8 +97,9 @@ the earlier evidence and decisions.
 ## Stable overlay and full-port software
 
 - **Stable overlay.** Freeze the release source, package hashes, dependency and
-  recovery locks. Collect two raw native build records per selected archive,
-  verify build correspondence, and finish distribution review. Rehearse the
+  recovery locks. The four Preview shell archives have recorded native build
+  pairs. Assemble the exact raw records for the approved release scope and
+  finish distribution review. Rehearse the
   project-signed immutable HTTPS generation with a fresh recipient, including
   trust enrollment, previous-generation recovery and withdrawal. Production
   promotion also requires named signing custodians, exercised offline key
