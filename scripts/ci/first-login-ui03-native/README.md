@@ -160,3 +160,42 @@ For the graphical trial, provide the session bus with a fresh runtime
 machine ID in its disposable environment if needed. Keep generated identity
 outside the base image. The package-only route uses no guest disk, guest
 accounts, fixture services, installed trust state or machine identity.
+
+## Materialize the reviewed split package intake
+
+The transport adapter joins the held custody manifest and route readback by
+exact package version, archive name, size and SHA-256. Its output contains
+relative media names, reviewed public URLs and digest pins. Paths from the
+original custody host stay outside the transport plan.
+
+```sh
+python3 -I -B "$slice/stage_transport.py" plan "$CUSTODY" "$INTAKE_RECEIPT" \
+  --custody-sha256 "$CUSTODY_SHA" --intake-sha256 "$INTAKE_SHA" > "$TRANSPORT_PLAN"
+```
+
+On the authorized executor, start with the separately verified transport
+digest and the read-only directory containing `alarm.gpg`, `community.gpg`
+and the held archive and signature pairs under `packages/`. Omit
+`--output` for a hash-only check of those retained files. Add `--output`
+to obtain all public bodies and emit a relocated custody document. With
+`--cache`, the adapter reads the selected public bodies from the supplied
+flat directory and requires the same byte pins.
+
+```sh
+python3 -I -B "$slice/stage_transport.py" stage "$TRANSPORT_PLAN" \
+  --plan-sha256 "$TRANSPORT_SHA" --inputs "$RETAINED_INPUTS" --output "$RELOCATED_MEDIA"
+python3 -I -B "$slice/stage_base.py" "$RELOCATED_MEDIA/custody.json" \
+  --custody-sha256 "$RELOCATED_CUSTODY_SHA" --output "$BASE_CONTEXT"
+python3 -I -B "$slice/contract.py" stage --cache "$RELOCATED_MEDIA/packages" --output "$STAGE"
+```
+
+The stage command prints the new custody SHA-256 only after all transfers pass.
+Use a fresh output directory for retries. The base build and provisioning
+steps apply their original detached-signature and inventory checks. The
+transport check alone makes no native or installed-package claim.
+
+The December 10 readback produced a 629-package plan covering 1,267 media
+files. The retained preflight matched 20 files totaling 45,096,672 bytes
+and both vendored keyring pins. A live sample matched the bytes of nine
+public routes covering each selected raw Git commit and download host.
+No full public rematerialization or native UI03 run was performed.
