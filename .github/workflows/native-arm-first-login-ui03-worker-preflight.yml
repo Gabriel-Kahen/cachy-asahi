@@ -58,3 +58,33 @@ jobs:
             --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \
             --cpus 1 --memory 128m --memory-swap 128m --pids-limit 32 \
             --entrypoint /usr/bin/unshare "$seed_id" --user /usr/bin/true
+  public-subset:
+    if: github.repository == 'Gabriel-Kahen/cachy-asahi' && github.ref == 'refs/heads/codex/asahi-arm64-public'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci/first-login-ui03-native
+            scripts/port/arm-rust-toolchain-inputs
+            scripts/integration/first_login_desktop_entry
+            scripts/build
+            scripts/checks
+            packages/tools/cachy-asahi-first-login-ui03
+      - name: Prepare disposable runner and verify nested namespaces
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends bubblewrap libarchive-tools
+          bwrap --unshare-all --ro-bind / / --dev /dev --proc /proc -- bwrap --unshare-all --ro-bind / / -- true
+      - name: Build the public subset twice and exercise the staged desktop entry
+        run: bash scripts/ci/first-login-ui03-native/public-host.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: ui03-public-subset-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ui03/out
+          if-no-files-found: ignore
+          retention-days: 7

@@ -149,6 +149,7 @@ def verify_stage(scope, stage, home):
     receipt = json.loads(ordinary(stage / f'{scope}.json', 32768))
     require(reviewed == PROFILE['recipe_inputs'], 'Reviewed recipe map differs')
     require(inspect_inputs(scope, stage, home) == receipt, f'Prepared {scope} receipt differs')
+    return receipt
 
 
 def stage_inputs(recipe, cache, output):
@@ -206,9 +207,8 @@ def provision(scope):
     require(fs == 'tmpfs', 'Provisioning trust must use private tmpfs')
     with tempfile.TemporaryDirectory(prefix='ui03-install-') as temporary:
         home = Path(temporary)
-        verify_stage(scope, MOUNT, home)
+        packages = verify_stage(scope, MOUNT, home)['packages']
         inventory('base')
-        packages = json.loads((MOUNT / f'{scope}.json').read_text())['packages']
         installed({name: row for name, row in packages.items() if name in selected('base')})
         conf = home / 'pacman.conf'
         conf.write_text('[options]\nArchitecture = aarch64\nSigLevel = Required TrustedOnly\n'

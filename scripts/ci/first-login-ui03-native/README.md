@@ -121,18 +121,49 @@ offline Docker container received `Operation not permitted` and both container
 absence checks passed. The Docker lane requires an executor that supports the
 existing profile.
 
-## Native host namespace GUI status
+## Run the graphical journey on a native host
 
-The host namespace path is on hold. The worker must bind an independently
-approved immutable root identity before running the root's Python interpreter.
-The 636-package inventory and read-only namespace bind leave the root's file
-identity unverified. A future launcher also needs to validate the native GUI
-receipt and the selected archive digest reported by the journey in both the
-actor and controller.
+Use a dedicated AArch64 Linux worker with ordinary-user Bubblewrap nesting,
+GNU coreutils, bsdtar and enough tmpfs space for the compressed and extracted
+root together. Export the sanitized 636-package GUI image as a compressed
+filesystem tar with real `usr`, `dev`, `proc`, `run` and `tmp` directories at
+its top level. Use the SHA-256 of those exact bytes from independent review.
+The 4 GiB input limit applies to the compressed file. Supply the UI03 archive
+and its separately verified digest from the native build pair.
 
-The [standalone desktop-entry journey](../../integration/first_login_desktop_entry/README.md)
-remains available on a suitable host. Native reproducibility and signed ALPM
-installation and removal require their own runs.
+```sh
+python3 -I -B "$slice/host_gui.py" run "$GUI_TAR" "$REVIEWED_GUI_TAR_SHA" \
+  "$STAGE" "$UI_ARCHIVE" "$REVIEWED_UI_SHA"
+```
+
+The host checks the read-only private copy of the compressed archive before
+extraction. Only the new namespace's tmpfs receives the root files, which
+the inner namespace mounts read-only. The actor verifies the GUI lock and
+selected installed payloads before running the
+[desktop-entry journey](../../integration/first_login_desktop_entry/README.md).
+Its driver uses the UI03 path and private machine ID in tree
+`f1b1d87eb97f47263bb62acb86e4c726e7bb9ffb`. The earlier driver tree in the
+historical intake profile predates that change. The actor and controller
+both require the seven checks and all five archive digests. The result
+covers the staged graphical session only.
+
+## Rehearse signed transactions on an Arch host
+
+Use a regular account with an idle pacman database, the UI dependencies
+installed and no Cachy-Asahi packages installed. Supply the four Preview
+archives and a separately checked UI03 package.
+
+```sh
+python3 -I -B "$slice/host_lifecycle.py" "$STAGE/media" "$UI_ARCHIVE" "$REVIEWED_UI_SHA"
+```
+
+This offline Bubblewrap rehearsal copies the host package database into
+tmpfs for dependency resolution. Its empty target receives only the four
+Preview packages and UI03. A disposable TEST key signs the selected packages
+inside the namespace. The runner checks unsigned refusal, two installation
+and removal cycles, all eight UI file bodies and restoration of the package
+inventory. It provides no evidence for target system hooks or a full
+636-package ARM installation.
 
 Run portable controls with `python3 -I -B scripts/ci/first-login-ui03-native/test_contract.py -v`.
 These exercise the profile and archive gates and simulated container control.
@@ -219,3 +250,22 @@ files. The retained preflight matched 20 files totaling 45,096,672 bytes
 and both vendored keyring pins. A live sample matched the bytes of nine
 public routes covering each selected raw Git commit and download host.
 No full public rematerialization or native UI03 run was performed.
+
+## December 30 local results
+
+The full offline transport replay verified all 1,267 media files against
+the reviewed plan and both vendor keys. The regenerated 629-package bootstrap
+manifest reproduced SHA-256
+`7a94448f4b0d92218b6a6ee23db08e80522d8890f0563d57d432cc72ee651ebb`.
+Both profile verifiers passed. This run used a retained cache.
+
+On x86_64, a private recipe copy built with
+`SOURCE_DATE_EPOCH=1796141501 makepkg --nodeps --check --noconfirm` passed
+38 bridge and six delivery tests. Its UI03 archive SHA-256 was
+`cb82526ad807aea36b8d604f248ed694f77be42b16f26804380f82d2119d87c0`.
+The staged Xvfb desktop journey passed all seven checks. A separate host
+ALPM rehearsal restored all 1,221 initial package rows after both cycles.
+The namespace launcher rejected a changed tar digest and a small x86_64
+fixture verified read-only mounts in the inner namespace. The approved
+native root, native build pair, ARM GUI session and signed ARM lifecycle
+remain open.

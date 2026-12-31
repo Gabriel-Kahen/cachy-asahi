@@ -17,6 +17,7 @@ on:
           - native-migration
           - maintained-inputs
           - maintained-native
+          - viewer-public
   workflow_call:
     inputs:
       reviewed_head:
@@ -57,12 +58,39 @@ jobs:
             exit 1
           fi
           case "$PROJECT_LIBRARIES_LANE" in
-            inputs|native|native-migration|maintained-inputs|maintained-native) ;;
+            inputs|native|native-migration|maintained-inputs|maintained-native|viewer-public) ;;
             *)
               echo 'Unsupported Project Libraries lane.' >&2
               exit 1
               ;;
           esac
+
+  public-viewer:
+    needs: validate-dispatch
+    if: inputs.lane == 'viewer-public'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Prepare the hosted ARM64 worker
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(uname -m)" = aarch64
+          if ! command -v bsdtar >/dev/null; then
+            sudo apt-get -o Acquire::Retries=3 update
+            sudo apt-get -o Acquire::Retries=3 install --no-install-recommends -y libarchive-tools
+          fi
+      - name: Build JBIG and the experimental TIFF viewer from public inputs
+        timeout-minutes: 98
+        env:
+          TMPDIR: ${{ runner.temp }}
+          DOCKER_BUILDKIT: '1'
+        run: python3 -I -B scripts/ci/project-libraries-native/public_viewer.py
 
   pairs:
     needs: validate-dispatch

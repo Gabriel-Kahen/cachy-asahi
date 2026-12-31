@@ -2,6 +2,7 @@
 """Offline profile, archive and Docker command controls."""
 import copy
 import io
+import json
 import os
 from pathlib import Path
 import shutil
@@ -16,7 +17,76 @@ from unittest.mock import patch
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import contract
+import host_gui
+import host_lifecycle
 import read_pair
+
+
+class HostGuiTests(unittest.TestCase):
+    def setUp(self):
+        self.archive = Path('cachy-asahi-first-login-ui-0.2.0-3-any.pkg.tar.zst')
+        self.expected = contract.sha(b'UI03')
+        preview = {row['archive']['name']: row['archive']['sha256']
+                   for row in contract.PROFILE['packages'].values() if row['signature'] is None}
+        self.result = {
+            'architecture': 'aarch64', 'status': 'PASS',
+            'display': 'private Xvfb, Cairo, separate D-Bus and AT-SPI',
+            'packages': {**preview, self.archive.name: self.expected}, 'checks': host_gui.CHECKS,
+        }
+
+    def test_exact_receipt_required(self):
+        host_gui.verify_journey(self.result, self.archive, self.expected)
+        for change in ({'architecture': 'x86_64'}, {'status': 'FAIL'}, {'checks': host_gui.CHECKS[:-1]},
+                       {'packages': self.result['packages'] | {self.archive.name: '0' * 64}},
+                       {'packages': {self.archive.name: self.expected}}, {'unexpected': True}):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, 'receipt'):
+                host_gui.verify_journey(self.result | change, self.archive, self.expected)
+
+    def test_bad_controller_input_refuses_before_launch(self):
+        with tempfile.TemporaryDirectory() as td, patch.object(host_gui.os, 'uname') as uname, \
+                patch.object(host_gui.os, 'geteuid', return_value=1000), patch.object(host_gui, 'sandbox') as launch:
+            uname.return_value.machine = 'aarch64'
+            archive = Path(td) / self.archive
+            archive.write_bytes(b'UI03')
+            for root, pin, expected in ((Path(td), '0' * 64, self.expected),
+                                        (archive, 'malformed', self.expected), (archive, '0' * 64, 'a' * 64)):
+                with self.assertRaises(ValueError):
+                    host_gui.host(root, pin, Path(td), archive, expected)
+            launch.assert_not_called()
+
+    def test_host_lifecycle_rejects_changed_archive_before_inspection(self):
+        with tempfile.TemporaryDirectory() as td, patch.object(host_lifecycle, 'package') as inspect:
+            archive = Path(td) / self.archive
+            archive.write_bytes(b'unreviewed UI03')
+            with self.assertRaisesRegex(ValueError, 'archive digest'):
+                host_lifecycle.prepare(Path(td), archive, self.expected, Path(td))
+            inspect.assert_not_called()
+
+    def test_controller_checks_actor_receipt(self):
+        with tempfile.TemporaryDirectory() as td, patch.object(host_gui.os, 'uname') as uname, \
+                patch.object(host_gui.os, 'geteuid', return_value=1000), patch.object(host_gui, 'snapshot'), \
+                patch.object(host_gui, 'run') as git, patch.object(host_gui, 'sandbox') as launch:
+            uname.return_value.machine = 'aarch64'
+            git.return_value.stdout = 'a' * 40
+            archive = Path(td) / self.archive
+            archive.write_bytes(b'UI03')
+            args = (archive, 'b' * 64, Path(td), archive, self.expected)
+            launch.return_value = json.dumps(self.result | {'packages': {}})
+            with self.assertRaisesRegex(ValueError, 'receipt'):
+                host_gui.host(*args)
+            launch.return_value = json.dumps(self.result)
+            result = host_gui.host(*args)
+            self.assertEqual(result['root_archive_sha256'], 'b' * 64)
+            self.assertEqual(result['status'], 'PASS_NATIVE_ARM_UI03_STAGED_GUI_ONLY')
+
+    def test_digest_mismatch_stops_before_extraction(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / 'root.tar'
+            root.write_bytes(b'unapproved')
+            program = host_gui.UNPACK.replace('/root.tar', root.as_posix()).replace('/tmp/rootfs', 'rootfs')
+            result = subprocess.run(['/bin/sh', '-c', program, 'unpack', 'b' * 64, 'true'], cwd=td)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse((Path(td) / 'rootfs').exists())
 
 
 class ProfileTests(unittest.TestCase):
