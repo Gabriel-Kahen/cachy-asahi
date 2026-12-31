@@ -24,6 +24,8 @@ PREFIXES = (MIRROR + 'aarch64/', 'https://ca.us.mirror.archlinuxarm.org/aarch64/
 
 
 def profile(path=PUBLIC):
+    require(digest(path) == '3a150804f32ad8d6535aed3b93f2e54c2d22d2c23b4afd06e598b1f4611b2cc4',
+            'Public profile digest differs')
     target = locks()['gui']
     result = {}
     for line in path.read_text().splitlines():

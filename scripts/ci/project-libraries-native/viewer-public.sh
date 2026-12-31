@@ -42,3 +42,8 @@ alpm -Q | sort | diff -u /expected.lock -
 chroot /target /usr/bin/ldconfig
 chroot /target /usr/bin/groupadd -g "$BUILD_GID" viewer-builder
 chroot /target /usr/bin/useradd -M -l -u "$BUILD_UID" -g "$BUILD_GID" -s /usr/bin/bash viewer-builder
+# The disabled sysusers hook normally provisions pacman's DownloadUser.
+# Keep the vendor config and initialize just its signed system account.
+chroot /target /usr/bin/systemd-sysusers /usr/lib/sysusers.d/alpm.conf
+chroot /target /usr/bin/id alpm
+chroot /target /usr/bin/pacman -Q | sort | diff -u /expected.lock -

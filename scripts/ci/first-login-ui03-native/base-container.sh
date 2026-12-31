@@ -60,6 +60,9 @@ pacman --config /tmp/pacman.conf --root /target --dbpath /target/var/lib/pacman 
 pacman --config /tmp/pacman.conf --root /target --dbpath /target/var/lib/pacman -Q |
     sort | cmp /base.lock -
 chroot /target /usr/bin/ldconfig
+# The masked sysusers hook normally provisions pacman's download account.
+chroot /target /usr/bin/systemd-sysusers /usr/lib/sysusers.d/alpm.conf
+chroot /target /usr/bin/getent passwd alpm
 chroot /target /usr/bin/glib-compile-schemas /usr/share/glib-2.0/schemas
 chroot /target /usr/bin/groupadd -g "$BUILD_GID" ui03-builder
 chroot /target /usr/bin/useradd -M -l -u "$BUILD_UID" -g "$BUILD_GID" -s /usr/bin/bash ui03-builder

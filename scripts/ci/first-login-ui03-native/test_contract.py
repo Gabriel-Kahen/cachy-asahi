@@ -19,7 +19,30 @@ sys.path.insert(0, str(HERE))
 import contract
 import host_gui
 import host_lifecycle
+import public_profile
 import read_pair
+
+
+class PublicProfileTests(unittest.TestCase):
+    def test_dependency_subset_tracks_locked_versions_and_public_key(self):
+        rows = public_profile.profile()
+        self.assertEqual(len(rows), 290)
+        self.assertEqual(sum(len(parts) for version, parts in rows.values()), 576)
+        self.assertEqual(public_profile.digest(public_profile.KEY), public_profile.KEY_HASH)
+        self.assertEqual({k for k, (_, parts) in rows.items() if len(parts) == 1},
+                         {'cachy-asahi-first-login', 'cachy-asahi-setup',
+                          'cachy-asahi-zsh-config', 'cachy-asahi-fish-config'})
+        self.assertTrue(all(url.startswith('https://') for _, parts in rows.values() for _, url in parts))
+        self.assertTrue(rows.keys() < contract.locks()['gui'].keys())
+
+    def test_route_and_digest_drift_refused_before_download(self):
+        raw = public_profile.PUBLIC.read_bytes()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'public.lock'
+            for variant in (raw.replace(b'https:', b'http:', 1), raw[:-1], raw + raw.splitlines(True)[0]):
+                path.write_bytes(variant)
+                with self.assertRaisesRegex(ValueError, 'profile digest'):
+                    public_profile.profile(path)
 
 
 class HostGuiTests(unittest.TestCase):
