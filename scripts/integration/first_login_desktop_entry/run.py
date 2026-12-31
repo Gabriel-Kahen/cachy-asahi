@@ -73,13 +73,31 @@ def stage(archive_path, destination, paths, expected=None):
     return sha
 
 
-def run_journey(preview_packages, ui_archive):
+def verify_installed(reference, installed):
+    """Require the private ALPM target to supply the exact desktop inputs."""
+    if installed.resolve(strict=True) != installed:
+        raise ValueError('Noncanonical installation root')
+    for source in reference.rglob('*'):
+        if not source.is_file():
+            continue
+        target = installed / source.relative_to(reference)
+        if (target.resolve(strict=True) != target or not target.is_file()
+                or target.stat().st_mode != source.stat().st_mode
+                or target.stat().st_size != source.stat().st_size
+                or target.read_bytes() != source.read_bytes()):
+            raise ValueError(f'Installed desktop input differs: {target}')
+
+
+def run_journey(preview_packages, ui_archive, *, installed=None):
     with tempfile.TemporaryDirectory(prefix='first-login-desktop-') as temp:
         root = Path(temp)
         payload = root / 'payload'
         inputs = {name: stage(preview_packages / name, payload, paths, sha)
                   for name, (sha, paths) in PACKAGES.items()}
         inputs[ui_archive.name] = stage(ui_archive, payload, UI_FILES)
+        if installed is not None:
+            verify_installed(payload, installed)
+            payload = installed
         shutil.copyfile(HERE / 'journey.py', root / 'journey.py')
         for name in ('home', 'runtime'):
             (root / name).mkdir(mode=0o700)

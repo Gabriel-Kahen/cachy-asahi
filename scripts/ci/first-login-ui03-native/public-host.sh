@@ -7,11 +7,11 @@ recipe=packages/tools/cachy-asahi-first-login-ui03
 journey=scripts/integration/first_login_desktop_entry
 [[ $RUNNER_ARCH == ARM64 && $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
 [[ $(git rev-parse "HEAD:$recipe") == e4c2127bba783dc59282241e6cddb91eefabf8e2 ]]
-[[ $(git rev-parse "HEAD:$journey") == f1b1d87eb97f47263bb62acb86e4c726e7bb9ffb ]]
+[[ $(git rev-parse "HEAD:$journey") == 95f1da51f8d3975e57631d904ca7575aea031525 ]]
 bash "$slice/check_worker.sh" --buildkit
 work="$RUNNER_TEMP/ui03"
 mkdir -m700 "$work"
-mkdir "$work"/{out,source,root}
+mkdir "$work"/{out,source,root,installed}
 git archive HEAD "$recipe" "$journey" "$slice" scripts/build scripts/checks scripts/port/arm-rust-toolchain-inputs/alarm-public.gpg | tar -xf - -C "$work/source"
 cd "$work/source"
 pin=$(python3 -I -B "$slice/public_profile.py" "$work/context")
@@ -61,11 +61,15 @@ cmp "$work/out/a/$archive" "$work/out/b/$archive"
 hash=$(sha256sum "$work/out/a/$archive" | cut -d' ' -f1)
 echo "$hash  $archive" | tee "$work/out/archive.sha256"
 sandbox+=(--ro-bind "$work/out/a" /tmp/build)
-timeout 150 "${sandbox[@]}" --ro-bind "$work/root/vendor-local" /var/lib/pacman/local -- \
-    /usr/bin/python3 -I -B "$slice/host_lifecycle.py" /tmp/preview "/tmp/build/$archive" "$hash" 2>&1 | tee "$work/out/lifecycle.log"
+timeout 150 "${sandbox[@]}" --bind "$work/installed" /tmp/installed --ro-bind "$work/root/vendor-local" /var/lib/pacman/local -- \
+    /usr/bin/python3 -I -B "$slice/host_lifecycle.py" --desktop-install /tmp/preview "/tmp/build/$archive" "$hash" 2>&1 | tee "$work/out/lifecycle.log"
 # The host has already bound the Git tree. The read-only snapshot inside
 # this namespace contains no Git database or runner credentials.
-timeout 150 "${sandbox[@]}" -- /usr/bin/python3 -I -B - "$slice" "$archive" "$hash" <<'PYTHON' | tee "$work/out/journey.json"
+{ cat "$work/out/installed.lock"; echo 'cachy-asahi-first-login-ui 0.2.0-3'; } | sort > "$work/expected"
+grep -Fx "$(sha256sum "$work/expected" | cut -d' ' -f1)  expected" "$work/out/lifecycle.log"
+sandbox+=(--ro-bind "$work/installed/usr" /tmp/installed/usr)
+for mode in journey installed; do
+timeout 150 "${sandbox[@]}" -- /usr/bin/python3 -I -B - "$slice" "$archive" "$hash" "$mode" <<'PYTHON' | tee "$work/out/$mode.json"
 import json, os, sys
 from pathlib import Path
 from runpy import run_path
@@ -74,8 +78,12 @@ from host_gui import JOURNEY, REPO, verify_journey, require
 require(os.uname().machine == 'aarch64' and os.geteuid() != 0 and __debug__, 'Native ordinary user required')
 archive = Path('/tmp/build') / sys.argv[2]
 driver = run_path(str(REPO / JOURNEY / 'run.py'))
-result = driver['run_journey'](Path('/tmp/preview'), archive)
+installed = Path('/tmp/installed') if sys.argv[4] == 'installed' else None
+result = driver['run_journey'](Path('/tmp/preview'), archive, installed=installed)
 verify_journey(result, archive, sys.argv[3])
+if installed:
+    result['payload'] = 'private signed ALPM installation'
 print(json.dumps(result, indent=2))
 PYTHON
+done
 echo PASS_NATIVE_UI03_PUBLIC_SUBSET_ONLY

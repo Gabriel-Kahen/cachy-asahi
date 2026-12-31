@@ -78,7 +78,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends bubblewrap libarchive-tools
-      - name: Build the public subset twice and exercise the staged desktop entry
+      - name: Build the public subset twice and exercise the staged and installed desktop entries
         run: bash scripts/ci/first-login-ui03-native/public-host.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()

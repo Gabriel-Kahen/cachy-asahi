@@ -16,7 +16,8 @@ from package_checks import package
 ACTOR = r'''
 set -euo pipefail
 umask 077
-mkdir trust signer cache target public
+mkdir trust signer cache public
+mkdir -p target
 cp -a --no-preserve=ownership /base target/libalpm
 cp /media/*.pkg.tar.* public/
 (cd public && printf '%s' "$1" | sha256sum --check --strict)
@@ -64,6 +65,16 @@ for stage in first reinstall; do
 done
 alpm -R cachy-asahi-{first-login,setup,fish-config,zsh-config}
 alpm -Q | sort | cmp pre -
+if [[ -d /export-installed ]]; then
+    # Leave the actual signed install in the private bind for a separate
+    # unprivileged read-only graphical namespace. No signing state crosses.
+    alpm -U "${preview[@]}" "$ui"
+    { cat base; echo "cachy-asahi-first-login-ui 0.2.0-3"; } | sort > expected
+    alpm -Q | sort | cmp expected -
+    alpm -Qk cachy-asahi-first-login-ui
+    for path in "$@"; do bsdtar -xOf "$ui" "$path" | cmp - "target/$path"; done
+    sha256sum expected
+fi
 wc -l pre base
 sha256sum pre base "$ui"
 '''
@@ -97,7 +108,14 @@ def main():
     parser.add_argument('preview_media', type=Path)
     parser.add_argument('archive', type=Path)
     parser.add_argument('archive_sha256')
+    parser.add_argument('--desktop-install', action='store_true')
     args = parser.parse_args()
+    mounts = []
+    if args.desktop_install:
+        root = Path('/tmp/installed')
+        require(root.resolve(strict=True) == root and root.is_dir() and not any(root.iterdir())
+                and root.stat().st_uid == os.geteuid(), 'Expected a fresh private desktop root')
+        mounts = ['--bind', root, '/tmp/target', '--dir', '/export-installed']
     require(os.geteuid() != 0 and not Path('/var/lib/pacman/db.lck').exists(),
             'Use an ordinary account and idle host ALPM database')
     with tempfile.TemporaryDirectory(prefix='ui03-media-') as temp:
@@ -106,7 +124,7 @@ def main():
              '--ro-bind', '/usr', '/usr', '--symlink', 'usr/bin', '/bin', '--symlink', 'usr/lib', '/lib',
              '--symlink', 'usr/lib', '/lib64', '--ro-bind', '/etc', '/etc',
              '--ro-bind', '/var/lib/pacman/local', '/base/local', '--ro-bind', temp, '/media',
-             '--tmpfs', '/tmp', '--tmpfs', '/run', '--dev', '/dev', '--proc', '/proc', '--chdir', '/tmp',
+             '--tmpfs', '/tmp', '--tmpfs', '/run', '--dev', '/dev', '--proc', '/proc', '--chdir', '/tmp', *mounts,
              '--', '/usr/bin/bash', '-c', ACTOR, 'ui03', checks, args.archive.name, *PAYLOAD],
             env={'PATH': '/usr/bin', 'HOME': '/tmp', 'LC_ALL': 'C'}, timeout=90)
     print('PASS_UI03_HOST_ALPM_REHEARSAL_ONLY', os.uname().machine)

@@ -25,6 +25,29 @@ import read_pair
 
 
 class PublicProfileTests(unittest.TestCase):
+    def test_installed_journey_verifies_real_files(self):
+        from runpy import run_path
+        check = run_path(str(contract.REPO / host_gui.JOURNEY / 'run.py'))['verify_installed']
+        with tempfile.TemporaryDirectory() as td:
+            source, target = Path(td) / 'source', Path(td) / 'target'
+            source.mkdir()
+            target.mkdir()
+            (source / 'bin').write_bytes(b'entry')
+            entry = target / 'bin'
+            entry.write_bytes(b'entry')
+            check(source, target)
+            entry.write_bytes(b'other')
+            with self.assertRaises(ValueError):
+                check(source, target)
+            entry.write_bytes(b'entry')
+            entry.chmod(0o755)
+            with self.assertRaises(ValueError):
+                check(source, target)
+            entry.unlink()
+            entry.symlink_to(source / 'bin')
+            with self.assertRaises(ValueError):
+                check(source, target)
+
     def test_public_log_requires_complete_unskipped_suites(self):
         ok = (b'user:[12]\n==> Starting check()...\nRan 38 tests in 1.23s\nOK\n'
               b'Ran 6 tests in 2.34s\nOK\n')

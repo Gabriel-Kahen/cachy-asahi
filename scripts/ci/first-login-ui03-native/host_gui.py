@@ -19,7 +19,7 @@ JOURNEY = Path('scripts/integration/first_login_desktop_entry')
 SOURCE = Path('scripts/ci/first-login-ui03-native')
 ACTOR = SOURCE / 'host_gui.py'
 SCRATCH = Path('/tmp/ui03-host')
-JOURNEY_TREE = 'f1b1d87eb97f47263bb62acb86e4c726e7bb9ffb'
+JOURNEY_TREE = '95f1da51f8d3975e57631d904ca7575aea031525'
 UI_ARCHIVE = re.compile(r'cachy-asahi-first-login-ui-0\.2\.0-3-any\.pkg\.tar\.(?:xz|zst)')
 
 

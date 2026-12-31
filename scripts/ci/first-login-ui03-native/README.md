@@ -142,7 +142,7 @@ the inner namespace mounts read-only. The actor verifies the GUI lock and
 selected installed payloads before running the
 [desktop-entry journey](../../integration/first_login_desktop_entry/README.md).
 Its driver uses the UI03 path and private machine ID in tree
-`f1b1d87eb97f47263bb62acb86e4c726e7bb9ffb`. The earlier driver tree in the
+`95f1da51f8d3975e57631d904ca7575aea031525`. The earlier driver tree in the
 historical intake profile predates that change. The actor and controller
 both require the seven checks and all five archive digests. The result
 covers the staged graphical session only.
