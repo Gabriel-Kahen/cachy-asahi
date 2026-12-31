@@ -38,7 +38,7 @@ sandbox=(/usr/bin/bwrap --die-with-parent --new-session --unshare-all --cap-drop
     --chdir /tmp/source --clearenv --setenv HOME /tmp --setenv PATH /usr/bin:/bin --setenv LANG C.UTF-8)
 for lane in a b; do
     mkdir "$work/out/$lane"
-    timeout 240 "${sandbox[@]}" --bind "$work/out/$lane" /tmp/out -- /usr/bin/bash -euc '
+    timeout 240 "${sandbox[@]}" --bind "$work/out/$lane" /tmp/out -- /usr/bin/bash -eu -o pipefail -c '
         [[ $(uname -m) == aarch64 && $(id -u) != 0 ]]
         readlink /proc/self/ns/user
         LC_ALL=C pacman -Q | LC_ALL=C sort > /tmp/out/actual.lock
@@ -63,13 +63,19 @@ echo "$hash  $archive" | tee "$work/out/archive.sha256"
 sandbox+=(--ro-bind "$work/out/a" /tmp/build)
 timeout 150 "${sandbox[@]}" --ro-bind "$work/root/vendor-local" /var/lib/pacman/local -- \
     /usr/bin/python3 -I -B "$slice/host_lifecycle.py" /tmp/preview "/tmp/build/$archive" "$hash" 2>&1 | tee "$work/out/lifecycle.log"
-timeout 150 "${sandbox[@]}" -- /usr/bin/python3 -I -B "$journey/run.py" \
-    --preview-packages /tmp/preview --ui-archive "/tmp/build/$archive" | tee "$work/out/journey.json"
-python3 -I -B - "$slice" "$archive" "$hash" "$work/out/journey.json" <<'PY'
-import json, sys
+# The host has already bound the Git tree. The read-only snapshot inside
+# this namespace contains no Git database or runner credentials.
+timeout 150 "${sandbox[@]}" -- /usr/bin/python3 -I -B - "$slice" "$archive" "$hash" <<'PYTHON' | tee "$work/out/journey.json"
+import json, os, sys
 from pathlib import Path
-sys.path.insert(0,sys.argv[1])
-from host_gui import verify_journey
-verify_journey(json.loads(Path(sys.argv[4]).read_bytes()),Path(sys.argv[2]),sys.argv[3])
-print('PASS_NATIVE_UI03_PUBLIC_SUBSET_ONLY')
-PY
+from runpy import run_path
+sys.path.insert(0, sys.argv[1])
+from host_gui import JOURNEY, REPO, verify_journey, require
+require(os.uname().machine == 'aarch64' and os.geteuid() != 0 and __debug__, 'Native ordinary user required')
+archive = Path('/tmp/build') / sys.argv[2]
+driver = run_path(str(REPO / JOURNEY / 'run.py'))
+result = driver['run_journey'](Path('/tmp/preview'), archive)
+verify_journey(result, archive, sys.argv[3])
+print(json.dumps(result, indent=2))
+PYTHON
+echo PASS_NATIVE_UI03_PUBLIC_SUBSET_ONLY

@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import time
 from urllib.parse import unquote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -128,6 +129,26 @@ def make_plan(custody, intake):
     return plan
 
 
+def december_routes(path):
+    """Update public locations only on the exact previously reviewed plan."""
+    plan = reviewed(path, '1fc837d96ee250eda0e540f7b12766b1e4aafbf6e11ecb501108682f6c577fcd')
+    files(plan)
+    mirror = 'https://pkgmirror.sametimetomorrow.net/aarch64'
+    for package in ('networkmanager', 'pipewire-alsa', 'python-pyxdg', 'vim', 'vim-runtime', 'xorgproto'):
+        for role in ('archive', 'signature'):
+            pin = plan['packages'][package][role]
+            pin['url'] = f"{mirror}/repos/2026/10/03/extra/{pin['name']}"
+    for package in ('asahi-fix27', 'avd-fw', 'tiny-dfr', 'widevine'):
+        for role in ('archive', 'signature'):
+            del plan['packages'][package][role]['url']
+    for package in ('python-gobject', 'xorg-server-xvfb'):
+        for role in ('archive', 'signature'):
+            name = PROFILE['packages'][package][role]['name']
+            plan['stage'][name]['url'] = f'{mirror}/packages/{package[0]}/{package}/{name}'
+    files(plan)
+    return plan
+
+
 def verify_local(path, file):
     require(path.is_file() and not path.is_symlink() and path.stat().st_size == file['bytes']
             and digest(path) == file['sha256'], f'Missing or altered retained input: {file["name"]}')
@@ -157,12 +178,23 @@ def materialize(plan, inputs, output=None, cache=None):
         else:
             run(['curl', '--fail', '--silent', '--show-error', '--location', '--proto', '=https',
                  '--proto-redir', '=https', '--connect-timeout', '8', '--max-time', '50',
-                 '--max-filesize', str(pin['bytes']), '--output', str(target), pin['url']], timeout=55)
+                 '--retry', '3', '--max-filesize', str(pin['bytes']), '--output', str(target), pin['url']], timeout=220)
             verify_local(target, pin)
 
-    with ThreadPoolExecutor(max_workers=8) as workers:
-        for _ in workers.map(fetch, sorted(media.items())):
-            pass
+    # The archive service limits parallel requests. Keep its queue serial
+    # while the other hosts and offline copies use the shared pool.
+    serial = {name for name, pin in media.items() if cache is None and
+              urlsplit(pin.get('url', '')).hostname == 'pkgmirror.sametimetomorrow.net'}
+
+    def archive_queue():
+        for name in sorted(serial):
+            fetch((name, media[name]))
+            time.sleep(1.5)
+
+    with ThreadPoolExecutor(max_workers=7) as workers:
+        archived = workers.submit(archive_queue)
+        list(workers.map(fetch, [item for item in sorted(media.items()) if item[0] not in serial]))
+        archived.result()
 
     def located(pin, path):
         return {key: pin[key] for key in ('sha256', 'bytes', 'primary') if key in pin} | {'path': str(path)}
@@ -190,6 +222,7 @@ def main():
     plan.add_argument('intake', type=Path)
     plan.add_argument('--custody-sha256', required=True)
     plan.add_argument('--intake-sha256', required=True)
+    subs.add_parser('routes-20261230').add_argument('plan', type=Path)
     stage = subs.add_parser('stage')
     stage.add_argument('plan', type=Path)
     stage.add_argument('--plan-sha256', required=True)
@@ -197,7 +230,9 @@ def main():
     stage.add_argument('--output', type=Path)
     stage.add_argument('--cache', type=Path, help='Directory with exact public bodies for offline materialization')
     args = parser.parse_args()
-    if args.command == 'plan':
+    if args.command == 'routes-20261230':
+        result = december_routes(args.plan)
+    elif args.command == 'plan':
         result = make_plan(reviewed(args.custody, args.custody_sha256), reviewed(args.intake, args.intake_sha256))
     else:
         result = materialize(reviewed(args.plan, args.plan_sha256), args.inputs.absolute(),
