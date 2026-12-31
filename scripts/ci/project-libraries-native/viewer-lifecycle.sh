@@ -40,10 +40,22 @@ fi
 grep -F 'missing required signature' refused.log
 inventory base
 packages=(cachy-asahi-jbigkit cachy-asahi-libtiff)
-for pass in 1 2; do
+before=base
+after=installed
+for pass in 1 2 3; do
+    if [[ $pass == 3 ]]; then
+        "${gpg[@]}" --import /trial/display/alarm.gpg
+        printf '68B3537F39A313B3E574D06777193F152BDBE6A6:6:\n' | "${gpg[@]}" --import-ownertrust
+        alpm -U --noscriptlet /trial/display/media/*.pkg.tar.xz
+        ldconfig
+        before=display/display
+        after=display/frame
+        inventory "$before"
+        mkdir -m1777 /tmp/.X11-unix
+    fi
     alpm -U --noscriptlet "$jbig" "$tiff"
     ldconfig
-    inventory installed
+    inventory "$after"
     alpm -Qk "${packages[@]}"
     [[ $(alpm -Qoq /usr/bin/tiffgt) == cachy-asahi-libtiff ]]
     [[ $(alpm -Qoq /usr/lib/libtiff.so.6) == cachy-asahi-libtiff ]]
@@ -62,11 +74,15 @@ for pass in 1 2; do
         grep -Eq "^  Image Width: 32 Image Length: 4$" info
         grep -F "Compression Scheme: ISO JBIG" info
     '
+    if [[ $pass == 3 ]]; then
+        setpriv --reuid=viewer-builder --regid=viewer-builder --clear-groups \
+            python -I -B /trial/display/viewer-frame.py
+    fi
     alpm -Qlq "${packages[@]}" >owned
     grep -Fxq /usr/bin/tiffgt owned
     alpm -R --nosave --noscriptlet "${packages[@]}"
     ldconfig
-    inventory base
+    inventory "$before"
     while read -r path; do
         case "$path" in
             */) continue ;;
@@ -76,4 +92,10 @@ for pass in 1 2; do
     done < owned
     echo "Signed viewer lifecycle pass $pass"
 done
+comm -13 /trial/base.lock /trial/display/display.lock | cut -d' ' -f1 > fixture-names
+mapfile -t fixtures < fixture-names
+[[ ${#fixtures[@]} == 18 ]]
+alpm -R --nosave --noscriptlet "${fixtures[@]}"
+ldconfig
+inventory base
 echo NATIVE_VIEWER_LIFECYCLE_PASSED

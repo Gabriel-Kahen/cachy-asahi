@@ -33,6 +33,11 @@ LOCK = '2bc2c2d8a85d26e1c24f38ede67966822435d56d5b481f5bc28312bd386cc1a9'
 BASE = '37783c4fc11e78e33c70cc07bf0161da37e64f05e6d67bb683234301b4bdb0b7'
 BUILDER = '1410cb768a356b80f07ea31d52d2459f300813fc081c9e06464cd2b9afc2ea55'
 INSTALLED = 'becfdd927dc771b01abec71831925af5ef1f9c88f865939d2db05c6676b70874'
+XVFB = ('freetype2 libfontenc libice libpng libsm libunwind libxfont2 libxkbfile libxmu libxt pixman '
+        'xkeyboard-config xorg-fonts-encodings xorg-server-common xorg-server-xvfb xorg-setxkbmap '
+        'xorg-xauth xorg-xkbcomp').split()
+DISPLAY = 'b2db63353edf0ddc4e3c5d46b980a34fc8adda1fabd6951d49941d7f12cc17d0'
+FRAME = 'a226d989afb0c9bd1f7c7561e730b96a972c40f2e0203958b37ab42ba03ef51b'
 SEED = 'ghcr.io/menci/archlinuxarm@sha256:d2064fd353031cebad94bbc16dd3d5b30c77b8f68314d49b66d2784b7d65637b'
 
 
@@ -71,6 +76,30 @@ def acquire(directory, objects, cache):
             fetch(item)
 
 
+def stage_display(root, ui, keyring, cache):
+    rows = run_path(str(ui / 'public_profile.py'))['profile']()
+    files = {pin['name']: dict(pin, url=url) for package in XVFB for pin, url in rows[package][1]}
+    require(len(files) == 36, '18 signed display fixtures required')
+    fixture = root / 'display'
+    fixture.mkdir()
+    media = fixture / 'media'
+    acquire(media, files, cache)
+    reader.verify_codecs(media, keyring, {'codec_files': files, 'signer_fingerprint': reader.ALARM_SIGNER})
+    shutil.copyfile(keyring, fixture / 'alarm.gpg')
+    _, inventory = pins(HERE / 'viewer-public.lock')
+    extended = inventory.splitlines(True) + [f'{name} {rows[name][0]}\n' for name in XVFB]
+    for name, digest, extra in [('display', DISPLAY, []), ('frame', FRAME, [
+            'cachy-asahi-jbigkit 2.2-1.1\n', 'cachy-asahi-libtiff 4.7.2-1.3\n'])]:
+        path = fixture / f'{name}.lock'
+        path.write_text(''.join(sorted(extended + extra)))
+        require(sha(path) == digest, 'Xvfb inventory pin')
+    shutil.copyfile(HERE / 'viewer-frame.py', fixture / 'viewer-frame.py')
+    for source in ('asahi629_glib_tiff/runtime.py', 'asahi629_glib_tiff/tiff_x11.c',
+                   'asahi629_glib_desktop_matrix/checkpoint.py'):
+        (fixture / source).parent.mkdir(exist_ok=True)
+        shutil.copyfile(PORT.parent / source, fixture / source)
+
+
 def stage(root, cache):
     context = root / 'context'
     context.mkdir()
@@ -91,7 +120,9 @@ def stage(root, cache):
     ui = HERE.parent / 'first-login-ui03-native'
     sys.path.insert(0, str(ui))
     archive_hooks = run_path(str(ui / 'stage_base.py'))['archive_hooks']
-    hooks = set().union(*(archive_hooks(file) for file in media.glob('*.pkg.tar.xz')))
+    stage_display(root, ui, keyring, cache)
+    hooks = set().union(*(archive_hooks(file) for directory in (media, root / 'display/media')
+                          for file in directory.glob('*.pkg.tar.xz')))
     (media / 'hooks').write_text(''.join(f'{hook}\n' for hook in sorted(hooks)))
     upstream = root / 'upstream'
     plan = prepare.load_plan(reader.no_check)
@@ -147,6 +178,8 @@ def pair(root, name, image_id, recipe, reviewed, epoch):
 def lifecycle(root, base, jbig, tiff, signer, viewer):
     trial = root / 'trial'
     shutil.copytree(root / 'context/media/project', trial)
+    shutil.copytree(root / 'display', trial / 'display')
+    trial.chmod(0o755)
     shutil.copyfile(tiff, trial / tiff.name)
     for package in (jbig, tiff):
         require(sha(package) == sha(trial / package.name), 'lifecycle input differs from native output')
@@ -172,9 +205,16 @@ def lifecycle(root, base, jbig, tiff, signer, viewer):
     print(body[-4096:].decode(errors='replace'), flush=True)
     require(run.returncode == 0 and body.splitlines().count(b'NATIVE_VIEWER_LIFECYCLE_PASSED') == 1,
             'signed installation, roundtrip or removal failed')
+    frame, = [json.loads(line.removeprefix(b'VIEWER_FRAME ')) for line in body.splitlines()
+              if line.startswith(b'VIEWER_FRAME ')]
+    checkpoint = run_path(str(PORT.parent / 'asahi629_glib_desktop_matrix/checkpoint.py'))
+    require(frame['window']['samples'] == checkpoint['tiff_samples'](frame['nonce'])
+            and frame['window']['pid'] == frame['retired']['viewer']['pid']
+            and frame['retired']['viewer']['exit'] == 0 and frame['display_socket_removed'],
+            'viewer pixel or retirement evidence')
     return dict(status='PASSED', installed_packages=188, restored_packages=186, inventory_sha256=INSTALLED,
-                tiff_signature_sha256=signature, unsigned_refusal=True, roundtrips=2, viewer_help_runs=2,
-                rendering='NOT RUN', log_sha256=sha(log))
+                tiff_signature_sha256=signature, unsigned_refusal=True, roundtrips=3, viewer_help_runs=3,
+                rendering=dict(frame, server='Xvfb', inventory_sha256=FRAME), log_sha256=sha(log))
 
 
 def native(root, review):
