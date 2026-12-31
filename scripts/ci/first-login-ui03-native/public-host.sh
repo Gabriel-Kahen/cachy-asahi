@@ -24,6 +24,14 @@ docker buildx build --network none --platform linux/arm64 --no-cache --progress 
 sha256sum "$work/root.tar" >> "$work/out/environment"
 bsdtar --no-same-owner -xf "$work/root.tar" -C "$work/root"
 
+# Match the repository's static job on the ephemeral Ubuntu runner. Restore
+# the original setting on every exit, including a failed namespace probe.
+[[ $GITHUB_ACTIONS == true && $RUNNER_ENVIRONMENT == github-hosted ]]
+prior=$(sysctl -n kernel.apparmor_restrict_unprivileged_userns)
+[[ $prior == 0 || $prior == 1 ]]
+trap 'sudo sysctl -w "kernel.apparmor_restrict_unprivileged_userns=$prior"' EXIT
+sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+bwrap --unshare-all --ro-bind / / --dev /dev --proc /proc -- bwrap --unshare-all --ro-bind / / -- true
 sandbox=(/usr/bin/bwrap --die-with-parent --new-session --unshare-all --cap-drop ALL
     --ro-bind "$work/root" / --proc /proc --dev /dev --tmpfs /run --tmpfs /tmp
     --ro-bind "$work/source" /tmp/source --ro-bind "$work/preview" /tmp/preview
