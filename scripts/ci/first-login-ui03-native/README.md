@@ -269,3 +269,61 @@ The namespace launcher rejected a changed tar digest and a small x86_64
 fixture verified read-only mounts in the inner namespace. The approved
 native root, native build pair, ARM GUI session and signed ARM lifecycle
 remain open.
+
+## December 30 public input refresh
+
+Given the December 10 plan with SHA-256
+`1fc837d96ee250eda0e540f7b12766b1e4aafbf6e11ecb501108682f6c577fcd`,
+reconstruct the revised transport without changing package or signature pins.
+
+```sh
+slice=scripts/ci/first-login-ui03-native
+python3 -I -B "$slice/stage_transport.py" routes-20261230 "$TRANSPORT_PLAN" > "$NEW_PLAN"
+python3 -I -B "$slice/stage_transport.py" stage "$NEW_PLAN" \
+  --plan-sha256 5216f4c89b8b1cf9f8a28641dbc42905448b88ce6fbdb9291368cde88896eddb \
+  --inputs "$RETAINED_INPUTS" --output "$RELOCATED_MEDIA"
+```
+
+The October 3 snapshot supplied the six previously missing ALARM pairs.
+The package archive supplied Python GObject and Xvfb after their original
+mirror URLs expired. Four Asahi ALARM pairs previously listed on GitHub
+returned HTTP 404. Keep these eight packages and their detached signatures
+in private custody alongside both vendor keyrings.
+
+- Previously retained packages include `asahi-audio`, `asahi-scripts`,
+  `linux-asahi` and `m1n1`.
+- Newly unavailable packages include `asahi-fix27`, `avd-fw`, `tiny-dfr`
+  and `widevine`.
+
+Fresh public downloads matched 1,251 file pins. The remaining 16 files
+totaled 39,568,652 bytes. Combining them locally reproduced all 1,267 files,
+the original 629-package media manifest and both additive profiles. The
+public downloads covered 621 base packages. No private archive was uploaded.
+
+## Public UI build experiment
+
+The manual UI03 workflow on `codex/asahi-arm64-public` uses a
+[290-package subset](public-profile.lock) of the graphical profile.
+The [bootstrap](public-bootstrap.sh) verifies the package set with
+286 vendor signatures and four locally TEST-signed Preview archives,
+masks transaction hooks and provisions the vendor-defined ALPM account.
+The [host controller](public-host.sh) exports the filesystem, verifies
+the Git recipe and desktop driver trees, and runs two isolated ordinary-user
+builds with the network unshared. It checks for both complete suites,
+identical archives, the signed UI lifecycle and a staged Xvfb journey.
+The temporary user namespace setting on the disposable GitHub worker is
+restored on shell exit. No repository write permission or private inputs
+are required by this job.
+
+The worker input manifest SHA-256 is
+`86afd890ae367b0522c8d6e32b8708c7833e9b38f7797f904900eec7f3402213`.
+To verify the public inputs locally, give the following command a fresh
+context path in an empty private working directory. Pass `--cache` with
+a flat directory of exact public bodies for an offline replay.
+
+```sh
+python3 -I -B scripts/ci/first-login-ui03-native/public_profile.py "$WORK/context"
+```
+
+The public subset cannot satisfy the separate 632-package build or
+636-package graphical inventory checks.

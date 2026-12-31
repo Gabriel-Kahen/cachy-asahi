@@ -20,7 +20,7 @@ PROJECT = BUILD / 'project-libraries'
 PORT = ROOT / 'scripts/integration/jbig_tiff_asahi629'
 sys.path[:0] = [str(HERE), str(PROJECT)]
 from inputs622 import GuardFailure, require, sha, stage_object
-from build622 import qualify_runner, sign_test
+from build622 import qualify_runner, sign_archive, sign_test
 import prepare
 import verify_viewer as reader
 from compare import compare
@@ -31,6 +31,8 @@ ROUTES = {'repo': RAW, 'core': MIRROR + '/repos/2026/10/03/core', 'extra': MIRRO
           'freeglut': MIRROR + '/packages/f/freeglut', 'glu': MIRROR + '/packages/g/glu'}
 LOCK = '2bc2c2d8a85d26e1c24f38ede67966822435d56d5b481f5bc28312bd386cc1a9'
 BASE = '37783c4fc11e78e33c70cc07bf0161da37e64f05e6d67bb683234301b4bdb0b7'
+BUILDER = '1410cb768a356b80f07ea31d52d2459f300813fc081c9e06464cd2b9afc2ea55'
+INSTALLED = 'becfdd927dc771b01abec71831925af5ef1f9c88f865939d2db05c6676b70874'
 SEED = 'ghcr.io/menci/archlinuxarm@sha256:d2064fd353031cebad94bbc16dd3d5b30c77b8f68314d49b66d2784b7d65637b'
 
 
@@ -142,6 +144,39 @@ def pair(root, name, image_id, recipe, reviewed, epoch):
     return package
 
 
+def lifecycle(root, base, jbig, tiff, signer, viewer):
+    trial = root / 'trial'
+    shutil.copytree(root / 'context/media/project', trial)
+    shutil.copyfile(tiff, trial / tiff.name)
+    for package in (jbig, tiff):
+        require(sha(package) == sha(trial / package.name), 'lifecycle input differs from native output')
+    signature = sign_archive(trial / tiff.name, trial / 'TEST-public.gpg', root / 'test-key', signer)
+    _, inventory = pins(HERE / 'viewer-public.lock')
+    (trial / 'base.lock').write_text(inventory)
+    installed = trial / 'installed.lock'
+    installed.write_text(''.join(sorted([*inventory.splitlines(True), 'cachy-asahi-jbigkit 2.2-1.1\n',
+                                         'cachy-asahi-libtiff 4.7.2-1.3\n'])))
+    require(sha(trial / 'base.lock') == BASE and sha(installed) == INSTALLED, 'signed lifecycle inventory')
+    shutil.copyfile(root / 'context/media/hooks', trial / 'hooks')
+    shutil.copyfile(PROJECT / 'tiff-jbig-roundtrip.c', trial / 'roundtrip.c')
+    shutil.copyfile(HERE / 'viewer-lifecycle.sh', trial / 'lifecycle.sh')
+    log = root / 'lifecycle.log'
+    with log.open('xb') as output:
+        run = subprocess.run(['docker', 'run', '--rm', '--platform=linux/arm64', '--pull=never',
+                              '--network=none', '--security-opt=no-new-privileges', '--user=0:0',
+                              '--pids-limit=128', '--memory=2g', '--cpus=2', '--tmpfs=/tmp:rw,exec,nosuid,nodev,mode=1777',
+                              '--mount', f'type=bind,src={trial},dst=/trial,readonly',
+                              '--entrypoint=/bin/bash', base, '/trial/lifecycle.sh', signer, jbig.name,
+                              tiff.name, viewer], stdout=output, stderr=subprocess.STDOUT, timeout=360)
+    body = log.read_bytes()
+    print(body[-4096:].decode(errors='replace'), flush=True)
+    require(run.returncode == 0 and body.splitlines().count(b'NATIVE_VIEWER_LIFECYCLE_PASSED') == 1,
+            'signed installation, roundtrip or removal failed')
+    return dict(status='PASSED', installed_packages=188, restored_packages=186, inventory_sha256=INSTALLED,
+                tiff_signature_sha256=signature, unsigned_refusal=True, roundtrips=2, viewer_help_runs=2,
+                rendering='NOT RUN', log_sha256=sha(log))
+
+
 def native(root, review):
     subprocess.run(['docker', 'pull', '--platform=linux/arm64', SEED], check=True, timeout=240)
     images = []
@@ -162,10 +197,14 @@ def native(root, review):
         require(sha(local) == sha(jbig), 'JBIG changed during signing')
         lock = context / 'expected.lock'
         lock.write_text(''.join(sorted([*lock.read_text().splitlines(True), 'cachy-asahi-jbigkit 2.2-1.1\n'])))
-        rows = reader.review_inventory(lock, sha(lock))
+        rows = reader.review_inventory(lock, BUILDER)
         builder = image(root, 'viewer', fingerprint, images)
         archive = pair(root, 'viewer', builder, root / 'viewer', root / 'viewer-inputs.json', reader.BUILD_EPOCH)
         result = reader.inspect_archive(archive, sha(archive), root / 'viewer', review, rows)
+        try:
+            result['lifecycle'] = lifecycle(root, base, jbig, archive, fingerprint, result['viewer']['sha256'])
+        finally:
+            subprocess.run(['gpgconf', '--homedir', key, '--kill', 'all'], check=True, timeout=15)
         result.update(jbig_sha256=sha(jbig), test_signer=fingerprint, test_signature_sha256=signature,
                       inventory_sha256=sha(lock), page_size=os.sysconf('SC_PAGE_SIZE'))
     finally:
@@ -189,7 +228,7 @@ def main():
                           'recipe': review['input_sha256']['PKGBUILD']}), flush=True)
         if not args.inputs_only:
             result = native(root, review)
-            print(json.dumps(dict(result, status='EXPERIMENTAL_NATIVE_VIEWER_BUILD_PAIRS_ONLY'), sort_keys=True))
+            print(json.dumps(dict(result, status='EXPERIMENTAL_NATIVE_VIEWER_BUILD_PAIRS_AND_LIFECYCLE'), sort_keys=True))
 
 
 if __name__ == '__main__':

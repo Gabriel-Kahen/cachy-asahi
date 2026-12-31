@@ -22,6 +22,40 @@ class TransportTests(unittest.TestCase):
             with self.subTest(path=path), self.assertRaisesRegex(ValueError, 'Unexpected public route'):
                 transport.check_file(dict(file, url=url + path), file['name'])
 
+    def test_historical_route_refresh_preserves_archive_and_signature_pins(self):
+        moved = ('networkmanager', 'pipewire-alsa', 'python-pyxdg', 'vim', 'vim-runtime', 'xorgproto')
+        retired = ('asahi-fix27', 'avd-fw', 'tiny-dfr', 'widevine')
+        packages = {}
+        for name in moved + retired:
+            pair = {}
+            for role in ('archive', 'signature'):
+                row = {'name': name + ('.sig' if role == 'signature' else ''), 'sha256': 'a' * 64}
+                if name in retired:
+                    row['url'] = 'https://github.com/retired'
+                pair[role] = row
+            packages[name] = pair
+        stage = {transport.PROFILE['packages'][key][role]['name']: {'sha256': 'b' * 64}
+                 for key in ('python-gobject', 'xorg-server-xvfb') for role in ('archive', 'signature')}
+        plan = {'stage': stage, 'packages': packages}
+        with patch.object(transport, 'reviewed', return_value=plan), patch.object(transport, 'files'):
+            result = transport.december_routes(None)
+        for name, pair in result['packages'].items():
+            for pin in pair.values():
+                self.assertEqual(pin['sha256'], 'a' * 64)
+                self.assertEqual('url' in pin, name in moved)
+                if name in moved:
+                    self.assertTrue(pin['url'].endswith('/extra/' + pin['name']))
+        for key, pin in result['stage'].items():
+            self.assertEqual(pin['sha256'], 'b' * 64)
+            self.assertTrue(pin['url'].endswith('/' + key))
+
+    def test_unreviewed_plan_cannot_select_historical_refresh(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'plan'
+            path.write_text('{}')
+            with self.assertRaisesRegex(ValueError, 'SHA-256 differs'):
+                transport.december_routes(path)
+
     def test_relocation_requires_the_reviewed_media_and_emits_new_custody(self):
         public = 'sample-1-any.pkg.tar.xz'
         retained = public + '.sig'
