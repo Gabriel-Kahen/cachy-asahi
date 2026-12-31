@@ -32,6 +32,28 @@ inventory() { alpm -Q | sort | diff -u "/trial/$1.lock" -; }
 inventory base
 jbig=/trial/$2
 tiff=/trial/$3
+install_display() {
+    "${gpg[@]}" --import /trial/display/alarm.gpg
+    printf '68B3537F39A313B3E574D06777193F152BDBE6A6:6:\n' | "${gpg[@]}" --import-ownertrust
+    alpm -U --noscriptlet /trial/display/media/*.pkg.tar.xz
+    ldconfig
+    inventory display/display
+    mkdir -m1777 /tmp/.X11-unix
+}
+if [[ ${5:-} == --swap ]]; then
+    install_display
+    alpm -U --noscriptlet --asdeps /trial/display/vendor/*.pkg.tar.xz
+    inventory display/vendor
+    # The direct libalpm backend masks hooks at its standard local override.
+    mkdir -p /etc/pacman.d/hooks
+    cp -P /tmp/hooks/*.hook /etc/pacman.d/hooks/
+    python -I -B /trial/viewer_swap.py "$4"
+    inventory display/vendor
+    alpm -R --noscriptlet --nosave jbigkit libtiff
+    inventory display/display
+    echo NATIVE_VIEWER_SWAP_PASSED
+    exit 0
+fi
 cp "$tiff" unsigned/
 if alpm -U --noscriptlet "$jbig" "unsigned/$3" > refused.log 2>&1; then
     echo 'Unsigned TIFF accepted' >&2
@@ -44,14 +66,9 @@ before=base
 after=installed
 for pass in 1 2 3; do
     if [[ $pass == 3 ]]; then
-        "${gpg[@]}" --import /trial/display/alarm.gpg
-        printf '68B3537F39A313B3E574D06777193F152BDBE6A6:6:\n' | "${gpg[@]}" --import-ownertrust
-        alpm -U --noscriptlet /trial/display/media/*.pkg.tar.xz
-        ldconfig
+        install_display
         before=display/display
         after=display/frame
-        inventory "$before"
-        mkdir -m1777 /tmp/.X11-unix
     fi
     alpm -U --noscriptlet "$jbig" "$tiff"
     ldconfig

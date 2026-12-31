@@ -327,3 +327,42 @@ python3 -I -B scripts/ci/first-login-ui03-native/public_profile.py "$WORK/contex
 
 The public subset cannot satisfy the separate 632-package build or
 636-package graphical inventory checks.
+
+### Hosted UI03 results
+
+[Run 52894171995](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/52894171995)
+passed on a GitHub-hosted AArch64 worker with 4 KiB pages. Two fresh
+ordinary-user namespaces produced byte-identical packages. Both builds
+passed 38 bridge and six delivery tests, including the nested source-hidden
+test. The signed lifecycle refused an unsigned archive and completed two
+install and removal cycles with all eight payload files checked. The
+separate staged desktop entry passed all seven checks under Xvfb, including
+activation in fresh shells, removal with preserved edits, and recovery
+of an interrupted Setup journal.
+
+The [previous attempt](https://github.com/Gabriel-Kahen/cachy-asahi/actions/runs/52893951561)
+produced the same two archive hashes and passed the lifecycle. Its desktop
+wrapper attempted to call Git inside the read-only source snapshot and
+failed. The successful run verifies the revision before exporting the
+source tree and calls the same journey directly.
+
+After independently checking the run and downloading the public artifact,
+use its unpacked directory with the pinned revision and archive hash.
+
+```sh
+python3 -I -B scripts/ci/first-login-ui03-native/read_public.py "$ARTIFACT" \
+  adc20aec2abdd96e2b9719b5725641acbe4cac88 \
+  afc39c372298cc80f8bebbf885cf1e9e54e396721f10886f5d264b8264cfc4f9
+```
+
+| Local readback | SHA-256 |
+| --- | --- |
+| 290-package installed inventory | `cd207c43c633f6031eb02ef03e38052ebc9147c47ece506e7e2038f7dab077f4` |
+| Lifecycle transcript | `107d993c701e2562d39310e848931b3ce8fe9519f4547d45e71bfa431a91183f` |
+| Desktop result | `220d5e8284e979878ac25d1d2b816c432df0d794010ab2c8344676058f43a756` |
+| Independent readback JSON | `4daed0d0b326779d6f997a815beb5749fbc3db60045ae896b021bc64a3dfd960` |
+
+The reader checks artifact consistency. It cannot authenticate GitHub
+runner identity from an unpacked directory. The signed transaction used
+a private target and the desktop journey used a staged payload. Neither
+provides installation approval for an Asahi system.

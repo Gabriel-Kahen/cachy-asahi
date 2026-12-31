@@ -20,10 +20,20 @@ import contract
 import host_gui
 import host_lifecycle
 import public_profile
+import read_public
 import read_pair
 
 
 class PublicProfileTests(unittest.TestCase):
+    def test_public_log_requires_complete_unskipped_suites(self):
+        ok = (b'user:[12]\n==> Starting check()...\nRan 38 tests in 1.23s\nOK\n'
+              b'Ran 6 tests in 2.34s\nOK\n')
+        self.assertEqual(read_public.checked_log(ok), '12')
+        for raw in (ok[10:], ok.replace(b'38', b'37'), ok + b'skipped', ok + b'FAILED',
+                    ok.replace(b'Starting check()', b'Starting build()')):
+            with self.assertRaisesRegex(ValueError, 'incomplete build checks'):
+                read_public.checked_log(raw)
+
     def test_dependency_subset_tracks_locked_versions_and_public_key(self):
         rows = public_profile.profile()
         self.assertEqual(len(rows), 290)
